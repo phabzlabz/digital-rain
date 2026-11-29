@@ -2,6 +2,19 @@
 
 Notable changes to Digital Rain. Versions follow [semantic versioning](https://semver.org/).
 
+## 1.1.0
+
+### Added
+
+- Transition speed-up (Pictures page, 1x to 4x, default 2x): how much faster the rain falls while a picture arrives and while it leaves. 1x keeps the normal speed.
+
+### Changed
+
+- Picture detail now works in the rain picture mode. Higher settings draw every part of the picture with smaller characters, so edges, wheels and windows read more clearly. The default is unchanged.
+- Pictures in the rain mode arrive and leave much faster. The rain speeds up and carries more lanes during each transition, and the big characters split into the small picture characters in one step.
+- A leaving picture now stays visible under the falling strings until they have passed, instead of being wiped out behind each head.
+- The next picture waits until the last one has fully arrived or cleared, so two pictures never overlap.
+
 ## 1.0.1
 
 ### Fixed
