@@ -116,7 +116,8 @@ In-the-rain pictures on a canvas 2000 pixels wide or more render at Quality upsc
 | Order | `image_order` | `sequence` (Name order), `shuffle` (Shuffled) | `sequence` | The order the folder's pictures form. |
 | Time per picture | `image_period` | 5 to 300 s | 30 | How long each picture is shown. |
 | Rain between pictures | `image_gap` | 0 to 30 s | 0 | Plain rain between pictures. 0 means the next picture sweeps straight over. |
-| Picture detail | `image_detail` | 0 to 1 | 0 | Higher draws distant parts of a picture with smaller characters, for finer detail. |
+| Transition speed-up | `image_rush` | 1 to 4 | 2 | How many times faster the rain falls while a picture arrives and while it leaves. 1 keeps the normal speed. Rain mode only. |
+| Picture detail | `image_detail` | 0 to 1 | 0 | Higher draws a picture with smaller characters, for finer detail: distant parts in the classic mode, every part of it in the rain mode. |
 
 Pictures work only with the GPU renderer, a film look, rain falling down, and no per-monitor differences in the five override settings.
 

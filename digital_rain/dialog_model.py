@@ -110,6 +110,7 @@ PAGE_ROWS = {
         ("image_period", "slider"),
         ("image_gap", "slider"),
         ("image_detail", "slider"),
+        ("image_rush", "slider"),
     ],
 }
 # Control kind of each effects-box key.
@@ -173,6 +174,7 @@ LABELS = {
     "image_period": "Time per picture",
     "image_gap": "Rain between pictures",
     "image_detail": "Picture detail",
+    "image_rush": "Transition speed-up",
 }
 HELP = {
     "direction": "Which way the rain falls.",
@@ -206,8 +208,10 @@ HELP = {
     "image_gap": "0 means the next picture sweeps straight over.",
     "image_mode": "In the rain: the falling characters brighten to draw the picture. "
     "Over the rain: the picture forms from its own characters on top of the rain.",
-    "image_detail": "Higher draws distant parts of a picture with smaller characters, for "
-    "finer detail.",
+    "image_detail": "Higher draws a picture with smaller characters, for finer detail: distant "
+    "parts in the classic mode, every part of it in the rain mode.",
+    "image_rush": "How much faster the rain falls while a picture arrives and while it leaves, so "
+    "it is there and gone quickly. 1 keeps the normal speed. Only the rain mode uses it.",
 }
 DISABLED_HELP = {
     "clock_position": "Only used when Keep clock on screen is on.",
@@ -256,6 +260,7 @@ SLIDERS = {
     "image_period": (0, " s", None),
     "image_gap": (0, " s", None),
     "image_detail": (2, "", ("Low", "Maximum")),
+    "image_rush": (1, "×", ("None", "Fast")),
 }
 SEGMENTS = {
     "direction": (("down", "Down"), ("sideways", "Sideways"), ("diagonal", "Diagonal")),

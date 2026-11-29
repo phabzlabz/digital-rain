@@ -105,7 +105,9 @@ uniform sampler2D u_surf0;             // surface labels of the pictures (surfac
 uniform sampler2D u_surf1;
 uniform sampler2D u_imgf0;
 uniform sampler2D u_imgf1;
-uniform float u_img_hold;              // grid_hold: 1 the picture keeps in step with the rain's lanes (see image_reveal_cell)
+uniform vec2 u_img_split;             // grid_hold entry: rows behind the head a cell splits into small glyphs (base, jitter)
+uniform vec2 u_img_bk;                // grid_hold: backstop front delay after a start or an end, seconds (base, jitter)
+uniform float u_img_hold;             // grid_hold: 1 the picture keeps in step with the rain's lanes (see image_reveal_cell)
 // V range of the U table (min, max), mode (-1 octave grids, 0 flat, 1 depth field, 2 box grid), smallest glyph size in the field (rain cells)
 uniform vec4 u_img_fv0;
 uniform vec4 u_img_fv1;
@@ -131,6 +133,7 @@ uniform vec2 u_img_rt;
 uniform int u_rip_lay;                 // main layer (the one that carries the rain)
 uniform float u_gamma;                 // film tooth gamma (1: off)
 uniform float u_exit_hold;             // grid exit: trail gamma of the strings that replace the picture (0: off)
+uniform float u_dens_boost;            // grid pictures arriving or leaving: lane density multiplier (1: off)
 uniform float u_lanes;                 // film lane density factor (1: off)
 uniform vec2 u_clus;                   // cluster lattice lanes (whole), amplitude (0: off)
 uniform int u_gslot;                   // changing-glyph slot, from looks.glyph_phase
@@ -295,7 +298,7 @@ float lane_dens(int L, float lane, uint seed, float rows, float cols) {
         dens = clamp(dens * g, 0.0, 1.0);
         }
     }
-    return dens;
+    return min(1.0, dens * u_dens_boost);
 }
 
 bool g_rev_head = false;   // the head flag of the last image_reveal_cell call
@@ -349,7 +352,7 @@ float rev_state(float st, float en, float lane, float a, float rows, float cols,
                 break;
             }
         }
-        float tbk = st + 6.0 + 3.0 * h1(laneu, seed, 10u);
+        float tbk = st + u_img_bk.x + u_img_bk.y * h1(laneu, seed, 10u);
         bool wait = found && jf <= floor(wobble(((tbk + o) * speed + lane_drift(tbk, laneu, seed)) / T));
         float tsw = tbk + a / fspeed;   // the backstop front reaches this cell
         if (found && kn >= jf) {
@@ -372,17 +375,10 @@ float rev_state(float st, float en, float lane, float a, float rows, float cols,
             // until a lit string of its main lane covers it; cells in the gaps between strings keep
             // it, so the picture is replaced glyph by glyph and no gap shows black beside it.
             // A lane whose head never comes is cleared by the backstop front 6 to 9 s after the end.
-            float tbe = en + 6.0 + 3.0 * h1(laneu, seed, 9u);
+            float tbe = en + u_img_bk.x + u_img_bk.y * h1(laneu, seed, 9u);
             bool bdue = u_rain_time >= tbe + a / fspeed;   // the backstop front has reached this cell
             if (cur > 0.0 && (kn >= ke || bdue)) {
                 float kd = ke;
-                // the string must be bright where it covers the cell: its head and the upper half of its
-                // lit trail (base above half the head's level), not the faint end of the trail, which read
-                // as a dark line through the picture (u_saw: base = b * contrast + bias, b = 1 - fract(w))
-                // (half the shown level: base^gamma >= 0.5 top^gamma)
-                float top = min(u_saw.y + u_saw.z, 1.0);
-                float half_ = top * pow(0.5, 1.0 / max(u_gamma, 0.1));
-                float thr = u_saw.y > 0.0 ? clamp(1.0 - (half_ - u_saw.z) / u_saw.y, 0.0, 1.0) : 1.0;
                 float jf = 0.0;
                 bool found = false;
                 if (lit) {
@@ -397,10 +393,10 @@ float rev_state(float st, float en, float lane, float a, float rows, float cols,
                         break;
                     }
                 }
-                // the string takes the picture only once its bright part has passed: under its head and
+                // the string takes the picture only once all of it has passed: under its head and whole
                 // upper trail the picture still shows, so the falling glyphs lie over the picture instead
                 // of each carrying a black strip of cleared cells the width of its lane
-                bool gone = found && (kn > jf || (kn == jf && fract(xn) >= thr));
+                bool gone = found && kn > jf;   // (the whole string has passed: the picture shows under its trail)
                 bool wait = found && jf <= floor(wobble(((tbe + o) * speed + lane_drift(tbe, laneu, seed)) / T));
                 if (!wait && bdue) gone = true;   // backstop front
                 if (gone) cur = 0.0;
@@ -634,9 +630,14 @@ vec3 layer_color(int L, vec2 mp, vec2 ms, float dpi, int mi, vec2 csm, int dcl) 
         vec2 rv0 = g_mig_rv;
         // only where a head brought the current picture (a backstop lane's tooth count restarts every tooth)
         if (!g_mig_by || (u_img_par == 0 ? rv0.x : rv0.y) <= 0.0) rv0 = vec2(0.0);
-        float ms0 = smoothstep(0.2 * MIG_ROWS, MIG_ROWS, age0);
+        // one big glyph (the picture at the main cell size) splits into the small ones in a single step,
+        // a few rows behind the head, the row differing per cell
+        float spl0 = u_img_split.x + u_img_split.y * h1(uint(cr0.x), uint(cr0.y) + 3u, 21u);
+        float ms0 = age0 >= spl0 ? 1.0 : 0.0;
         if (rv0.x + rv0.y > 0.0) {
-            mig = ms0;
+            // the glyphs split at once, but the string's light hands over to the picture's own over the next
+            // rows, so the cell does not go dark behind the new glyphs
+            mig = smoothstep(spl0, spl0 + 0.75 * MIG_ROWS, age0);
             // the envelope of the main lane's string that brought the picture (age0 rows behind its head)
             menv = pow(clamp(1.0 - age0 / (u_saw.x * u_lay1[L].x), 0.0, 1.0), u_img_gsgam);
         }

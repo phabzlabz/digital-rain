@@ -347,6 +347,56 @@ def test_gap_mode_keeps_the_leaving_picture_while_the_next_one_starts(folder_of_
     assert state.end == -1.0
 
 
+def test_grid_mode_waits_for_the_last_transition_before_the_next_picture(folder_of_pictures):
+    # the cycle says the next picture is due, but the previous one is still clearing: it waits
+    layer = make_layer(folder_of_pictures, image_mode="grid", image_gap=1.0)
+    start = il.TUNING.start
+    layer.update(start + 0.1, 0.0)
+    layer.update(start + 10.5, 0.0)          # taken away at 10.5 after the start
+    assert layer.number == 0
+    layer.update(start + 11.2, 0.0)          # due by the cycle, but clearing has 9.5 s to run
+    assert layer.number == 0
+    layer.update(start + 10.5 + il.TUNING.clear_wait + 0.1, 0.0)
+    assert layer.number == 1
+    layer.close()
+
+
+def test_grid_mode_waits_for_the_picture_to_settle_before_the_next_one(folder_of_pictures):
+    layer = make_layer(folder_of_pictures, image_mode="grid")
+    layer.cycle = 3.0   # a short cycle, no gap: the next is due before it settles
+    start = il.TUNING.start
+    layer.update(start + 0.1, 0.0)
+    layer.update(start + 3.5, 0.0)
+    assert layer.number == 0
+    layer.update(start + 0.1 + il.TUNING.settle_wait + 0.1, 0.0)
+    assert layer.number >= 1
+    layer.close()
+
+
+def test_boost_speeds_the_rain_while_a_grid_picture_arrives_and_eases_out(folder_of_pictures):
+    layer = make_layer(folder_of_pictures, image_mode="grid")
+    start = il.TUNING.start
+    assert layer.boost_factor(start) == 1.0          # nothing shown yet
+    layer.update(start + 0.1, 0.0)
+    t0 = layer.started_at
+    assert layer.boost_factor(t0 + 0.0) == pytest.approx(1.0)
+    assert layer.boost_factor(t0 + 2.0) == pytest.approx(layer.rush)
+    assert layer.boost_density(t0 + 2.0) == pytest.approx(
+        1.0 + il.TUNING.boost_density * (layer.rush - 1.0)
+    )
+    assert 1.0 < layer.boost_factor(t0 + il.TUNING.boost_time - 0.5) < layer.rush
+    assert layer.boost_factor(t0 + il.TUNING.boost_time + 0.1) == 1.0
+    layer.close()
+
+
+def test_boost_is_off_in_the_classic_mode(folder_of_pictures):
+    layer = make_layer(folder_of_pictures)
+    layer.update(il.TUNING.start + 0.1, 0.0)
+    assert layer.boost_factor(layer.started_at + 2.0) == 1.0
+    assert layer.boost_density(layer.started_at + 2.0) == 1.0
+    layer.close()
+
+
 def test_shuffle_shows_every_picture_once_per_round_and_never_repeats_across_rounds(
     folder_of_pictures,
 ):
@@ -869,3 +919,40 @@ def test_classic_mode_and_sync_layers_never_wait(folder_of_pictures, monkeypatch
     assert not classic.warming
     assert not classic._depth_pending(0)
     classic.close()
+
+
+def test_grid_class_sizes_follow_picture_detail(folder_of_pictures):
+    layer = make_layer(folder_of_pictures, image_detail=0.0)
+    assert layer.grid_class_sizes() == pytest.approx(
+        (il.TUNING.grid_near, il.TUNING.grid_mid, il.TUNING.grid_far)
+    )
+    layer = make_layer(folder_of_pictures, image_detail=1.0)
+    layer.cell_px = 18.0
+    assert layer.grid_class_sizes() == pytest.approx(
+        (il.TUNING.grid_near_fine, il.TUNING.grid_mid_fine, il.TUNING.grid_far_fine)
+    )
+    layer = make_layer(folder_of_pictures, image_detail=0.5)
+    near, mid, far = layer.grid_class_sizes()
+    assert il.TUNING.grid_near_fine < near < il.TUNING.grid_near
+    assert il.TUNING.grid_far_fine < far < il.TUNING.grid_far
+
+
+def test_grid_class_sizes_keep_the_thinnest_glyph_and_never_grow(folder_of_pictures):
+    layer = make_layer(folder_of_pictures, image_detail=1.0)
+    layer.cell_px = 6.0  # a tiny rain cell: the pixel floor beats the fine size
+    sizes = layer.grid_class_sizes()
+    floor = il.TUNING.detail_min_px / 6.0
+    assert min(sizes) >= floor - 1e-9
+    assert sizes[0] <= il.TUNING.grid_near and sizes[2] <= il.TUNING.grid_far
+
+
+def test_the_speed_up_follows_the_setting_and_one_means_none(folder_of_pictures):
+    fast = make_layer(folder_of_pictures, image_mode="grid", image_rush=4.0)
+    fast.update(il.TUNING.start + 0.1, 0.0)
+    assert fast.boost_factor(fast.started_at + 2.0) == pytest.approx(4.0)
+    fast.close()
+    off = make_layer(folder_of_pictures, image_mode="grid", image_rush=1.0)
+    off.update(il.TUNING.start + 0.1, 0.0)
+    assert off.boost_factor(off.started_at + 2.0) == 1.0
+    assert off.boost_density(off.started_at + 2.0) == 1.0
+    off.close()

@@ -134,6 +134,11 @@ class ImageTuning:
     grid_near: float = 0.9
     grid_mid: float = 0.8
     grid_far: float = 0.8
+    # grid mode: the same three sizes at picture detail 1 (the Picture detail slider moves the
+    # sizes from grid_near/mid/far to these; the glyph never gets thinner than detail_min_px)
+    grid_near_fine: float = 0.55
+    grid_mid_fine: float = 0.45
+    grid_far_fine: float = 0.35
     # grid mode: rain kept on the depth layers (not the main one) where the picture is revealed
     grid_back: float = 0.04
     # grid mode: the rain carries the picture. Share of the level a lane can lose, share of the
@@ -214,6 +219,27 @@ class ImageTuning:
     # the let-go timeout dropped every waiting lane at once), and under the exit string the rain
     # is back at full while the picture follows its envelope out. 0 off.
     grid_hold: float = 1.0
+    # grid mode, entry: a cell shows the picture as one big glyph at the rain's own size, then
+    # splits into the picture's small glyphs at once, this many rows behind the head that brought
+    # it, plus up to grid_split_jitter more (per cell, so the split ripples down the lane)
+    grid_split_rows: float = 0.4
+    grid_split_jitter: float = 0.8
+    # grid mode: a lane whose head never comes is brought (or cleared) by a front this many
+    # seconds after the picture starts (or is taken away), plus up to the jitter more per lane
+    grid_backstop: float = 3.0
+    grid_backstop_jitter: float = 2.0
+    # grid mode: the next picture waits until the current one has finished arriving (seconds from
+    # its start) and the previous one has finished clearing (seconds from when it was taken away)
+    settle_wait: float = 7.0
+    clear_wait: float = 8.0
+    # grid mode: the rain runs this many times faster while a picture arrives and while it leaves
+    # (for boost_time seconds from each), so the heads rush off and the picture is there quickly;
+    # the speed eases in and out
+    boost: float = 2.0
+    boost_time: float = 5.0
+    # ... and the lane share rises by this much per extra multiple of speed (capped at every lane),
+    # so the faster rain does not leave gaps
+    boost_density: float = 0.3
     # base glyph level on walls and surfaces (no edges)
     fill: float = 0.45
     move: float = 0.6  # 0 still, 1 strong streaks and shimmer
@@ -1350,6 +1376,11 @@ class ImageLayer:
         self.shuffle = cfg.get("image_order", "sequence") == "shuffle"
         # 0 keeps the default glyph sizes, 1 the finest (smaller far glyphs, thinner floor)
         self.detail = detail_of(cfg)
+        # how many times faster the rain runs while a grid picture arrives and leaves
+        if "MATRIX_IMAGE_BOOST" in os.environ:
+            self.rush = TUNING.boost
+        else:
+            self.rush = max(1.0, float(cfg.get("image_rush", TUNING.boost)))
         # smallest rain cell height in render px, set by the renderer (0: unknown, no floor)
         self.cell_px = 0.0
         self.rng = random.Random()
@@ -1379,6 +1410,7 @@ class ImageLayer:
         self.starts = []
         self.started_at = 0.0  # real time the current image started
         self.end = -1.0  # rain-clock end of the current image (gap mode)
+        self.ended_at = 0.0  # real time the current image was taken away
         self.previous_end = -1.0  # rain-clock end of the previous image (gap mode)
         self.last_state = IMAGE_OFF
         # depth: pictures the network has finished with (cached or failed), the picture to do
@@ -1574,6 +1606,14 @@ class ImageLayer:
         if target > self.number:
             if not self._ready(self._pic(target)):
                 return IMAGE_OFF if self.dead else self.last_state
+            # grid mode: the next picture waits until the last transition has finished (the picture
+            # in, or the previous one out), so one never starts on top of another
+            if self.number >= 0 and self.detect:
+                if self.end >= 0.0:
+                    if t < self.ended_at + TUNING.clear_wait:
+                        return self.last_state
+                elif t < self.started_at + TUNING.settle_wait:
+                    return self.last_state
             self.number = target
             self.started_at = t
             # gap mode: the previous picture stays while its exit runs on (slow lanes can still hold
@@ -1595,6 +1635,7 @@ class ImageLayer:
         if self.gap > 0.0 and self.end < 0.0 and t >= self.started_at + self.period:
             # the rain takes the picture away, then rests until the next one
             self.end = t + rain_offset
+            self.ended_at = t
         mode = 2 if len(self.starts) == 2 else 1
         previous = self.starts[1] if mode == 2 else 0.0
         self.last_state = ImageState(
@@ -1602,6 +1643,28 @@ class ImageLayer:
             self.previous_end if mode == 2 else -1.0,
         )
         return self.last_state
+
+    def boost_factor(self, t):
+        """Rain speed multiplier at real time `t`: TUNING.boost while a picture arrives or leaves
+        (grid mode), easing in over 0.4 s and out over the last second of TUNING.boost_time."""
+        return 1.0 + (self.rush - 1.0) * self._boost_envelope(t)
+
+    def boost_density(self, t):
+        """Lane density multiplier at real time `t`: TUNING.boost_density with the same easing."""
+        return 1.0 + TUNING.boost_density * (self.rush - 1.0) * self._boost_envelope(t)
+
+    def _boost_envelope(self, t):
+        """0 to 1: how far into a transition boost `t` is (1 for most of boost_time, eased at both
+        ends), for a picture arriving or leaving."""
+        tune = TUNING
+        if not self.detect or self.number < 0 or tune.boost_time <= 0.0:
+            return 0.0
+        env = 0.0
+        for t0 in (self.started_at, self.ended_at if self.end >= 0.0 else -1e9):
+            x = t - t0
+            if 0.0 <= x < tune.boost_time:
+                env = max(env, min(1.0, x / 0.4) * min(1.0, (tune.boost_time - x) / 1.0))
+        return env
 
     def _channel_pictures(self):
         """Picture indices for texture channels 0 and 1: the current and previous picture,
@@ -1620,6 +1683,19 @@ class ImageLayer:
         far = 1.0 + (tune.detail_far - 1.0) * self.detail
         octaves = (tune.octave_near, tune.octave_mid * math.sqrt(far), tune.octave_far * far)
         return octaves, (5.0 + (tune.detail_min_px - 5.0) * self.detail, 0.0)
+
+    def grid_class_sizes(self):
+        """(near, mid, far) glyph heights of grid mode, as shares of the rain cell, at the current
+        image detail: grid_near/mid/far at detail 0, grid_*_fine at detail 1."""
+        tune = TUNING
+        return tuple(
+            _finer(size, fine / size, self.detail, self.cell_px)
+            for size, fine in (
+                (tune.grid_near, tune.grid_near_fine),
+                (tune.grid_mid, tune.grid_mid_fine),
+                (tune.grid_far, tune.grid_far_fine),
+            )
+        )
 
     def textures(self):
         """(texture 0, texture 1, size 0, size 1, vanishing point 0, vanishing point 1)."""

@@ -124,6 +124,8 @@ DEFAULTS = {
     "image_gap": 0.0,
     # 0..1 image glyph detail: 0 the standard sizes, 1 tiny far glyphs for fine detail
     "image_detail": 0.0,
+    # 1..4 how many times faster the rain runs while a picture arrives and leaves (1: no change)
+    "image_rush": 2.0,
     "upscaling": "off",  # off | quality (1.5x) | balanced (1.7x) | performance (2x), AMD FSR 1.0
     # (grid picture mode on a canvas 2000 px wide or more renders at quality at least)
     "sharpness": 0.2,  # 0..2 FSR sharpening in stops (0 = sharpest, AMD default 0.2)
@@ -158,6 +160,7 @@ RANGES = {
     "image_period": (5.0, 300.0),
     "image_gap": (0.0, 30.0),
     "image_detail": (0.0, 1.0),
+    "image_rush": (1.0, 4.0),
     "message_font_size": (8.0, 144.0),
 }
 

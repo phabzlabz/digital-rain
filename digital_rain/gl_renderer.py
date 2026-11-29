@@ -570,10 +570,8 @@ class GLRenderer:
         s.set("u_img_gridge", tune.grid_ridge)
         s.set("u_img_gscale", (tune.grid_scale * tune.grid_aspect, tune.grid_scale))
         s.set("u_img_gdepth", 1.0 if tune.grid_depth else 0.0)
-        for name, size in (
-            ("u_img_gs0", tune.grid_near),
-            ("u_img_gs1", tune.grid_mid),
-            ("u_img_gs2", tune.grid_far),
+        for name, size in zip(
+            ("u_img_gs0", "u_img_gs1", "u_img_gs2"), self.images.grid_class_sizes(), strict=True
         ):
             s.set(name, (size * tune.grid_aspect, size))
         s.set(
@@ -602,6 +600,8 @@ class GLRenderer:
         s.set("u_img_gpart", (tune.grid_part, tune.grid_part_level))
         s.set("u_img_wdir", tune.grid_wall_dir)
         s.set("u_img_hold", tune.grid_hold)
+        s.set("u_img_split", (tune.grid_split_rows, tune.grid_split_jitter))
+        s.set("u_img_bk", (tune.grid_backstop, tune.grid_backstop_jitter))
         s.set("u_img_grid", 1 if self.cfg.get("image_mode", "classic") == "grid" else 0)
         s.set("u_img_nfill", tune.near_fill_uniform)
 
@@ -1002,6 +1002,10 @@ class GLRenderer:
         if self.atlas_fill is not None:
             self.atlas_fill.use(UNIT_ATLAS_FILL)
         speed_k, density_k = self.live.update(dt)
+        dens_boost = 1.0
+        if self.images is not None:
+            speed_k *= self.images.boost_factor(t)
+            dens_boost = self.images.boost_density(t)
         self.rain_off += dt * (speed_k - 1.0)
         rain_t = t + self.rain_off
         showing = self._message_uniforms(t)
@@ -1019,6 +1023,7 @@ class GLRenderer:
             for unit, tex in zip(picture_units, self._image_tex, strict=True):
                 tex.use(unit)
         scene.set("u_live_density", float(density_k))
+        scene.set("u_dens_boost", float(dens_boost))
         if image_on:
             self._reveal_pass(t, rain_t)
             self.scene_fbo.use()
