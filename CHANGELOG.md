@@ -2,12 +2,6 @@
 
 Notable changes to Digital Rain. Versions follow [semantic versioning](https://semver.org/).
 
-## Unreleased
-
-### Fixed
-
-- The Wallpaper Engine wallpaper no longer shows a status text in the top left corner. It appears only when the page is opened with `?debug`. Errors still show.
-
 ## 2.0.0
 
 ### Added
@@ -26,6 +20,7 @@ Notable changes to Digital Rain. Versions follow [semantic versioning](https://s
 
 ### Fixed
 
+- The Wallpaper Engine wallpaper no longer shows a status text in the top left corner. It appears only when the page is opened with `?debug`. Errors still show.
 - The macOS release build no longer fails its bundle check on a module that was removed with the film-lines change.
 
 ## 1.1.0
