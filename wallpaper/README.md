@@ -2,7 +2,7 @@
 
 A web (WebGL2) wallpaper for Wallpaper Engine that runs the same rain as the saver. It lives in this repository so the looks, shaders and glyph assets stay single-source.
 
-Status: v1 renders. All three film looks and Custom run in a browser (WebGL2) with the shaders unchanged apart from the header, at 1 to 3 ms a frame on an RTX 4080. Pixel parity: the three film looks match the saver's golden frames to within 2 units a channel (`parity.py`). Not yet done: pictures and the message font settings.
+Status: v1 renders. All three film looks and Custom run in a browser (WebGL2) with the shaders unchanged apart from the header, at 1 to 3 ms a frame on an RTX 4080. Pixel parity: the three film looks match the saver's golden frames to within 2 units a channel (`parity.py`). Not yet done: pictures.
 
 ## Layout
 
@@ -42,7 +42,7 @@ Kept as Wallpaper Engine properties:
 
 Wallpaper-only (`WALLPAPER_ONLY` in `bake.py`): `render_scale` (0.5 to 1.0). The scene and bloom render at that fraction of the canvas and the final pass stretches them, so it trades sharpness for GPU time. Glyphs keep their on-screen size.
 
-Message and clock: `message`, `message_text`, `clock_24h`, `clock_position`. `src/message.js` ports `rain_message.py` (schedule, latch, change codes, mask layout) and draws the mask with a canvas font instead of pygame. Only the main grid is used: the saver's finer grid for sizes under 36 pt and the message font settings (`message_font`, `message_font_size`, bold, italic) are not ported, and the font is Courier New bold. With the message off, the shader's message path is compiled out; turning it on costs a longer first compile (about 5 s cold, then cached by the driver).
+Message and clock: `message`, `message_text`, `clock_24h`, `clock_position`, `message_font`, `message_font_size`, `message_bold`, `message_italic`. `src/message.js` ports `rain_message.py` (schedule, latch, change codes, mask layout) and draws the mask with a canvas font instead of pygame. The font settings (`message_font`, `message_font_size`, `message_bold`, `message_italic`) and the finer grid for sizes under 36 pt are ported; the family is looked up by name among the installed fonts and falls back to Courier New. With the message off, the shader's message path is compiled out; turning it on costs a longer first compile (about 5 s cold, then cached by the driver).
 
 `easter_egg` (typed film lines, only while the message is off): `src/egg.js` ports `easter_egg.py` and `_draw_egg`, drawn on a 2D canvas over the GL canvas instead of in the GL pass.
 

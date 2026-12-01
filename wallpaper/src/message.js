@@ -1,7 +1,6 @@
 // Port of digital_rain/rain_message.py: the time or a custom text formed by the rain.
 // Hand-kept half of the saver/wallpaper pair (wallpaper/README.md). Differences: the mask is
-// drawn with a canvas 2D font instead of pygame, and only the main grid is used (the saver's
-// finer grid for message sizes below 36 pt, and the font settings, are not ported).
+// drawn with a canvas 2D font instead of pygame (an installed font is found by its family name).
 "use strict";
 
 const Message = (() => {
@@ -21,7 +20,34 @@ const Message = (() => {
     "middle_left", "middle_center", "middle_right",
     "bottom_left", "bottom_center", "bottom_right",
   ];
-  const FONT = '"Courier New", Courier, monospace';
+  const REF_PT = 36; // settings.MESSAGE_FONT_REF_PT
+  const FINE_MIN_SCALE = 0.25;
+  const FINE_MIN_CELL = 3;
+  const DEFAULT_STYLE = { size: 1, family: "", bold: true, italic: false };
+
+  // text_style(cfg): the size is a share of the standard 36 pt.
+  const textStyle = (cfg) => ({
+    size: Number(cfg.message_font_size || REF_PT) / REF_PT,
+    family: cfg.message_font || "",
+    bold: cfg.message_bold !== false,
+    italic: !!cfg.message_italic,
+  });
+  const fontFor = (px, st) =>
+    `${st.italic ? "italic " : ""}${st.bold ? "bold " : ""}${px}px ` +
+    (st.family ? `"${st.family.replace(/"/g, "")}", ` : "") +
+    '"Courier New", Courier, monospace';
+
+  // fine_grid: the message's own grid for sizes under 36 pt: [c, cols, rows].
+  function fineGrid(cols, rows, scale, px) {
+    if (scale >= 1.0) return [1.0, cols, rows];
+    const c = Math.max(scale, FINE_MIN_SCALE);
+    const [w, h, cw, ch] = px;
+    const fw = Math.max(FINE_MIN_CELL, Math.floor(cw * c + 0.5));
+    const fh = Math.max(FINE_MIN_CELL, Math.floor(ch * c + 0.5));
+    return [c, Math.floor(w / fw), Math.floor(h / fh)];
+  }
+  const fineCell = ([cw, ch], c) =>
+    [cw, ch].map((v) => Math.max(FINE_MIN_CELL, Math.floor(v * c + 0.5)));
 
   function displayText(s) {
     let out = "";
@@ -84,22 +110,22 @@ const Message = (() => {
     return x1 < 0 ? null : [x0, y0, x1 + 1, y1 + 1];
   }
 
-  const setFont = (c, px) => {
-    c.font = `bold ${px}px ${FONT}`;
+  const setFont = (c, px, st) => {
+    c.font = fontFor(px, st);
     c.textBaseline = "alphabetic";
   };
 
   // _try_rows: mask (rows of Uint8 0/1) for the lines at nrows rows, or null.
-  function tryRows(lines, nrows) {
+  function tryRows(lines, nrows, st) {
     const px = (lines.length === 1 ? 8 : 4) * nrows;
     const probe = ctx2d(8, 8);
-    setFont(probe, px);
+    setFont(probe, px, st);
     const ls = Math.ceil(px * 1.25);
     const widths = lines.map((l) => probe.measureText(l).width);
     const W = Math.ceil(Math.max(...widths)) + 8;
     const H = ls * lines.length + 8;
     const c = ctx2d(W, H);
-    setFont(c, px);
+    setFont(c, px, st);
     c.fillStyle = "#fff";
     c.textAlign = "center";
     const base = Math.round(px * 0.9);
@@ -144,9 +170,9 @@ const Message = (() => {
     return copy;
   }
 
-  function split(text, nrows) {
+  function split(text, nrows, st) {
     const c = ctx2d(8, 8);
-    setFont(c, 4 * nrows);
+    setFont(c, 4 * nrows, st);
     let best = null;
     for (let i = 0; i < text.length; i++) {
       if (text[i] !== " ") continue;
@@ -159,16 +185,17 @@ const Message = (() => {
   }
 
   // message_mask at the standard size: {mask, w, h, col0, row0} or null.
-  function maskFor(text, cols, rows, anchor) {
+  function maskFor(text, cols, rows, anchor, st = DEFAULT_STYLE) {
+    const scale = st.size;
     text = displayText(text).trim();
     if (!text) return null;
     if (anchor) {
       const segW = Math.floor(cols / 3), segH = Math.floor(rows / 3);
-      const room = Math.min(segH - 2, rows - 4);
-      const top = Math.min(room, Math.max(4, 13));
-      const limit = Math.min(cols - MAX_COL_MARGIN, Math.floor(segW * 1.3));
+      const room = Math.min(Math.floor((segH - 2) * Math.max(1, scale)), rows - 4);
+      const top = Math.min(room, Math.max(4, Math.round(13 * scale)));
+      const limit = Math.min(cols - MAX_COL_MARGIN, Math.floor(segW * 1.3 * Math.max(1, scale)));
       for (let n = top; n > 3; n--) {
-        const got = tryRows([text], n);
+        const got = tryRows([text], n, st);
         if (!got) return null;
         if (got.w <= limit) {
           const [ax, ay] = anchor;
@@ -180,27 +207,41 @@ const Message = (() => {
       return null;
     }
     const fit = cols - MAX_COL_MARGIN;
-    let start = Math.min(Math.min(Math.max(Math.round(rows * 0.25), 7), Math.max(7, 13)), rows - 4);
+    let start = Math.min(
+      Math.min(Math.max(Math.round(rows * 0.25 * scale), 7), Math.max(7, Math.round(13 * scale))),
+      rows - 4,
+    );
     if (start >= 7) {
       for (let n = start; n > 6; n--) {
-        const got = tryRows([text], n);
+        const got = tryRows([text], n, st);
         if (!got) return null;
         if (got.w <= fit) return { ...got, col0: Math.floor((cols - got.w) / 2), row0: Math.floor((rows - n) / 2) };
       }
     }
     if (text.includes(" ")) {
-      start = Math.min(Math.min(Math.max(Math.round(rows * 0.5), 15), Math.max(15, 27)), rows - 4);
+      start = Math.min(
+        Math.min(Math.max(Math.round(rows * 0.5 * scale), 15), Math.max(15, Math.round(27 * scale))),
+        rows - 4,
+      );
       if (start >= 15) {
         for (let n = start; n > 14; n--) {
-          const lines = split(text, n);
+          const lines = split(text, n, st);
           if (!lines) return null;
-          const got = tryRows(lines, n);
+          const got = tryRows(lines, n, st);
           if (!got) return null;
           if (got.w <= fit) return { ...got, col0: Math.floor((cols - got.w) / 2), row0: Math.floor((rows - n) / 2) };
         }
       }
     }
     return null;
+  }
+
+  // message_layout: {c, got} with got the mask on the grid it is drawn on (the main grid, or the
+  // finer grid below 36 pt).
+  function layout(text, cols, rows, anchor, st, px) {
+    const [c, fcols, frows] = fineGrid(cols, rows, st.size, px);
+    if (c < 1.0) return { c, got: maskFor(text, fcols, frows, anchor, { ...st, size: 1 }) };
+    return { c, got: maskFor(text, cols, rows, anchor, st) };
   }
 
   // change_codes: merge the old and new masks into one code grid {codes, w, h, col0, row0}.
@@ -290,5 +331,5 @@ const Message = (() => {
     }
   }
 
-  return { Schedule, Latch, mainGrid, maskFor, changeCodes, anchorOf, CLOCK_GLITCH };
+  return { Schedule, Latch, mainGrid, layout, fineCell, textStyle, changeCodes, anchorOf, CLOCK_GLITCH };
 })();

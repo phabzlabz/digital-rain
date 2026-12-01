@@ -449,15 +449,19 @@ class Rain {
     if (this.msgLatch.noteMessage(n, text, fixed)) {
       const [RW, RH] = this.rsize;
       const look = this.look;
-      const [cols, rows] = Message.mainGrid(
+      const [cols, rows, cw, ch] = Message.mainGrid(
         RW, RH, this.dpi * this.k, this.cfg.glyph_scale, look.cell_scale || 1, look.columns || 0);
       const anchor = fixed ? Message.anchorOf(this.cfg.clock_position) : null;
+      const st = Message.textStyle(this.cfg);
+      const px = [RW, RH, cw, ch];
       const prev = this.msgLatch.previousText;
-      const old = prev ? Message.maskFor(prev, cols, rows, anchor) : null;
-      const got = Message.changeCodes(old, Message.maskFor(text, cols, rows, anchor));
+      const old = prev ? Message.layout(prev, cols, rows, anchor, st, px).got : null;
+      const lay = Message.layout(text, cols, rows, anchor, st, px);
+      const got = Message.changeCodes(old, lay.got);
       if (this.msgTex) gl.deleteTexture(this.msgTex);
       this.msgTex = null;
       this.msgBoxes = null;
+      this.msgFine = null;
       if (got) {
         const lut = [0, 96, 192, 255];
         const data = new Uint8Array(got.codes.length);
@@ -473,12 +477,21 @@ class Rain {
           [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
         ]) gl.texParameteri(gl.TEXTURE_2D, k, v);
         this.msgTex = tex;
-        this.msgBoxes = new Float32Array(D.max_mon * 4);
-        this.msgBoxes.set([got.col0, got.row0, got.w, got.h]);
+        // below 36 pt the shader draws the message on its own finer cells, apart from the rain's
+        const box = new Float32Array(D.max_mon * 4);
+        const fbox = new Float32Array(D.max_mon * 4);
+        const fcell = new Float32Array(D.max_mon * 2);
+        const dims = [got.col0, got.row0, got.w, got.h];
+        if (lay.c < 1.0) {
+          fbox.set(dims);
+          fcell.set(Message.fineCell([cw, ch], lay.c));
+        } else box.set(dims);
+        this.msgBoxes = box;
+        this.msgFine = [fbox, fcell];
       }
       this.set(scene, "u_msg_box", this.msgBoxes || new Float32Array(D.max_mon * 4));
-      this.set(scene, "u_msg_fbox", new Float32Array(D.max_mon * 4));
-      this.set(scene, "u_msg_fcell", new Float32Array(D.max_mon * 2));
+      this.set(scene, "u_msg_fbox", this.msgFine ? this.msgFine[0] : new Float32Array(D.max_mon * 4));
+      this.set(scene, "u_msg_fcell", this.msgFine ? this.msgFine[1] : new Float32Array(D.max_mon * 2));
       this.set(scene, "u_msg_off", new Float32Array(D.max_mon));
     }
     if (!this.msgBoxes) {
