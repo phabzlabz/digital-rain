@@ -6,6 +6,8 @@ Digital Rain's licence, and the third-party code and assets it uses. This page i
 
 Digital Rain is free software under the GNU General Public License version 3.0 (GPL-3.0). You can use, study, share and modify it, and you can redistribute modified versions under the same licence. The README's copyright line reads "Copyright (C) 2026 madkoding and phabzlabs contributors". The complete source code is in the repository, and the `.scr` is built from it ([[Build-and-release]]).
 
+The additional terms in `NOTICE.md` apply under section 7 of the GPL-3.0, to Digital Rain's own material only: keep the credit and the licence notices, mark a modified version as different, with a name other than Digital Rain or MatrixRain, and do not use the authors' names to promote it. They do not cover madkoding's code, Rezmason's assets or any other third-party component. The GPL-3.0 itself cannot be replaced, because parts of madkoding's GPL code remain.
+
 ## The original project
 
 Digital Rain began as a fork of madkoding's matrix-screensaver (https://github.com/madkoding/matrix-screensaver), a Windows screensaver released under the GPL-3.0. Parts of that code remain, notably `digital_rain/fsr.py`. The whole project is therefore distributed under the GPL-3.0, and madkoding's copyright notice stays.

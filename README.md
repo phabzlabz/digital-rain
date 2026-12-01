@@ -105,7 +105,7 @@ Bug reports, ideas and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING
 
 ## Licence and credits
 
-Copyright (C) 2026 madkoding and phabzlabs contributors. Digital Rain is free software under the [GNU General Public License v3.0](LICENSE). Third-party components keep their own licences, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Copyright (C) 2026 madkoding and phabzlabs contributors. Digital Rain is free software under the [GNU General Public License v3.0](LICENSE). Redistributed versions must keep the credit and be marked as modified, under the additional terms in [NOTICE.md](NOTICE.md). Third-party components keep their own licences, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 - It started from [madkoding/matrix-screensaver](https://github.com/madkoding/matrix-screensaver) (GPL-3.0), the original Windows screensaver.
 - The glyph atlases, the Matrix Code font and the glyph order come from [Rezmason's matrix](https://github.com/Rezmason/matrix) (MIT), whose reconstruction of the rain also guided the film looks.

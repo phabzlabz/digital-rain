@@ -6,6 +6,7 @@ Notable changes to Digital Rain. Versions follow [semantic versioning](https://s
 
 ### Added
 
+- `NOTICE.md`: additional terms under GPL-3.0 section 7. Redistributed versions keep the credit, are marked as modified under a different name, and do not use the authors' names to promote them.
 - Clock layout (Stack, Time first, Two lines, One line): the clock now shows the day and date as well as the time.
 - Message position (default Random): where a text message or a film line forms. Random picks a different segment each time.
 - A Wallpaper Engine wallpaper in `wallpaper/`: the same rain, looks, clock and messages as a web page, built by `python wallpaper/build.py` and attached to releases as `DigitalRain-Wallpaper.zip`. It has no pictures, HDR, upscaling or load response.

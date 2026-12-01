@@ -52,6 +52,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Source: "..\..\dist\DigitalRain\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "..\..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 Source: "..\..\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\NOTICE.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [UninstallDelete]
 ; Anything the saver wrote beside itself (caches). Settings live in %APPDATA%\DigitalRain and stay.
