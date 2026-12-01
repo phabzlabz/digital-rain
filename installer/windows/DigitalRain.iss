@@ -18,7 +18,7 @@ AppId={{6F0C7E2A-3B54-4D1B-9A7E-5C2D8E41B6A3}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
-AppPublisher=phabzlabs
+AppPublisher=phabzlabz
 AppPublisherURL=https://github.com/phabzlabz/digital-rain
 AppSupportURL=https://github.com/phabzlabz/digital-rain/issues
 AppUpdatesURL=https://github.com/phabzlabz/digital-rain/releases
@@ -52,6 +52,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Source: "..\..\dist\DigitalRain\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "..\..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 Source: "..\..\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\NOTICE.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [UninstallDelete]
 ; Anything the saver wrote beside itself (caches). Settings live in %APPDATA%\DigitalRain and stay.

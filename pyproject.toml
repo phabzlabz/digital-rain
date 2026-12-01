@@ -6,7 +6,7 @@ description = "Digital Rain, a Matrix-inspired, GPU-rendered, multi-monitor scre
 readme = "README.md"
 requires-python = ">=3.14"
 license = { file = "LICENSE" }
-authors = [{ name = "madkoding and phabzlabs contributors" }]
+authors = [{ name = "madkoding and phabzlabz contributors" }]
 # Run-time packages are pinned in requirements/requirements.txt (Windows) and requirements/requirements-mac.txt (macOS).
 # The screensaver is built with build.ps1 and tools/build/build_mac.sh, not installed with pip.
 dependencies = []

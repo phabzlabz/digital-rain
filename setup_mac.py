@@ -211,7 +211,7 @@ PLIST = {
     "CFBundleVersion": VERSION,
     "NSPrincipalClass": PRINCIPAL_CLASS,
     "NSHumanReadableCopyright": (
-        "Copyright (C) 2026 madkoding and phabzlabs contributors. GNU GPL v3.0."
+        "Copyright (C) 2026 madkoding and phabzlabz contributors. GNU GPL v3.0."
     ),
     "LSMinimumSystemVersion": "12.0",
     # py2app 0.28.10's plugin template builds these from sys.version[:3],
