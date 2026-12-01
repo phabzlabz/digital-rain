@@ -18,7 +18,6 @@ import numpy as np
 import pygame
 
 from digital_rain import glyphs, image_layer, live_load, looks, rain_message
-from digital_rain.easter_egg import EasterEgg
 from digital_rain.fsr import FSR
 from digital_rain.resources import shader
 from digital_rain.settings import (
@@ -98,10 +97,6 @@ FINAL_FS = shader(
 FSR_POST = shader(
     "scan_post.glsl", MAX_MON=MAX_MON, COMMON=COMMON_GLSL, INK_GRAIN=INK_GRAIN, IMG_GLSL=IMG_GLSL
 )
-
-OVERLAY_VS = shader("overlay.vert")
-
-OVERLAY_FS = shader("overlay.frag")
 
 DIRECTION_MODES = {"down": 0, "sideways": 1, "diagonal": 2}
 
@@ -194,8 +189,6 @@ class GLRenderer:
         self.grid_passes = self.cfg.get("image_mode", "classic") == "grid" and any(
             look["film"] and look["direction"] == "down" for look in self.looks
         )
-        self.egg = EasterEgg(cfg["easter_egg"] and cfg["message"] == "off")
-        self.text_cache = {}
         self.rain_off = 0.0
         self.latch = rain_message.MessageLatch()
         self.msg_tex = self.ctx.texture((1, 1), 1, bytes(1))
@@ -271,7 +264,6 @@ class GLRenderer:
             "down": (FULLSCREEN_VS, DOWN_FS),
             "blur": (FULLSCREEN_VS, BLUR_FS),
             "final": (FULLSCREEN_VS, FINAL_FS),
-            "over": (OVERLAY_VS, OVERLAY_FS),
         }
         if self.hdr:
             sources["hdr"] = (FULLSCREEN_VS, HDR_FS)
@@ -483,7 +475,6 @@ class GLRenderer:
         f.set("u_bloom2", UNIT_BLOOM_FAR)
         for j in range(len(PYRAMID_LEVELS)):
             f.set(f"u_pyr{j + 1}", UNIT_PYRAMID + j)
-        self.uniforms["over"].set("u_res", (float(rw), float(rh)))  # render resolution
         # The ink dot pitch follows each monitor's dpi, so the shaders look the monitor up
         # (final.frag by u_mon, scan_post.glsl by display rectangles) rather than take monitor 0's.
         ddpi = np.ones(MAX_MON, "f4")
@@ -591,8 +582,10 @@ class GLRenderer:
         s.set("u_img_gglow", tune.grid_glow)
         s.set("u_img_gedgep", (tune.grid_outline, tune.grid_outline_min))
         s.set("u_img_gwhite", (tune.grid_white_lanes, tune.grid_white, tune.grid_rain_head))
-        s.set("u_img_grain", (tune.grid_subject_rain, tune.grid_subject_rain_gamma,
-                              tune.grid_subject_lanes))
+        s.set(
+            "u_img_grain",
+            (tune.grid_subject_rain, tune.grid_subject_rain_gamma, tune.grid_subject_lanes),
+        )
         s.set("u_img_gedgecap", tune.grid_outline_cap)
         s.set("u_img_gsgam", tune.grid_string_gamma)
         s.set("u_img_gpar", tune.grid_parallax)
@@ -817,10 +810,31 @@ class GLRenderer:
             out.append((x0, height - y1, x1 - x0, y1 - y0))
         return out
 
-    def _msg_anchor(self):
-        if self.cfg["message"] != "clock_fixed":
-            return None
-        return rain_message.anchor_of(self.cfg["clock_position"])
+    def _mon_grid(self, i):
+        """(cols, rows, px, scale) of monitor i's main grid, for the message layout."""
+        m = self.mons[i]
+        cols, rows, cw, ch = rain_message.main_grid(
+            m["w"],
+            m["h"],
+            m["dpi"],
+            self.cfg["glyph_scale"],
+            self.looks[i]["cell_scale"],
+            self.k,
+            True,
+            self.looks[i]["columns"],
+        )[:4]
+        px = (m["w"] * self.k, m["h"] * self.k, cw, ch)
+        return cols, rows, px, rain_message.message_scale(self.cfg, rows)
+
+    def _fits(self, spec):
+        """True when every free item of the message spec has a clear place on every monitor."""
+        style = rain_message.text_style(self.cfg)
+        want = sum(1 for item in spec if item[0] == "free")
+        for i in range(len(self.mons)):
+            cols, rows, px, scale = self._mon_grid(i)
+            if rain_message.message_layout(spec, cols, rows, style, px, scale)[2] < want:
+                return False
+        return True
 
     def _message_masks(self, text, prev=None):
         """Per-monitor masks for `text`: (boxes (MAX_MON, 4), offsets, texture or None).
@@ -833,25 +847,13 @@ class GLRenderer:
         offs = np.zeros(MAX_MON, "f4")
         masks = []
         row = 0
-        for i, m in enumerate(self.mons):
-            cols, rows, cw, ch = rain_message.main_grid(
-                m["w"],
-                m["h"],
-                m["dpi"],
-                self.cfg["glyph_scale"],
-                self.looks[i]["cell_scale"],
-                self.k,
-                True,
-                self.looks[i]["columns"],
-            )[:4]
-            anchor, style = self._msg_anchor(), rain_message.text_style(self.cfg)
-            px = (m["w"] * self.k, m["h"] * self.k, cw, ch)
-            c, old = (
-                rain_message.message_layout(prev, cols, rows, anchor, style, px)
-                if prev
-                else (1.0, None)
-            )
-            c, new = rain_message.message_layout(text, cols, rows, anchor, style, px)
+        for i in range(len(self.mons)):
+            cols, rows, px, scale = self._mon_grid(i)
+            cw, ch = px[2], px[3]
+            style = rain_message.text_style(self.cfg)
+            lay = rain_message.message_layout
+            old = lay(prev, cols, rows, style, px, scale)[1] if prev else None
+            c, new, _ = lay(text, cols, rows, style, px, scale)
             got = rain_message.change_codes(old, new)
             if got is None:
                 continue
@@ -882,7 +884,7 @@ class GLRenderer:
     def _message_uniforms(self, t):
         """Set the per-frame rain message uniforms; True while a message is shown."""
         s = self.uniforms["scene"]
-        state = self.msg.state(t)
+        state = self.msg.state(t, self._fits)
         if state is None:
             s.set("u_msg_on", 0)
             return False
@@ -1008,7 +1010,7 @@ class GLRenderer:
             dens_boost = self.images.boost_density(t)
         self.rain_off += dt * (speed_k - 1.0)
         rain_t = t + self.rain_off
-        showing = self._message_uniforms(t)
+        self._message_uniforms(t)
         image_on = self._image_frame(t, self.rain_off)
         self.msg_tex.use(UNIT_MESSAGE)
         if image_on:
@@ -1045,8 +1047,6 @@ class GLRenderer:
             self._fullscreen("scene")
             if pictures:
                 self._picture_pass()
-        if not showing:
-            self._draw_egg(t)
 
         self._bloom()
         gains, fields = self._flicker(frame)
@@ -1169,65 +1169,6 @@ class GLRenderer:
         self.hdr_tex.use(0)
         self._fullscreen("hdr")
 
-    def _text_texture(self, text, height):
-        key = (text, height)
-        if key not in self.text_cache:
-            _size, family, bold, italic = rain_message.text_style(self.cfg)
-            font = glyphs.text_font(height, family, bold, italic)
-            surf = font.render(text, True, (255, 255, 255), (0, 0, 0))
-            data = pygame.image.tobytes(surf, "RGB")
-            red = np.frombuffer(data, np.uint8).reshape(-1, 3)[:, 0].copy()
-            tex = self.ctx.texture(surf.get_size(), 1, red.tobytes())
-            tex.filter = (moderngl.LINEAR, moderngl.LINEAR)
-            for old_tex, _size in self.text_cache.values():
-                old_tex.release()
-            self.text_cache = {key: (tex, surf.get_size())}  # keep only one
-        return self.text_cache[key]
-
-    def _draw_egg(self, t):
-        state = self.egg.update(t)
-        if state is None:
-            return
-        text, shown, alpha, cursor = state
-        mon = self.mons[0]
-        ox, oy = self._monitor_origin()
-        k = self.k
-        size = rain_message.text_style(self.cfg)[0]
-        height = max(8, int(mon["h"] * 0.05 * mon["dpi"] ** 0.5 * k * size))
-        tex, (tw, th) = self._text_texture(text, height)
-        x = (mon["x"] - ox + mon["w"] * 0.10) * k
-        y = (mon["y"] - oy + mon["h"] * 0.42) * k
-        ctx, over = self.ctx, self.uniforms["over"]
-        ctx.enable(moderngl.BLEND)
-
-        ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
-        pad = height * 0.6
-        over.set("u_rect", (x - pad, y - pad * 0.6, tw + pad * 2 + height, th + pad * 1.2))
-        over.set("u_use_tex", 0)
-        over.set("u_color", (0.0, 0.0, 0.0, 0.88 * alpha))
-        self.vao["over"].render(moderngl.TRIANGLE_STRIP, vertices=4)
-
-        ctx.blend_func = moderngl.ONE, moderngl.ONE
-        tex.use(0)
-        over.set("u_tex", 0)
-        over.set("u_use_tex", 1)
-        over.set("u_rect", (x, y, float(tw), float(th)))
-        over.set("u_reveal", shown / len(text))
-        film = self.look["film"]
-        over.set("u_color", (0.9, 0.0, 0.0, alpha) if film else (*self.head, alpha))
-        self.vao["over"].render(moderngl.TRIANGLE_STRIP, vertices=4)
-
-        if cursor and alpha > 0.0:
-            cw = tw / len(text)
-            over.set("u_use_tex", 0)
-            over.set("u_rect", (x + cw * shown, y + th * 0.12, cw * 0.8, th * 0.76))
-            over.set(
-                "u_color",
-                (0.7 * alpha, 0.0, 0.0, 1.0) if film else (*(c * alpha for c in self.base), 1.0),
-            )
-            self.vao["over"].render(moderngl.TRIANGLE_STRIP, vertices=4)
-        ctx.disable(moderngl.BLEND)
-
     def screenshot(self, path):
         vw, vh = self.size
         # With HDR the screen is linear float16; the display-referred frame is in hdr_fbo.
@@ -1241,9 +1182,6 @@ class GLRenderer:
         if self.images is not None:
             self.images.close()
         self.msg_tex.release()
-        for tex, _size in self.text_cache.values():
-            tex.release()
-        self.text_cache = {}
         for gl_object in reversed(self._gl_objects):
             gl_object.release()
         self._gl_objects = []

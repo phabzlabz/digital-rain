@@ -16,7 +16,7 @@ Each frame runs these passes.
 | 6. Upscale | Optional. Raises the image from render to screen resolution. | FSR passes, `scan_post.glsl` |
 | 7. HDR | Optional. Converts the frame to linear light with extra headroom. | `hdr.frag` |
 
-The scene texture holds brightness in R and a leader flag in G. When the picture layer is on, B and A carry the picture reveal. Colour does not exist yet at that point. The palette is applied in the final pass. The easter egg draws into the scene texture after the rain, through `overlay.vert` and `overlay.frag`.
+The scene texture holds brightness in R and a leader flag in G. When the picture layer is on, B and A carry the picture reveal. Colour does not exist yet at that point. The palette is applied in the final pass.
 
 ## Stateless rain
 
@@ -135,7 +135,7 @@ The design notes in `design/notes/` (`picture-in-rain-grid.md`, `picture-targets
 
 The clock variant (`clock_fixed`) stays on screen. When the minute changes it uses change codes (stable, appear, vanish) and a glitch of 1.6 s. Both renderers share the mask code.
 
-`digital_rain/easter_egg.py` times a typed overlay that shows one of four film phrases, such as "Wake up, Neo...". The first appears 12 to 25 seconds in, and later ones follow 45 to 90 seconds apart. The overlay is off when a message is set.
+The film lines ("Wake up, Neo...", "The Matrix has you...", "Follow the white rabbit.", "Knock, knock, Neo.") are formed by the rain with the message letter system, not drawn over it. `MessageSchedule` times them: the first appears 12 to 25 seconds in and later ones follow 45 to 90 seconds apart. With a cycling message one starts only in the plain-rain gap and ends before the next cycle. With the always-up clock the line joins the clock's message for about nine seconds, so its cells appear and vanish through the change codes. A line takes the first segment of the Message position setting whose block stays three cells clear of the clock. When no segment fits it tries again three seconds later.
 
 ## Live load
 
@@ -155,7 +155,7 @@ The software renderer pre-renders glyph brightness levels (20 of them), tints th
 4. The palette applies per glyph level instead of per pixel.
 5. No `lead_core` and no glint.
 
-It has no FSR, HDR or picture layer. It does have messages, live load and the easter egg.
+It has no FSR, HDR or picture layer. It does have messages, live load and the film lines.
 
 ## Golden frames
 

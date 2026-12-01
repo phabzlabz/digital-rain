@@ -80,7 +80,6 @@ The files in `tests/` cover logic that needs no window or GPU.
 | `test_dialog_preview_args.py` | The preview child process's command line and developer flags. |
 | `test_saver_args.py` | The Windows screensaver switches and the developer flags. |
 | `test_exit_gate.py` | When mouse movement ends the saver, against a reference rule. |
-| `test_easter_egg.py` | Timing of the typed messages. |
 | `test_rain_message.py` | Masks, the message schedule, the letter front and the head latch. |
 | `test_live_load.py` | How a load reading moves the rain, and the fallback when psutil is missing. |
 | `test_image_layer.py` | The picture analysis on small synthetic pictures, with a fake GL context. |

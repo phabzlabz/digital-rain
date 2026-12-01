@@ -46,6 +46,7 @@ import inspect
 import json
 import os
 import sys
+import time
 from unittest import mock
 
 import numpy as np
@@ -63,6 +64,20 @@ SOFT_GLYPH_SCALE = 0.75  # software goldens and checks were recorded at this gly
 GOLDEN_GPU_SIZE = (1024, 576)
 GOLDEN_SOFT_SIZE = (800, 600)
 GOLDEN_TIME = 5.0
+MESSAGE_RUNUP = 4.0  # seconds of frames before the message golden, so the letters have formed
+# The message golden: the always-up clock, stacked, at a fixed moment (Tuesday 1 December 2026,
+# 23:07), so the frame does not depend on the day it is rendered.
+FIXED_CLOCK = time.struct_time((2026, 12, 1, 23, 7, 0, 1, 335, 0))
+MESSAGE_GOLDEN = dict(
+    message="clock_fixed",
+    clock_layout="stack",
+    clock_position="top_right",
+    clock_24h=True,
+    message_font_size=36.0,
+    message_font="",
+    message_bold=True,
+    message_italic=False,
+)
 
 
 def _use_root(root):
@@ -97,6 +112,16 @@ def case_cfg(root, preset, **extra):
     return cfg
 
 
+def fixed_clock():
+    """Context manager: time.localtime() is FIXED_CLOCK, for frames that show the clock."""
+    return mock.patch("time.localtime", return_value=FIXED_CLOCK)
+
+
+def message_case_cfg(root, preset="film_1999"):
+    """The cfg of the message golden: the film preset with the stacked always-up clock."""
+    return case_cfg(root, preset, glyph_scale=GPU_GLYPH_SCALE, **MESSAGE_GOLDEN)
+
+
 def _monitor(size):
     return [dict(x=0, y=0, w=size[0], h=size[1], dpi=1.0, id="")]
 
@@ -123,11 +148,12 @@ def _gl_window(size):
     _gl_size = size
 
 
-def gpu_frames(root, cfg, size, times, frames=None, info=None, mons=None, run=RUN):
+def gpu_frames(root, cfg, size, times, frames=None, info=None, mons=None, run=RUN, runup=0.0):
     """GPU frames at each time in `times`. `frames` optionally overrides the
     frame number of the last render call per time (the grain check uses it).
     `info` (a dict) receives the renderer's rain_grid(0) and glyph source; `mons`
-    replaces the single monitor."""
+    replaces the single monitor. `runup` (seconds) renders every frame from that long before
+    each time, for a message that needs time to form (the default is three frames)."""
     _use_root(root)
     width, height = size
     _gl_window(size)
@@ -140,7 +166,7 @@ def gpu_frames(root, cfg, size, times, frames=None, info=None, mons=None, run=RU
         )
         try:
             for n, t in enumerate(times):
-                for j in (2, 1, 0):
+                for j in range(round(runup * 60) + 2, -1, -1):
                     tt = t - j / 60
                     fr = round(tt * 60)
                     if j == 0 and frames is not None:
@@ -233,6 +259,17 @@ def first_difference(a, b):
     return f"first differing pixel at x={x} y={y}: {a[y, x].tolist()} against {b[y, x].tolist()}"
 
 
+def _golden_message(root, out):
+    """The message golden (gpu_film_1999_message.png), GPU only."""
+    os.makedirs(out, exist_ok=True)
+    with fixed_clock():
+        img = gpu_frames(
+            root, message_case_cfg(root), GOLDEN_GPU_SIZE, [GOLDEN_TIME], runup=MESSAGE_RUNUP
+        )[0]
+    save_png(os.path.join(out, gpu_name("film_1999", "message")), img)
+    print("wrote", gpu_name("film_1999", "message"))
+
+
 def _golden(root, out, presets=GOLDEN_NEW):
     """GPU PNGs only for `presets`; soft hashes merged into <out>/soft_hashes.json
     (only the `soft_<preset>` keys of `presets` change)."""
@@ -270,6 +307,9 @@ def main():
     ap.add_argument("--upscaling", default=None)
     ap.add_argument("--presets", default=",".join(GOLDEN_NEW))
     a = ap.parse_args()
+    if a.cmd == "golden-message":
+        _golden_message(a.root, a.out)
+        return 0
     if a.cmd == "golden":
         _golden(a.root, a.out, tuple(a.presets.split(",")))
         return 0

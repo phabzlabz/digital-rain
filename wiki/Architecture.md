@@ -99,14 +99,14 @@ The macOS bundle excludes `tkinter`, so the model cannot depend on it. `tools/ch
 
 On the GPU path, `GLRenderer.render` runs a fixed series of passes: an optional reveal cache, the scene pass, optional picture passes, bloom, a final pass, then optional upscaling and HDR conversion. The scene shader computes the rain from the clock and a hash of each lane, so the GPU path stores no rain state between frames. [[Rendering-pipeline]] walks through each pass.
 
-On the software path, `digital_rain/soft_renderer.py` builds the same look with numpy and pygame surfaces. It draws pre-rendered glyph brightness levels and one bloom at quarter resolution. It shares the message code and the easter egg with the GPU path.
+On the software path, `digital_rain/soft_renderer.py` builds the same look with numpy and pygame surfaces. It draws pre-rendered glyph brightness levels and one bloom at quarter resolution. It shares the message code, with the film lines, with the GPU path.
 
 ## Side features
 
 | Feature | Module | Notes |
 | --- | --- | --- |
 | Typed messages and the clock | `digital_rain/rain_message.py` | A glyph mask that cells latch onto. Shared by both renderers. |
-| Easter egg | `digital_rain/easter_egg.py` | A typed overlay, drawn on the GPU path with `overlay.vert` and `overlay.frag`. |
+| Film lines | `digital_rain/rain_message.py` | The egg phrases are scheduled with the other messages (`MessageSchedule`) and formed by the rain itself, so they need no overlay. |
 | Live load | `digital_rain/live_load.py` | CPU or GPU load changes the rain speed and density. |
 | Picture in rain | `digital_rain/image_layer.py`, `digital_rain/surfaces.py`, `digital_rain/mac/depth_coreml.py` | A picture drawn only as rain glyphs. GPU only. |
 | Upscaling | `digital_rain/fsr.py` | AMD FSR 1.0 ported to GL 3.3. |

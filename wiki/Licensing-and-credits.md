@@ -8,7 +8,7 @@ Digital Rain is free software under the GNU General Public License version 3.0 (
 
 ## The original project
 
-Digital Rain began as a fork of madkoding's matrix-screensaver (https://github.com/madkoding/matrix-screensaver), a Windows screensaver released under the GPL-3.0. Parts of that code remain, notably `digital_rain/fsr.py` and `digital_rain/easter_egg.py`. The whole project is therefore distributed under the GPL-3.0, and madkoding's copyright notice stays.
+Digital Rain began as a fork of madkoding's matrix-screensaver (https://github.com/madkoding/matrix-screensaver), a Windows screensaver released under the GPL-3.0. Parts of that code remain, notably `digital_rain/fsr.py`. The whole project is therefore distributed under the GPL-3.0, and madkoding's copyright notice stays.
 
 ## Third-party code and assets
 

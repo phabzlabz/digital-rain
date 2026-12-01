@@ -4,7 +4,7 @@
 
 This project began as a fork of madkoding's matrix-screensaver
 (<https://github.com/madkoding/matrix-screensaver>), Copyright (C) 2026 madkoding, released
-under the GPL-3.0. Parts of that code remain (notably `digital_rain/fsr.py` and `digital_rain/easter_egg.py`), so the
+under the GPL-3.0. Parts of that code remain (notably `digital_rain/fsr.py`), so the
 whole is distributed under the GPL-3.0 with madkoding's copyright notice kept.
 
 ## AMD FidelityFX Super Resolution 1.0

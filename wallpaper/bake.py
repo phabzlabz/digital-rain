@@ -123,6 +123,8 @@ PROPERTIES = (
     ("message_text", "Message text", "textinput", None),
     ("clock_24h", "24-hour clock", "bool", None),
     ("clock_position", "Fixed clock position", "combo", None),
+    ("clock_layout", "Clock layout", "combo", None),
+    ("message_position", "Message position", "combo", None),
     ("message_font", "Message font (installed family name)", "textinput", None),
     ("message_font_size", "Message size (36 is standard)", "slider", 1),
     ("message_bold", "Bold message", "bool", None),
@@ -148,14 +150,25 @@ MESSAGE_ONLY = {
     "message_text": "message.value == 'text' || message.value == 'both'",
     "clock_24h": "message.value != 'off' && message.value != 'text'",
     "clock_position": "message.value == 'clock_fixed'",
-    "message_font": "message.value != 'off'",
-    "message_font_size": "message.value != 'off'",
-    "message_bold": "message.value != 'off'",
-    "message_italic": "message.value != 'off'",
+    "clock_layout": (
+        "message.value == 'clock' || message.value == 'clock_fixed' || message.value == 'both'"
+    ),
+    "message_position": (
+        "message.value == 'text' || message.value == 'both' || easter_egg.value == true"
+    ),
+    "message_font": "message.value != 'off' || easter_egg.value == true",
+    "message_font_size": "message.value != 'off' || easter_egg.value == true",
+    "message_bold": "message.value != 'off' || easter_egg.value == true",
+    "message_italic": "message.value != 'off' || easter_egg.value == true",
 }
 LABELS = {
     "custom": "Custom",
     "clock_fixed": "Clock (always on)",
+    "stack": "Stacked: day, date, time",
+    "time_first": "Time, then day and date",
+    "two_lines": "Two lines: day and date, time",
+    "one_line": "One line",
+    "random": "Random",
     "both": "Clock and text",
     **settings.PRESET_TITLES,
 }

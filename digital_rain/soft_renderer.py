@@ -10,7 +10,6 @@ import numpy as np
 import pygame
 
 from digital_rain import glyphs, live_load, looks, rain_message
-from digital_rain.easter_egg import EasterEgg
 from digital_rain.settings import (
     CELL_H,
     CELL_W,
@@ -805,7 +804,7 @@ class SoftRenderer:
         self.screen = screen
         self.mon_cfgs = [monitor_cfg(cfg, m.get("id", "")) for m in mons]
         self.looks = [looks.resolve(c) for c in self.mon_cfgs]
-        self.look = self.looks[0]  # monitor 0 also draws the easter egg
+        self.look = self.looks[0]
         self.base, self.head = self.look["base"], self.look["head"]
         custom = glyphs.custom_font_path(cfg["font_path"])
         if run is None:
@@ -856,16 +855,16 @@ class SoftRenderer:
             [(lk["scanlines"], lk["interlace"], lk["vignette"]) for lk in self.looks],
         )
         self.dot_masks = build_dot_masks(size, mons, origin, self.looks)
-        self.egg = EasterEgg(cfg["easter_egg"] and cfg["message"] == "off")
-        self.text = None
         self.rain_off = 0.0
         # per monitor (mask, col0, row0) or None
         self.msg_masks = [None] * len(mons)
         # per monitor: the message's own fine grid, or None (the message sits on the main grid)
         self.msg_fine = [None] * len(mons)
-        c = rain_message.fine_grid(0, 0, rain_message.text_style(cfg)[0])[0]
-        if c < 1.0 and cfg["message"] != "off":
-            for i in range(len(mons)):
+        self.msg_scale = [None] * len(mons)
+        for i in range(len(mons)):
+            self.msg_scale[i] = rain_message.message_scale(cfg, self._main(i).rows)
+            c = rain_message.fine_grid(0, 0, self.msg_scale[i])[0]
+            if c < 1.0 and (cfg["message"] != "off" or cfg["easter_egg"]):
                 self.msg_fine[i] = MessageGrid(self._main(i), c, custom, rng)
         self.msg_jitter = [None] * len(mons)
         self.latch = rain_message.MessageLatch()
@@ -876,9 +875,23 @@ class SoftRenderer:
         layers = self.fields[i][0]
         return layers[1 if self.mon_cfgs[i]["depth"] else 0]
 
+    def _fits(self, spec):
+        """True when every free item of the message spec has a clear place on every monitor."""
+        style = rain_message.text_style(self.cfg)
+        want = sum(1 for item in spec if item[0] == "free")
+        for i in range(len(self.mons)):
+            field = self._main(i)
+            px = (field.w, field.h, field.cw, field.ch)
+            got = rain_message.message_layout(
+                spec, field.cols, field.rows, style, px, self.msg_scale[i]
+            )
+            if got[2] < want:
+                return False
+        return True
+
     def _message_states(self, t):
         """Per-monitor int8 state arrays for the rain message, or None."""
-        state = self.msg.state(t)
+        state = self.msg.state(t, self._fits)
         if state is None:
             return None, False
         text, reveal, hide, n = state
@@ -888,25 +901,19 @@ class SoftRenderer:
                 self.msg_jitter[i] = (self.rng.random(lanes), self.rng.random(lanes))
         fixed = self.cfg["message"] == "clock_fixed"
         if self.latch.note_message(n, text, fixed):
-            anchor = rain_message.anchor_of(self.cfg["clock_position"]) if fixed else None
             style = rain_message.text_style(self.cfg)
             previous = self.latch.previous_text
             for i in range(len(self.mons)):
                 field = self._main(i)
                 px = (field.w, field.h, field.cw, field.ch)
-                new = rain_message.message_layout(text, field.cols, field.rows, anchor, style, px)[
-                    1
-                ]
+                lay = rain_message.message_layout
+                new = lay(text, field.cols, field.rows, style, px, self.msg_scale[i])[1]
                 old = (
-                    rain_message.message_layout(
-                        previous, field.cols, field.rows, anchor, style, px
-                    )[1]
+                    lay(previous, field.cols, field.rows, style, px, self.msg_scale[i])[1]
                     if previous
                     else None
                 )
-                self.msg_masks[i] = (
-                    rain_message.change_codes(old, new) if anchor is not None else new
-                )
+                self.msg_masks[i] = rain_message.change_codes(old, new) if fixed else new
         self.latch.update_clocks(n, text, reveal, hide, t, self.rain_off)
         out = []
         for i in range(len(self.mons)):
@@ -1004,47 +1011,12 @@ class SoftRenderer:
                 if refresh:
                     pygame.transform.scale(low, wide.get_size(), wide)
                 screen.blit(wide, (first.ox, first.oy), special_flags=pygame.BLEND_ADD)
-        if not showing:
-            self._draw_egg(t)
         if self.dot_masks:
             screen.blit(self.dot_masks[0], (0, 0), special_flags=pygame.BLEND_MULT)
             screen.blit(self.dot_masks[1], (0, 0), special_flags=pygame.BLEND_MAX)
         if self.masks:
             screen.blit(
                 self.masks[frame % len(self.masks)], (0, 0), special_flags=pygame.BLEND_MULT
-            )
-
-    def _draw_egg(self, t):
-        state = self.egg.update(t)
-        if state is None:
-            return
-        text, shown, alpha, cursor = state
-        mon = self.mons[0]
-        size, family, bold, italic = rain_message.text_style(self.cfg)
-        height = max(8, int(mon["h"] * 0.05 * mon["dpi"] ** 0.5 * size))
-        if self.text is None or self.text[0] != text:
-            font = glyphs.text_font(height, family, bold, italic)
-            head = (230, 0, 0) if self.look["film"] else tuple(int(c) for c in self.head)
-            self.text = (text, font.render(text, True, head, (0, 0, 0)))
-        surf = self.text[1]
-        tw, th = surf.get_size()
-        x = mon["x"] - self.origin[0] + int(mon["w"] * 0.10)
-        y = mon["y"] - self.origin[1] + int(mon["h"] * 0.42)
-        pad = int(height * 0.6)
-        back = pygame.Surface((tw + pad * 2 + height, th + int(pad * 1.2)), pygame.SRCALPHA)
-        back.fill((0, 0, 0, int(225 * alpha)))
-        self.screen.blit(back, (x - pad, y - int(pad * 0.6)))
-        fade = surf.copy()
-        k = int(255 * alpha)
-        fade.fill((k, k, k), special_flags=pygame.BLEND_MULT)
-        cw = tw / len(text)
-        self.screen.blit(fade, (x, y), (0, 0, int(cw * shown), th), special_flags=pygame.BLEND_ADD)
-        if cursor:
-            col = (180, 0, 0) if self.look["film"] else self.base
-            self.screen.fill(
-                tuple(int(c * alpha) for c in col),
-                (x + int(cw * shown), y + int(th * 0.12), int(cw * 0.8), int(th * 0.76)),
-                special_flags=pygame.BLEND_ADD,
             )
 
     def screenshot(self, path):

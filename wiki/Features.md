@@ -32,7 +32,7 @@ Bloom blurs the whole frame at several scales and adds it back, instead of drawi
 
 ## Messages and the clock
 
-The rain can spell out the time or your own text (up to 24 characters). It forms a few seconds after the saver starts and again every 36 seconds. A clock can instead stay on screen all the time, in any of nine screen positions, in 12-hour or 24-hour form. The message needs a grid at least seven rows tall.
+The rain can spell out the time or your own text (up to 24 characters). It forms a few seconds after the saver starts and again every 36 seconds. A clock can instead stay on screen all the time, in any of nine screen positions, in 12-hour or 24-hour form, laid out as a stack, time first, two lines or one line (Clock layout, with the day, date and time). Text messages form in a random segment by default, or in the one you choose (Message position). Now and then a line from the film forms in the rain too, never over other text. The message needs a grid at least seven rows tall.
 
 The Letter font option opens the system font picker (ChooseFont on Windows, the font panel on macOS) and sets the family, bold, italic and size of the message, the clock and the typed film messages. The default is Courier New Bold at 36 pt. Sizes under 36 pt put the message on its own finer glyph grid, so small letters stay readable. Bold reads best, because thin strokes can break up in the rain.
 

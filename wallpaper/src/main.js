@@ -12,7 +12,6 @@
     console.error(e);
   };
 
-  const egg = (window.egg = new Egg.Overlay(document.getElementById("egg"))); // window.egg: for debugging
   const cfg = { ...window.RAIN_BUNDLE.data.defaults };
   let rain = null;
   let dirty = true;
@@ -30,6 +29,7 @@
 
   // A plain browser can set properties through the address bar for testing: ?speed=1.5&preset=reloaded
   const params = new URLSearchParams(location.search);
+  if (params.has("now")) window.RAIN_NOW = params.get("now"); // fixes the clock, for the parity capture
   for (const [key, raw] of params) {
     if (!(key in cfg)) continue;
     const cur = cfg[key];
@@ -76,7 +76,9 @@
     canvas.height = h;
     rain.run = Number(params.get("run") || 0);
     rain.configure(cfg);
-    for (const j of [2, 1, 0]) {
+    // runup: seconds of frames before t, for a message that needs time to form
+    const runup = Math.round(Number(params.get("runup") || 0) * 60);
+    for (let j = runup + 2; j >= 0; j--) {
       const tt = t - j / 60;
       rain.frame = Math.round(tt * 60);
       rain.render(tt);
@@ -98,7 +100,6 @@
       }
       const t = (performance.now() - t0) / 1000;
       rain.render(t);
-      egg.draw(t, rain.size, rain.dpi, rain.look, !!cfg.easter_egg && cfg.message === "off");
       if (!window.firstFrameMs) window.firstFrameMs = Math.round(performance.now());
       status();
     } catch (e) {
