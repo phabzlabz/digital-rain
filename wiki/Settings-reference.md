@@ -43,7 +43,7 @@ Overrides are stored under `monitors`, keyed by the Windows monitor device path,
 
 ### The effects box
 
-The box holds Colour plus the six effects below. Under a film preset the whole box is read-only. The preset fixes five effects and the box shows their values. Colour and Trail length show the stored values.
+The box holds Colour plus the seven effects below. Under a film preset the whole box is read-only. The preset fixes six effects and the box shows their values. Colour and Trail length show the stored values.
 
 | Label | Key | Range | Default | What it does |
 |---|---|---|---|---|
@@ -52,16 +52,17 @@ The box holds Colour plus the six effects below. Under a film preset the whole b
 | Scanlines | `scanlines` | 0 to 0.9 | 0.45 | Faint horizontal lines like an old monitor. |
 | Dark edges | `vignette` | 0 to 1 | 0.35 | Darkens the edges and corners of the screen. |
 | Flicker | `flicker` | 0 to 0.2 | 0.03 | A slight, constant flicker in brightness. |
+| Film grain | `grain_ink` | 0 to 0.2 | 0 | Fine grain on the rain. The background stays clean. 0 turns it off. Custom only: each film preset has its own grain (0.08, 0.03 and 0.04), shown read-only. Software drawing darkens the grain only, so it looks slightly softer. |
 | Trail length | `trail_falloff` | 0.6 to 4 | 1.6 | How far each trail stretches behind its leading character. Higher values give shorter trails, and the slider reads Long to Short. Applies to every look, including the film presets. |
 | Interlaced lines | `interlace` | on or off | on | Alternates even and odd scanline fields every frame. |
 
 The values the film presets fix:
 
-| Preset | Glow | Scanlines | Dark edges | Flicker | Interlaced lines |
-|---|---|---|---|---|---|
-| The Matrix (1999) | 1.0 | 0 | 0.15 | 0 | off |
-| Reloaded (2003) | 1.0 | 0 | 0.15 | 0 | off |
-| Resurrections (2021) | 0.6 | 0 | 0.15 | 0 | off |
+| Preset | Glow | Scanlines | Dark edges | Flicker | Film grain | Interlaced lines |
+|---|---|---|---|---|---|---|
+| The Matrix (1999) | 1.0 | 0 | 0.15 | 0 | 0.08 | off |
+| Reloaded (2003) | 1.0 | 0 | 0.15 | 0 | 0.03 | off |
+| Resurrections (2021) | 0.6 | 0 | 0.15 | 0 | 0.04 | off |
 
 The presets turn scanlines, interlacing and flicker off. [[Film-research]] covers the film measurements.
 

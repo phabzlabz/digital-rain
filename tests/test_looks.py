@@ -2,6 +2,7 @@
 
 import copy
 import math
+import os
 
 import numpy as np
 import pytest
@@ -207,3 +208,37 @@ def test_wobble_never_stalls_or_runs_away():
     slope = np.diff(looks.wobble(x)) / np.diff(x)
     assert slope.min() >= 0.12
     assert slope.max() <= 1.88
+
+
+def test_custom_grain_follows_the_setting():
+    assert looks.resolve(dict(settings.DEFAULTS, preset="custom"))["grain_ink"] == 0.0
+    assert resolved("custom", grain_ink=0.15)["grain_ink"] == 0.15
+    # the film looks keep their own grain whatever the setting says
+    assert (
+        resolved("film_1999", grain_ink=0.15)["grain_ink"]
+        == looks.PRESETS["film_1999"]["grain_ink"]
+    )
+
+
+def test_grain_setting_is_clamped_and_off_by_default():
+    assert settings.DEFAULTS["grain_ink"] == 0.0
+    lo, hi = settings.RANGES["grain_ink"]
+    assert settings.clean({"grain_ink": 5.0})["grain_ink"] == hi
+    assert settings.clean({"grain_ink": -1.0})["grain_ink"] == lo
+
+
+def test_soft_grain_masks_only_for_custom_looks_with_grain():
+    pygame = pytest.importorskip("pygame")
+    os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+    pygame.display.init()
+    pygame.display.set_mode((8, 8))
+    mons = [dict(x=0, y=0, w=64, h=48), dict(x=64, y=0, w=64, h=48)]
+    off = [resolved("custom"), resolved("custom")]
+    assert soft_renderer.build_grain_masks(mons, off) is None
+    mixed = [resolved("custom", grain_ink=0.2), resolved("film_1999", grain_ink=0.2)]
+    masks = soft_renderer.build_grain_masks(mons, mixed)
+    assert masks[1] is None
+    w, h = masks[0].get_size()
+    assert (w, h) == (64 + soft_renderer.GRAIN_PAD, 48 + soft_renderer.GRAIN_PAD)
+    arr = pygame.surfarray.array3d(masks[0])
+    assert arr.max() == 255 and arr.min() < 255

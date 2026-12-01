@@ -234,7 +234,7 @@ def resolve(cfg):
             falloff=cfg["trail_falloff"],
             base=base,
             head=head,
-            **NEUTRAL,
+            **{**NEUTRAL, "grain_ink": float(cfg.get("grain_ink", 0.0))},
         )
         return look
     preset = PRESETS[name]

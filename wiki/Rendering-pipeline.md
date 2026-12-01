@@ -84,7 +84,7 @@ The `custom` preset keeps the older chain: a quarter-size and a sixteenth-size c
 1. Adds scene and bloom into one brightness value.
 2. Subtracts a hash-based film grain and maps the brightness through the palette, with an optional smoothstep toe.
 3. Mixes the cursor colour into leader pixels.
-4. Applies ink grain and ink dots (`ink_grain.glsl`) when the look sets them.
+4. Applies ink grain and ink dots (`ink_grain.glsl`) when the look sets them. The Custom look gets ink grain from the Film grain setting (`grain_ink`), about a black floor.
 5. Applies the vignette, the flicker gain and the scanlines.
 
 A scanline row is dark when `mod(floor(y) + field, 2)` is below 1. With `interlace` on, `field` is the frame number modulo 2. When upscaling is on, scanlines, flicker, ink grain and ink dots move to the upscale pass, so scanlines stay one real pixel row thick.
@@ -150,7 +150,7 @@ The film lines ("Wake up, Neo...", "The Matrix has you...", "Follow the white ra
 The software renderer pre-renders glyph brightness levels (20 of them), tints them and applies the palette per level. `design/film-reference.md` lists the differences in its "Software renderer differences" section:
 
 1. No flicker.
-2. No film grain on ink, though the static ink dots remain.
+2. No film grain on ink for the film looks, though the static ink dots remain. The Custom look's Film grain setting works here: a random window of a fixed noise mask multiplies the frame each frame, so it only darkens the ink in speckles.
 3. One quarter-resolution bloom, rebuilt every other frame, with no high-pass and no pyramid.
 4. The palette applies per glyph level instead of per pixel.
 5. No `lead_core` and no glint.

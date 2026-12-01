@@ -227,6 +227,36 @@ def build_dot_masks(size, mons, origin, lks):
     return mult_surface.convert(), floor_surface.convert()
 
 
+GRAIN_PAD = 128  # the grain mask exceeds the monitor by this much: a random window per frame
+
+
+def build_grain_masks(mons, lks):
+    """Film grain (the grain_ink setting) as BLEND_MULT masks, one per monitor with the Custom
+    look and grain above 0, else None. The mask holds min(1, 1 + g n) with n the same centred
+    sum of three uniforms as the GPU shader (standard deviation 1), so it only darkens the ink
+    in speckles (a multiply cannot brighten) and leaves the black background exact. Each frame
+    blits a random window of it. Film looks have no grain here (see Rendering-pipeline)."""
+    rng = np.random.default_rng(20240517)
+    out = []
+    for mon, lk in zip(mons, lks, strict=True):
+        g = float(lk.get("grain_ink", 0.0))
+        if lk["film"] or g <= 0:
+            out.append(None)
+            continue
+        w, h = mon["w"] + GRAIN_PAD, mon["h"] + GRAIN_PAD
+        n = (
+            rng.random((w, h), np.float32)
+            + rng.random((w, h), np.float32)
+            + rng.random((w, h), np.float32)
+            - 1.5
+        ) * 2.0
+        arr = np.round(np.clip(1.0 + g * n, 0.0, 1.0) * 255).astype(np.uint8)
+        surf = pygame.Surface((w, h))
+        pygame.surfarray.blit_array(surf, np.repeat(arr[:, :, None], 3, axis=2))
+        out.append(surf.convert())
+    return out if any(m is not None for m in out) else None
+
+
 class Rain:
     """Independent rain field for one monitor and one depth layer.
 
@@ -855,6 +885,9 @@ class SoftRenderer:
             [(lk["scanlines"], lk["interlace"], lk["vignette"]) for lk in self.looks],
         )
         self.dot_masks = build_dot_masks(size, mons, origin, self.looks)
+        self.grain_masks = build_grain_masks(mons, self.looks)
+        self.grain_rng = np.random.default_rng()
+        self.grain_geo = [(m['x'] - origin[0], m['y'] - origin[1], m['w'], m['h']) for m in mons]
         self.rain_off = 0.0
         # per monitor (mask, col0, row0) or None
         self.msg_masks = [None] * len(mons)
@@ -1011,6 +1044,13 @@ class SoftRenderer:
                 if refresh:
                     pygame.transform.scale(low, wide.get_size(), wide)
                 screen.blit(wide, (first.ox, first.oy), special_flags=pygame.BLEND_ADD)
+        if self.grain_masks:
+            for mask, (x0, y0, w, h) in zip(self.grain_masks, self.grain_geo, strict=True):
+                if mask is not None:
+                    ox, oy = (int(v) for v in self.grain_rng.integers(0, GRAIN_PAD + 1, 2))
+                    screen.blit(
+                        mask, (x0, y0), pygame.Rect(ox, oy, w, h), special_flags=pygame.BLEND_MULT
+                    )
         if self.dot_masks:
             screen.blit(self.dot_masks[0], (0, 0), special_flags=pygame.BLEND_MULT)
             screen.blit(self.dot_masks[1], (0, 0), special_flags=pygame.BLEND_MAX)

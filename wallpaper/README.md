@@ -37,7 +37,7 @@ Both renderers are checked against the same golden frames (`tools/checks/golden/
 
 Kept as Wallpaper Engine properties:
 
-`preset`, `direction`, `pulse`, `color`, `bloom`, `scanlines`, `interlace`, `vignette`, `flicker`, `speed`, `density`, `glyph_scale`, `trail_falloff`, `depth`. The list is `PROPERTIES` in `bake.py`, which generates `project.json`.
+`preset`, `direction`, `pulse`, `color`, `bloom`, `scanlines`, `interlace`, `vignette`, `flicker`, `grain_ink`, `speed`, `density`, `glyph_scale`, `trail_falloff`, `depth`. The list is `PROPERTIES` in `bake.py`, which generates `project.json`.
 
 Wallpaper-only (`WALLPAPER_ONLY` in `bake.py`): `render_scale` (0.5 to 1.0). The scene and bloom render at that fraction of the canvas and the final pass stretches them, so it trades sharpness for GPU time. Glyphs keep their on-screen size.
 

@@ -83,6 +83,8 @@ void main() {
         if (u_film == 1) {   // brightness -> palette after bloom, with grain
             float x = c.r - hash12(gl_FragCoord.xy + u_seed) * u_grain;
             c = min(palette(clamp(x, 0.0, 1.0)) + u_cursor * c.g, vec3(1.0));
+        } else if (u_ink_in_final == 1 && u_grain_ink > 0.0) {   // Custom look: grain on the ink, black floor
+            c = ink_grain(c, vec3(0.0), gl_FragCoord.xy + u_seed);
         }
     }
     vec2 p = vec2(gl_FragCoord.x, u_res.y - gl_FragCoord.y);
