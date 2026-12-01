@@ -114,6 +114,7 @@ PROPERTIES = (
     ("interlace", "Interlace", "bool", None),
     ("vignette", "Vignette", "slider", 0.01),
     ("flicker", "Flicker", "slider", 0.005),
+    ("grain_ink", "Film grain", "slider", 0.005),
     ("speed", "Fall speed", "slider", 0.05),
     ("density", "Rain density", "slider", 0.05),
     ("glyph_scale", "Glyph size", "slider", 0.05),
@@ -145,7 +146,7 @@ WALLPAPER_ONLY = {
 }
 # The film looks fix these effects (dialog_model.FIXED_EFFECTS); only Custom unlocks them, so the
 # panel shows them only then. Otherwise they look like sliders that do nothing.
-CUSTOM_ONLY = ("color", "bloom", "scanlines", "interlace", "vignette", "flicker")
+CUSTOM_ONLY = ("color", "bloom", "scanlines", "interlace", "vignette", "flicker", "grain_ink")
 MESSAGE_ONLY = {
     "message_text": "message.value == 'text' || message.value == 'both'",
     "clock_24h": "message.value != 'off' && message.value != 'text'",

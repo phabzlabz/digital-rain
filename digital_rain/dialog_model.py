@@ -21,6 +21,7 @@ PRESET_EFFECTS = {
         "scanlines": 0.0,
         "vignette": 0.15,
         "flicker": 0.0,
+        "grain_ink": 0.08,
         "interlace": False,
     },
     "reloaded": {
@@ -28,6 +29,7 @@ PRESET_EFFECTS = {
         "scanlines": 0.0,
         "vignette": 0.15,
         "flicker": 0.0,
+        "grain_ink": 0.03,
         "interlace": False,
     },
     "resurrections": {
@@ -35,14 +37,23 @@ PRESET_EFFECTS = {
         "scanlines": 0.0,
         "vignette": 0.15,
         "flicker": 0.0,
+        "grain_ink": 0.04,
         "interlace": False,
     },
 }
-FIXED_EFFECTS = ("bloom", "scanlines", "vignette", "flicker", "interlace")
+FIXED_EFFECTS = ("bloom", "scanlines", "vignette", "flicker", "grain_ink", "interlace")
 # Sample colour of each film preset card: its last palette stop (looks.PRESETS).
 PRESET_SAMPLE = {"film_1999": "#28F5A0", "reloaded": "#25FCA8", "resurrections": "#E8FBE8"}
-# The effects box: Colour plus the six effects every monitor shares.
-SHARED_EFFECTS = ("bloom", "scanlines", "vignette", "flicker", "trail_falloff", "interlace")
+# The effects box: Colour plus the seven effects every monitor shares.
+SHARED_EFFECTS = (
+    "bloom",
+    "scanlines",
+    "vignette",
+    "flicker",
+    "grain_ink",
+    "trail_falloff",
+    "interlace",
+)
 BOX_KEYS = ("color",) + SHARED_EFFECTS
 FILM_PRESETS = ("film_1999", "reloaded", "resurrections")
 CARD_ORDER = ("film_1999", "reloaded", "resurrections", "custom")
@@ -146,6 +157,7 @@ LABELS = {
     "scanlines": "Scanlines",
     "vignette": "Dark edges",
     "flicker": "Flicker",
+    "grain_ink": "Film grain",
     "trail_falloff": "Trail length",
     "interlace": "Interlaced lines",
     "speed": "Fall speed",
@@ -246,6 +258,7 @@ EFFECT_TIPS = {
     "scanlines": "Faint horizontal lines, like an old monitor.",
     "vignette": "Darkens the edges and corners of the screen.",
     "flicker": "A slight, constant flicker in brightness.",
+    "grain_ink": "Fine film grain on the rain. The film looks use their own.",
     "trail_falloff": "How far each column's trail stretches behind its leading character.",
     "interlace": "Moving alternate lines, like an interlaced video picture.",
 }
@@ -258,6 +271,7 @@ SLIDERS = {
     "scanlines": (2, "", None),
     "vignette": (2, "", None),
     "flicker": (2, "", None),
+    "grain_ink": (2, "", None),
     "trail_falloff": (2, "", ("Long", "Short")),
     "speed": (2, "×", ("Slow", "Fast")),
     "density": (2, "×", ("Sparse", "Dense")),

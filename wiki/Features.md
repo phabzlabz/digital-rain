@@ -28,7 +28,7 @@ The Stutter option reproduces the 1999 stammer: highlighted strings pause togeth
 
 Depth draws the rain in three parallax layers: a dim, slow far layer, a middle layer, and a large out-of-focus near layer. The near layer is the same glyph atlas read at a coarser mip level, so the blur costs almost nothing.
 
-Bloom blurs the whole frame at several scales and adds it back, instead of drawing a halo per glyph. Custom mode also offers scanlines with animated interlacing (the even and odd fields alternate every frame), a vignette and a faint flicker. These effects give a CRT monitor look. The film shows grain, not scanlines, so the film presets turn them off.
+Bloom blurs the whole frame at several scales and adds it back, instead of drawing a halo per glyph. Custom mode also offers scanlines with animated interlacing (the even and odd fields alternate every frame), a vignette, a faint flicker and film grain. These effects give a CRT monitor look. The film shows grain, not scanlines, so the film presets turn them off.
 
 ## Messages and the clock
 

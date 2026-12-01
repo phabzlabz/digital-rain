@@ -101,6 +101,7 @@ DEFAULTS = {
     "interlace": True,  # alternate even/odd scanline fields every frame
     "vignette": 0.35,  # 0..1 darkening toward the monitor corners
     "flicker": 0.03,  # 0..0.2 subtle global brightness jitter
+    "grain_ink": 0.0,  # 0..0.2 film grain on the rain (Custom look; the film looks fix their own)
     "speed": 1.0,  # 0.4..2.5 fall speed multiplier
     "density": 1.0,  # 0.3..1.6 how many columns rain at once
     "glyph_scale": 0.5,  # 0.25..2.0 glyph size multiplier
@@ -158,6 +159,7 @@ RANGES = {
     "scanlines": (0.0, 0.9),
     "vignette": (0.0, 1.0),
     "flicker": (0.0, 0.2),
+    "grain_ink": (0.0, 0.2),
     "speed": (0.4, 2.5),
     "density": (0.3, 1.6),
     "glyph_scale": (0.25, 2.0),

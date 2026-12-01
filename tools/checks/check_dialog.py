@@ -170,6 +170,7 @@ def check_enable_rules():
         "scanlines",
         "vignette",
         "flicker",
+        "grain_ink",
         "trail_falloff",
         "live_strength",
         "sharpness",

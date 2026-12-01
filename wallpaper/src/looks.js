@@ -64,6 +64,7 @@ const Looks = (() => {
         interlace: cfg.interlace,
         vignette: cfg.vignette,
         flicker: cfg.flicker,
+        grain_ink: cfg.grain_ink,
         falloff: cfg.trail_falloff,
         base,
         head,
