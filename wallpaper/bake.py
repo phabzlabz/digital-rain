@@ -78,7 +78,10 @@ def constants(atlases):
         "optional_keys": list(looks.OPTIONAL_KEYS),
         "preset_names": list(settings.PRESET_NAMES),
         "atlases": atlases,
-        "defaults": {key: settings.DEFAULTS[key] for key, *_ in PROPERTIES},
+        "defaults": {
+            **{key: settings.DEFAULTS[key] for key, *_ in PROPERTIES},
+            **{key: spec["value"] for key, spec in WALLPAPER_ONLY.items()},
+        },
     }
 
 
@@ -116,6 +119,18 @@ PROPERTIES = (
     ("trail_falloff", "Trail fade", "slider", 0.05),
     ("depth", "Three depth layers", "bool", None),
 )
+# Properties with no saver setting: the wallpaper has no render-quality control otherwise.
+WALLPAPER_ONLY = {
+    "render_scale": {
+        "text": "Render scale (lower is faster, softer)",
+        "type": "slider",
+        "value": 1.0,
+        "min": 0.5,
+        "max": 1.0,
+        "step": 0.05,
+        "editable": True,
+    },
+}
 LABELS = {"custom": "Custom", **settings.PRESET_TITLES}
 
 
@@ -132,6 +147,8 @@ def project_json(defaults):
             values = settings.PRESET_NAMES if key == "preset" else settings.ENUMS[key]
             prop["options"] = [{"label": LABELS.get(v, v.capitalize()), "value": v} for v in values]
         props[key] = prop
+    for key, spec in WALLPAPER_ONLY.items():
+        props[key] = {"order": len(props), **spec}
     return {
         "file": "index.html",
         "title": "Digital Rain",

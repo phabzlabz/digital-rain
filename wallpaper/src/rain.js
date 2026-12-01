@@ -183,21 +183,42 @@ class Rain {
     this.size = [W, H];
     this.look = Looks.resolve(cfg);
     this.layers = Looks.activeLayers(cfg, this.look).slice(0, D.max_layers);
+    // The scene and bloom render at k of the canvas size and are stretched by the final pass.
+    // Glyphs keep their on-screen size (dpi scales with k) and lose sharpness instead.
+    const k = Math.min(1, Math.max(0.25, Number(cfg.render_scale) || 1));
+    const RW = Math.max(2, Math.round(W * k));
+    const RH = Math.max(2, Math.round(H * k));
+    this.k = k;
+    this.rsize = [RW, RH];
     // Glyphs keep the physical size they have on a 1080-line display; larger displays scale up
     // (the saver uses the Windows scaling for this).
     this.dpi = Math.max(1, H / 1080);
 
-    // render targets
-    this.sceneT = this.target(W, H);
+    this.freeTargets();
+    this.sceneT = this.target(RW, RH);
     this.q = [
-      this.target(W >> 2, H >> 2),
-      this.target(W >> 2, H >> 2),
-      this.target(W >> 4, H >> 4),
-      this.target(W >> 4, H >> 4),
+      this.target(RW >> 2, RH >> 2),
+      this.target(RW >> 2, RH >> 2),
+      this.target(RW >> 4, RH >> 4),
+      this.target(RW >> 4, RH >> 4),
     ];
-    this.pyr = D.pyramid_levels.map((lv) => [this.target(W >> lv, H >> lv), this.target(W >> lv, H >> lv)]);
+    this.pyr = D.pyramid_levels.map((lv) => [
+      this.target(RW >> lv, RH >> lv),
+      this.target(RW >> lv, RH >> lv),
+    ]);
+    this.sceneKey = null; // the cached scene is gone
 
     this.setStatic();
+  }
+
+  freeTargets() {
+    const gl = this.gl;
+    const all = [this.sceneT, ...(this.q || []), ...(this.pyr || []).flat()];
+    for (const t of all) {
+      if (!t) continue;
+      gl.deleteTexture(t.tex);
+      gl.deleteFramebuffer(t.fbo);
+    }
   }
 
   setStatic() {
@@ -227,15 +248,20 @@ class Rain {
       u_glint: ["float", resurrections ? Number(look.glint_gain).toFixed(6) : "0.0"],
     }));
     gl.useProgram(scene.p);
-    const mons = new Float32Array(D.max_mon * 4);
+    const [RW, RH] = this.rsize;
+    const mons = new Float32Array(D.max_mon * 4); // final pass: canvas pixels
     mons.set([0, 0, W, H]);
-    const dpi = new Float32Array(D.max_mon).fill(1);
+    const smons = new Float32Array(D.max_mon * 4); // scene pass: render pixels
+    smons.set([0, 0, RW, RH]);
+    const dpi = new Float32Array(D.max_mon).fill(1); // final: dot pitch per canvas pixel
     dpi[0] = this.dpi;
+    const sdpi = new Float32Array(D.max_mon).fill(1); // scene: glyph size in render pixels
+    sdpi[0] = this.dpi * this.k;
     this.apply(scene, {
-      u_res: [W, H],
+      u_res: [RW, RH],
       u_nmon: 1,
-      u_mon: mons,
-      u_dpi: dpi,
+      u_mon: smons,
+      u_dpi: sdpi,
       u_dirmode: { down: 0, sideways: 1, diagonal: 2 }[look.direction] || 0,
       u_run: this.run,
       u_atlas: 0,
@@ -403,30 +429,37 @@ class Rain {
     const gl = this.gl;
     const look = this.look;
     const { scene, final } = this.programs;
-    const [W, H] = this.size;
+    const [RW, RH] = this.rsize;
     gl.disable(gl.BLEND);
 
-    // scene
-    this.use(scene, this.sceneT);
-    this.bind(0, this.atlasTex.classic);
-    this.bind(4, this.atlasTex.resurrections);
-    this.bind(5, this.atlasTex.fill);
-    for (const u of [3, 6, 7, 8, 9, 10, 11, 12]) this.bind(u, this.dummy);
+    // A look that steps its rain (film_1999, 24 fps) only changes the scene and bloom when the
+    // step changes, so in between they are reused and only the final pass (grain, flicker,
+    // scanlines) runs. Looks that move every frame render the scene every frame.
     const fps = look.step_fps;
-    this.set(scene, "u_time", t);
-    this.set(scene, "u_rain_time", Looks.stepTime(t, fps));
-    this.set(scene, "u_ptime", Looks.stepTime(Looks.pulseTime(t, look.pulse), fps));
-    const [slot, prev, mix] = Looks.glyphPhase(t, look.cycle[0], fps, look.crossfade);
-    this.set(scene, "u_gslot", slot);
-    this.set(scene, "u_gprev", prev);
-    this.set(scene, "u_gmix", mix);
-    this.fullscreen();
+    const key = fps > 0 ? Math.floor(t * fps + 1e-6) : -1;
+    if (fps <= 0 || key !== this.sceneKey) {
+      this.sceneKey = key;
+      const ts = fps > 0 ? Looks.stepTime(t, fps) : t; // stepped, so the slow drifts hold too
+      this.use(scene, this.sceneT);
+      this.bind(0, this.atlasTex.classic);
+      this.bind(4, this.atlasTex.resurrections);
+      this.bind(5, this.atlasTex.fill);
+      for (const u of [3, 6, 7, 8, 9, 10, 11, 12]) this.bind(u, this.dummy);
+      this.set(scene, "u_time", ts);
+      this.set(scene, "u_rain_time", ts);
+      this.set(scene, "u_ptime", Looks.stepTime(Looks.pulseTime(ts, look.pulse), fps));
+      const [slot, prev, mix] = Looks.glyphPhase(ts, look.cycle[0], fps, look.crossfade);
+      this.set(scene, "u_gslot", slot);
+      this.set(scene, "u_gprev", prev);
+      this.set(scene, "u_gmix", mix);
+      this.fullscreen();
 
-    // bloom: the pyramid, or the older two-level blur for looks without one
-    if (look.pyramid) this.pyramid();
-    else if (this.bloomOn) {
-      this.blurChain(this.sceneT.tex, [W, H], this.q[0], this.q[1], look.film ? look.hipass : 0);
-      this.blurChain(this.q[0].tex, [this.q[0].w, this.q[0].h], this.q[2], this.q[3], 0);
+      // bloom: the pyramid, or the older two-level blur for looks without one
+      if (look.pyramid) this.pyramid();
+      else if (this.bloomOn) {
+        this.blurChain(this.sceneT.tex, [RW, RH], this.q[0], this.q[1], look.film ? look.hipass : 0);
+        this.blurChain(this.q[0].tex, [this.q[0].w, this.q[0].h], this.q[2], this.q[3], 0);
+      }
     }
 
     // final, to the canvas

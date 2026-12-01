@@ -38,6 +38,8 @@ Kept as Wallpaper Engine properties:
 
 `preset`, `direction`, `pulse`, `color`, `bloom`, `scanlines`, `interlace`, `vignette`, `flicker`, `speed`, `density`, `glyph_scale`, `trail_falloff`, `depth`. The list is `PROPERTIES` in `bake.py`, which generates `project.json`.
 
+Wallpaper-only (`WALLPAPER_ONLY` in `bake.py`): `render_scale` (0.5 to 1.0). The scene and bloom render at that fraction of the canvas and the final pass stretches them, so it trades sharpness for GPU time. Glyphs keep their on-screen size.
+
 Planned next: `message`, `message_text`, `clock_24h`, `clock_position`, the message font settings and `easter_egg`. They need the text-mask code from `rain_message.py` ported to canvas text.
 
 Left out, with the reason:
@@ -54,6 +56,12 @@ Left out, with the reason:
 | `image_*` (pictures) | Deferred. Folder scanning isn't available to a web page, and the depth model needs a bundled or `onnxruntime-web` route. |
 
 Keep this table and `project.json` in step with `digital_rain/settings.py`.
+
+## Performance
+
+- The scene shader is specialised at build time (`OFF_FLAGS`) and per look at load (`sceneVariant` in `rain.js`): unused feature flags and per-look values become constants. ANGLE's cold compile went from 22 s to under 1 s.
+- Looks with `step_fps` (film_1999, 24 fps) render the scene and bloom only when the step changes; the final pass (grain, flicker, scanlines) runs every frame. Slow drifts are stepped with it.
+- Wallpaper Engine's own FPS setting still applies on top.
 
 ## Build
 
