@@ -1,7 +1,7 @@
-# Builds the PyInstaller one-folder build (its exe renamed to .scr), MatrixRain.zip and DigitalRain-Setup.exe
-# MatrixRain.zip is a local build output; releases carry only DigitalRain-Setup.exe (Inno Setup 6, installer\windows).
+# Builds the PyInstaller one-folder build (its exe renamed to .scr), DigitalRain.zip and DigitalRain-Setup.exe
+# DigitalRain.zip is a local build output; releases carry only DigitalRain-Setup.exe (Inno Setup 6, installer\windows).
 # The screensaver picker shows the .scr's string 1, "Digital Rain" (tools\build\scr_name.py);
-# the file and folder stay MatrixRain so existing installs keep working.
+# the file and folder stay DigitalRain so existing installs keep working.
 # Run from a clean Python 3.14 venv with the pinned packages in requirements/requirements-build.txt.
 #   -Python <path>  interpreter used to create build\venv (default: py -3.14)
 #   -ReuseVenv      reuse build\venv if it exists instead of recreating it
@@ -61,7 +61,7 @@ New-Item -ItemType Directory -Force -Path (Split-Path $strings) | Out-Null
 if ($LASTEXITCODE -ne 0) { Fail "Writing the picker name failed ($LASTEXITCODE)" }
 
 # --specpath build makes PyInstaller resolve relative paths from build\, so every path is absolute.
-& $vpy -m PyInstaller --noconfirm --clean --onedir --noconsole --name MatrixRain `
+& $vpy -m PyInstaller --noconfirm --clean --onedir --noconsole --name DigitalRain `
     --icon (Join-Path $PSScriptRoot "icon.ico") `
     --version-file (Join-Path $PSScriptRoot "version_info.txt") `
     --resource ($strings + ",6,1,0") `
@@ -75,15 +75,15 @@ if ($LASTEXITCODE -ne 0) { Fail "Writing the picker name failed ($LASTEXITCODE)"
     --distpath (Join-Path $PSScriptRoot "dist") `
     --workpath (Join-Path $PSScriptRoot "build\pyi") `
     --specpath (Join-Path $PSScriptRoot "build") `
-    matrix_saver.py
+    rain_saver.py
 if ($LASTEXITCODE -ne 0) { Fail "PyInstaller failed ($LASTEXITCODE)" }
-Move-Item dist\MatrixRain\MatrixRain.exe dist\MatrixRain\MatrixRain.scr -Force
-& $vpy tools\build\scr_name.py check dist\MatrixRain\MatrixRain.scr
+Move-Item dist\DigitalRain\DigitalRain.exe dist\DigitalRain\DigitalRain.scr -Force
+& $vpy tools\build\scr_name.py check dist\DigitalRain\DigitalRain.scr
 if ($LASTEXITCODE -ne 0) { Fail "The .scr does not carry the picker name" }
-Compress-Archive -Path dist\MatrixRain -DestinationPath MatrixRain.zip -Force
+Compress-Archive -Path dist\DigitalRain -DestinationPath DigitalRain.zip -Force
 
 if (-not $NoSmoke) {
-    $scr = Join-Path $PSScriptRoot "dist\MatrixRain\MatrixRain.scr"
+    $scr = Join-Path $PSScriptRoot "dist\DigitalRain\DigitalRain.scr"
     $appdata = Join-Path $PSScriptRoot "build\smoke-appdata"
     if (Test-Path $appdata) { Remove-Item $appdata -Recurse -Force }
     New-Item -ItemType Directory -Path $appdata | Out-Null
@@ -150,5 +150,5 @@ if (-not $NoInstaller) {
     Write-Host ("DigitalRain-Setup.exe: {0:N1} MB" -f ((Get-Item $setup).Length / 1MB))
 }
 
-Write-Host "Done: $PSScriptRoot\DigitalRain-Setup.exe (the release file) and MatrixRain.zip (local only)"
+Write-Host "Done: $PSScriptRoot\DigitalRain-Setup.exe (the release file) and DigitalRain.zip (local only)"
 Write-Host "Install: run DigitalRain-Setup.exe, or tools\build\install.ps1 for a quick dev install"

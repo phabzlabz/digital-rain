@@ -32,7 +32,7 @@ On macOS, `legacyScreenSaver` creates and destroys one view per display itself, 
 
 ## Single instance
 
-On Windows, a named mutex stops two saver processes from drawing at once. The name is `Local\MatrixRainScreensaver_Run` for a full-screen run and `Local\MatrixRainScreensaver_Preview` for a preview. The saver skips the lock for timed runs and for the settings window's own preview, which starts with `--settings-file`.
+On Windows, a named mutex stops two saver processes from drawing at once. The name is `Local\DigitalRainScreensaver_Run` for a full-screen run and `Local\DigitalRainScreensaver_Preview` for a preview. The saver skips the lock for timed runs and for the settings window's own preview, which starts with `--settings-file`.
 
 On macOS, `acquire_single_instance` always returns true. `legacyScreenSaver` runs one process and makes the views itself.
 
@@ -72,11 +72,11 @@ macOS dismisses a saver on input by itself, so the view has no exit gate.
 
 | Area | Windows | macOS |
 | --- | --- | --- |
-| Entry point | `matrix_saver.py`, a `.scr` file | `mac_saver.py`, a `.saver` bundle loaded by `legacyScreenSaver` |
+| Entry point | `rain_saver.py`, a `.scr` file | `mac_saver.py`, a `.saver` bundle loaded by `legacyScreenSaver` |
 | Window | One window over all monitors | One `NSOpenGLView` per display, each with its own renderer |
 | OpenGL | 3.3 core | A 3.2 core pixel format, served as 4.1 core |
 | Software fallback | Yes | No. A GL failure draws black and the process stays up. |
-| Settings storage | `%APPDATA%\MatrixRain\settings.json` | One JSON blob in `ScreenSaverDefaults` under `net.phabzlabs.matrixrain` |
+| Settings storage | `%APPDATA%\DigitalRain\settings.json` | One JSON blob in `ScreenSaverDefaults` under `net.phabzlabs.digitalrain` |
 | Settings window | Tk window with live preview | Options sheet from `digital_rain/mac/mac_options.py` |
 | Settings change signal | The dialog writes the file | A distributed notification (`CHANGED_NOTE`) reloads the views in other processes |
 | HDR | scRGB, 1.0 is 80 nits | Extended linear sRGB, headroom from the EDR limit |

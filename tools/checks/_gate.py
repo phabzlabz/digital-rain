@@ -93,7 +93,7 @@ def require_python():
 class RunRoot:
     """One temp folder for a whole run; `with RunRoot() as run:` removes it on exit."""
 
-    def __init__(self, prefix="matrix_check_"):
+    def __init__(self, prefix="digitalrain_check_"):
         self.path = tempfile.mkdtemp(prefix=prefix)
         self._counter = itertools.count(1)
 
@@ -144,7 +144,7 @@ def _read(path):
 
 def write_settings(env, data):
     """Write settings.json (a dict, or raw bytes/str) into the APPDATA of a run.env()."""
-    folder = os.path.join(env["APPDATA"], "MatrixRain")
+    folder = os.path.join(env["APPDATA"], "DigitalRain")
     os.makedirs(folder, exist_ok=True)
     with open(os.path.join(folder, "settings.json"), "wb") as handle:
         if isinstance(data, dict | list):
@@ -228,7 +228,7 @@ def wait_for(condition, deadline_s, poll_s=0.02):
 
 
 @contextlib.contextmanager
-def scratch(prefix="matrix_check_"):
+def scratch(prefix="digitalrain_check_"):
     """A private temp folder for an in-process check, removed afterwards."""
     folder = tempfile.mkdtemp(prefix=prefix)
     try:

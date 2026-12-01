@@ -3,14 +3,14 @@
 ; Writes DigitalRain-Setup.exe to the repository root.
 ;
 ; Per-user install, no admin. The folder is the one tools\build\install.ps1 and the docs use.
-; The uninstaller removes the program folder and leaves the settings in %APPDATA%\MatrixRain.
+; The uninstaller removes the program folder and leaves the settings in %APPDATA%\DigitalRain.
 
 #ifndef AppVersion
   #error Pass the version in: ISCC /DAppVersion=x.y.z DigitalRain.iss
 #endif
 
 #define AppName "Digital Rain"
-#define Scr "MatrixRain.scr"
+#define Scr "DigitalRain.scr"
 
 [Setup]
 ; Stable id: every release upgrades the previous install in place. Never change it.
@@ -24,7 +24,7 @@ AppSupportURL=https://github.com/phabzlabz/digital-rain/issues
 AppUpdatesURL=https://github.com/phabzlabz/digital-rain/releases
 VersionInfoVersion={#AppVersion}
 PrivilegesRequired=lowest
-DefaultDirName={localappdata}\Programs\MatrixRain
+DefaultDirName={localappdata}\Programs\DigitalRain
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 DisableReadyPage=yes
@@ -49,12 +49,12 @@ RestartApplications=no
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Files]
-Source: "..\..\dist\MatrixRain\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "..\..\dist\DigitalRain\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "..\..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 Source: "..\..\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [UninstallDelete]
-; Anything the saver wrote beside itself (caches). Settings live in %APPDATA%\MatrixRain and stay.
+; Anything the saver wrote beside itself (caches). Settings live in %APPDATA%\DigitalRain and stay.
 Type: filesandordirs; Name: "{app}"
 
 [Run]
@@ -93,7 +93,7 @@ begin
     if RegQueryStringValue(HKCU, 'Control Panel\Desktop', 'SCRNSAVE.EXE', Saver) then
     begin
       Saver := Uppercase(RemoveQuotes(Saver));
-      if (Pos('\MATRIXRAIN.SCR', Saver) > 0) or (Pos('\MATRIX~1.SCR', Saver) > 0) then
+      if (Pos('\DIGITALRAIN.SCR', Saver) > 0) or (Pos('\DIGITA~1.SCR', Saver) > 0) then
       begin
         RegDeleteValue(HKCU, 'Control Panel\Desktop', 'SCRNSAVE.EXE');
         Log('Cleared the screensaver setting: ' + Saver);

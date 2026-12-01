@@ -6,7 +6,7 @@
 # Build (default): creates build/mac-venv from scratch with python.org Python
 # 3.14, the version the Windows build and CI use too (PYTHON=/path/to/python3.x picks another), installs the pinned
 # requirements/requirements-mac-build.txt, runs `python setup_mac.py py2app`, signs the
-# bundle ad hoc (codesign -s -), checks it, zips it to MatrixRain-mac.zip (a local build
+# bundle ad hoc (codesign -s -), checks it, zips it to DigitalRain-mac.zip (a local build
 # output) and makes DigitalRain.dmg, the release file (the saver plus Install.txt).
 # --reuse-venv keeps an existing build/mac-venv. --install also copies the
 # bundle to ~/Library/Screen Savers (replacing an older copy).
@@ -23,11 +23,11 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 VENV="$ROOT/build/mac-venv"
 SAVER="$ROOT/dist/Digital Rain.saver"
-ZIP="$ROOT/MatrixRain-mac.zip"
+ZIP="$ROOT/DigitalRain-mac.zip"
 DMG="$ROOT/DigitalRain.dmg"
 INSTALLED="$HOME/Library/Screen Savers/Digital Rain.saver"
 CONTAINER="$HOME/Library/Containers/com.apple.ScreenSaver.Engine.legacyScreenSaver/Data"
-SANDBOX_LOG="$CONTAINER/Library/Application Support/MatrixRain/logs/saver.log"
+SANDBOX_LOG="$CONTAINER/Library/Application Support/DigitalRain/logs/saver.log"
 
 reuse=0; install=0; collect=0; OUT=""
 for a in "$@"; do
@@ -69,7 +69,7 @@ if [ "$collect" -eq 1 ]; then
             note "sandbox log: none at $SANDBOX_LOG (container readable, so the saver never wrote it)"
         fi
         # mac_saver writes this with the stdlib alone when `import osapi` fails.
-        EARLY="$CONTAINER/Library/Logs/MatrixRain-early.log"
+        EARLY="$CONTAINER/Library/Logs/DigitalRain-early.log"
         if [ -f "$EARLY" ]; then
             cp "$EARLY" "$OUT/saver-early.log"
             note "EARLY LOG FOUND: the saver failed before osapi loaded, see saver-early.log"
@@ -83,7 +83,7 @@ if [ "$collect" -eq 1 ]; then
     # ScreenSaverDefaults lives in the container's Preferences folder (plain
     # and ByHost). Copy each plist and dump it with plutil.
     found_defaults=0
-    for f in "$CONTAINER"/Library/Preferences/ByHost/net.phabzlabs.matrixrain*              "$CONTAINER"/Library/Preferences/net.phabzlabs.matrixrain*; do
+    for f in "$CONTAINER"/Library/Preferences/ByHost/net.phabzlabs.digitalrain*              "$CONTAINER"/Library/Preferences/net.phabzlabs.digitalrain*; do
         [ -f "$f" ] || continue
         found_defaults=1
         b="$(basename "$f")"
@@ -98,10 +98,10 @@ if [ "$collect" -eq 1 ]; then
     # Python's syslog text arrives redacted as <private>, so match on the
     # process instead of the message (the 10 November trial's predicate).
     log show --last 30m --style compact --info --debug \
-        --predicate 'process BEGINSWITH "legacyScreenSaver" OR eventMessage CONTAINS[c] "MatrixRain"' \
+        --predicate 'process BEGINSWITH "legacyScreenSaver" OR eventMessage CONTAINS[c] "DigitalRain"' \
         > "$OUT/syslog.txt" 2>&1
-    note "system log: $(grep -c 'legacyScreenSaver' "$OUT/syslog.txt") legacyScreenSaver lines, $(grep -ci 'MatrixRain' "$OUT/syslog.txt") mentioning MatrixRain"
-    grep -iE "principalClass|ScreenSaverView is NULL|MatrixRain|Traceback|Error" "$OUT/syslog.txt" \
+    note "system log: $(grep -c 'legacyScreenSaver' "$OUT/syslog.txt") legacyScreenSaver lines, $(grep -ci 'DigitalRain' "$OUT/syslog.txt") mentioning DigitalRain"
+    grep -iE "principalClass|ScreenSaverView is NULL|DigitalRain|Traceback|Error" "$OUT/syslog.txt" \
         | grep -v "^Timestamp" | tail -40 > "$OUT/syslog-highlights.txt"
 
     # Where the bundle is now: the user and system screen saver folders.
@@ -216,8 +216,8 @@ expect_key() {   # expect_key KEY VALUE
 echo "== Info.plist" | tee -a "$CHECKS"
 check "Info.plist is valid" plutil -lint "$PLIST"
 expect_key CFBundlePackageType BNDL
-expect_key NSPrincipalClass MatrixRainView
-expect_key CFBundleIdentifier net.phabzlabs.matrixrain
+expect_key NSPrincipalClass DigitalRainView
+expect_key CFBundleIdentifier net.phabzlabs.digitalrain
 expect_key CFBundleName "Digital Rain"
 EXE="$(key CFBundleExecutable)"
 check "CFBundleExecutable '$EXE' exists in Contents/MacOS" test -x "$C/MacOS/$EXE"
@@ -317,7 +317,7 @@ echo "== Load test" | tee -a "$CHECKS"
 # that already runs Python loads it, and ask for the principal class. A file
 # check cannot see a sys.path problem; this does (the "No module named
 # 'osapi'" failure seen in an early build). The saver's log lines from this
-# load go to ~/Library/Application Support/MatrixRain/logs/saver.log.
+# load go to ~/Library/Application Support/DigitalRain/logs/saver.log.
 PYTHONDONTWRITEBYTECODE=1 "$VENV/bin/python" -I -B -c '
 import signal, sys
 signal.alarm(90)
@@ -326,7 +326,7 @@ b = NSBundle.bundleWithPath_(sys.argv[1])
 ok, err = b.loadAndReturnError_(None)
 cls = b.principalClass()
 print("loaded", ok, "error", err, "principalClass", cls)
-sys.exit(0 if ok and cls is not None and cls.__name__ == "MatrixRainView" else 1)
+sys.exit(0 if ok and cls is not None and cls.__name__ == "DigitalRainView" else 1)
 ' "$SAVER" > "$OUT/load-test.txt" 2>&1
 lrc=$?
 if [ "$lrc" -eq 0 ]; then

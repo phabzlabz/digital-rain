@@ -1,14 +1,14 @@
 #!/bin/bash
 # Test set for the Mac saver view, run from Terminal without a .saver bundle.
 #   bash tools/dev/mac_host.sh [OUT_DIR]
-# Builds a venv in ~/.matrix-rain-venv the first time (python.org Python 3.15
+# Builds a venv in ~/.digitalrain-venv the first time (python.org Python 3.15
 # or 3.14), then runs tools/dev/mac_host.py in each mode and writes PNGs, the
 # saver log, a report and the terminal output to OUT_DIR (default:
 # mac-host-results in the checkout). PYTHON=/path/to/python3.x picks the
-# interpreter; delete ~/.matrix-rain-venv to rebuild it.
+# interpreter; delete ~/.digitalrain-venv to rebuild it.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-VENV="$HOME/.matrix-rain-venv"
+VENV="$HOME/.digitalrain-venv"
 OUT="${1:-$ROOT/mac-host-results}"
 
 if [ ! -x "$VENV/bin/python" ]; then

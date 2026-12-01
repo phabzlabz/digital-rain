@@ -46,7 +46,7 @@ from digital_rain.windows import dialog_preview, dialog_widgets
 
 gate = Checker("launch")
 
-SAVER = os.path.join(ROOT, "matrix_saver.py")
+SAVER = os.path.join(ROOT, "rain_saver.py")
 PIN = re.compile(r"^[A-Za-z0-9_.-]+==[0-9][^ ]*$")
 TIMEOUT = 60
 FIXTURE_V110 = os.path.join(ROOT, "tests", "fixtures", "settings_v1_1_0.json")
@@ -170,7 +170,7 @@ import json, os, sys, tkinter as tk
 from digital_rain import osapi
 osapi.make_dpi_aware()
 mid = osapi.list_monitors()[0]["id"]
-d = os.path.join(os.environ["APPDATA"], "MatrixRain")
+d = os.path.join(os.environ["APPDATA"], "DigitalRain")
 os.makedirs(d, exist_ok=True)
 with open(os.path.join(d, "settings.json"), "w") as fh:
     json.dump(dict(preset="film_1999", monitors={
@@ -192,7 +192,7 @@ _SETTLE_CODE = """
 import json, os, sys, time, tkinter as tk
 from digital_rain import dialog_model, osapi, settings
 osapi.make_dpi_aware()
-d = os.path.join(os.environ["APPDATA"], "MatrixRain")
+d = os.path.join(os.environ["APPDATA"], "DigitalRain")
 os.makedirs(d, exist_ok=True)
 from digital_rain.windows import config_dialog
 worst = (0, "")
@@ -276,7 +276,7 @@ def check_dialog_shots(run):
     ):
         return
     gate.check(
-        not os.path.exists(os.path.join(env["APPDATA"], "MatrixRain", "settings.json")),
+        not os.path.exists(os.path.join(env["APPDATA"], "DigitalRain", "settings.json")),
         "dialog shot wrote settings.json",
     )
     base = check_dialog_signals("dialog 100%", shot)
@@ -327,7 +327,7 @@ def check_dialog_shots(run):
         f"dialog 960x600 shot exited {result.returncode}: {result.stderr.strip()[-300:]}",
     ):
         gate.check(
-            not os.path.exists(os.path.join(small_env["APPDATA"], "MatrixRain", "settings.json")),
+            not os.path.exists(os.path.join(small_env["APPDATA"], "DigitalRain", "settings.json")),
             "dialog 960x600 shot wrote settings.json",
         )
         sig = check_dialog_signals("dialog 960x600", small, floor_scale=0.5)
@@ -355,7 +355,7 @@ def check_dialog_scope(run):
     ):
         return
     with open(
-        os.path.join(env["APPDATA"], "MatrixRain", "settings.json"), encoding="utf-8"
+        os.path.join(env["APPDATA"], "DigitalRain", "settings.json"), encoding="utf-8"
     ) as handle:
         saved = json.load(handle)
     sig = check_dialog_signals("dialog scope", scope)
@@ -395,7 +395,7 @@ def _preview_child(run, renderer, number):
     frame.pack()
     host.update()
     path = dialog_preview.write_temp(cfg)
-    event = f"Local\\MatrixRainCheckReady-{os.getpid()}-{number}"
+    event = f"Local\\DigitalRainCheckReady-{os.getpid()}-{number}"
     handle = osapi.create_event(event)
     args = [
         SAVER,
@@ -658,7 +658,7 @@ def main():
     if not require_python():
         return 1
     gate.run(check_versions)
-    with RunRoot("matrix_launch_") as run:
+    with RunRoot("digitalrain_launch_") as run:
         for fn in (
             check_dialog_round_trip,
             check_dialog_shots,

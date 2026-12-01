@@ -15,7 +15,7 @@ render any revision. Every call:
 - GPU: renders run value RUN (0, the fixed layout) unless `run` is given;
 - uses one monitor dict(x=0, y=0, w=W, h=H, dpi=1.0, id="");
 - GPU: a hidden pygame.OPENGL window with the GL 3.3 core attributes of
-  matrix_saver._make_gl, three consecutive frames render(t, 1/60, round(t*60))
+  rain_saver._make_gl, three consecutive frames render(t, 1/60, round(t*60))
   ending at each listed time, the frame read from ctx.screen and flipped to
   top-down;
 - software: a hidden window, 30 frames render(t0 + f/30, 1/30, round(t0*30) + f)
@@ -52,7 +52,7 @@ from unittest import mock
 import numpy as np
 
 # The picture layer prepares pictures inline, so frames do not depend on timing.
-os.environ.setdefault("MATRIX_IMAGE_SYNC", "1")
+os.environ.setdefault("DIGITALRAIN_IMAGE_SYNC", "1")
 
 SEED = 1234
 RUN = 0  # GPU run value of every harness frame (0: the fixed layout)

@@ -1,12 +1,12 @@
 """Check runs only (tools/checks/hidden.py puts this folder on PYTHONPATH): make any
 tkinter root a child creates transparent and non-activating. Does nothing
-unless MATRIX_CHECK_HIDDEN=1. tkinter is patched when it is first imported, so
+unless DIGITALRAIN_CHECK_HIDDEN=1. tkinter is patched when it is first imported, so
 processes that never import it pay nothing."""
 
 import os
 import sys
 
-if os.environ.get("MATRIX_CHECK_HIDDEN") == "1" and sys.platform == "win32":
+if os.environ.get("DIGITALRAIN_CHECK_HIDDEN") == "1" and sys.platform == "win32":
     import importlib.abc
     import importlib.util
 

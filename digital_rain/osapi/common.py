@@ -1,6 +1,6 @@
 """Platform-neutral helpers of osapi (pure Python, no OS calls)."""
 
-APP_NAME = "MatrixRain"  # folder name for settings and state on every platform
+APP_NAME = "DigitalRain"  # folder name for settings and state on every platform
 
 
 def monitor_signature(mons):

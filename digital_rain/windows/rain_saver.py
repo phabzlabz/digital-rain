@@ -71,8 +71,8 @@ SDL_GL_FLOATBUFFERS = 27  # SDL 2.32 attribute pygame-ce does not name: float pi
 
 
 def _tick(label):
-    """MATRIX_TIMING=1 (off by default): print a wall-clock stamp, for startup measurements."""
-    if os.environ.get("MATRIX_TIMING"):
+    """DIGITALRAIN_TIMING=1 (off by default): print a wall-clock stamp, for startup measurements."""
+    if os.environ.get("DIGITALRAIN_TIMING"):
         print(f"TIMING {label} {time.time():.4f}", file=sys.stderr, flush=True)
 
 
@@ -541,7 +541,7 @@ def _layout_seed(text):
 
 
 def _build_flag_parser():
-    parser = argparse.ArgumentParser(prog="matrix_saver.py", add_help=False, allow_abbrev=False)
+    parser = argparse.ArgumentParser(prog="rain_saver.py", add_help=False, allow_abbrev=False)
     for flag in _RUN_SWITCHES + _PLAIN_FLAGS:
         parser.add_argument(flag, action="store_true")
     for flag, kind in (
@@ -612,7 +612,7 @@ def _acquire_instance(mode, dev):
     if dev["seconds"] is None and not (mode == "p" and dev["settings_file"]):
         # The settings window's preview runs beside Windows' own /p preview,
         # so it skips the Preview mutex; /s keeps the Run one.
-        name = "Local\\MatrixRainScreensaver_" + ("Preview" if mode == "p" else "Run")
+        name = "Local\\DigitalRainScreensaver_" + ("Preview" if mode == "p" else "Run")
         if not osapi.acquire_single_instance(name):
             return False  # already running
     return True

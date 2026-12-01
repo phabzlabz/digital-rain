@@ -1,11 +1,11 @@
-"""Digital Rain for macOS: the .saver's principal class, MatrixRainView.
+"""Digital Rain for macOS: the .saver's principal class, DigitalRainView.
 
-The Windows .scr starts at matrix_saver.py; this is the Mac entry point. Both
+The Windows .scr starts at rain_saver.py; this is the Mac entry point. Both
 draw with the same GLRenderer, shaders (assets/shaders, #version 330 core,
 which macOS runs on its OpenGL 4.1 core profile) and settings.
 
 How macOS runs it: legacyScreenSaver loads the bundle (py2app),
-creates one MatrixRainView per display for the full-screen saver, and one with
+creates one DigitalRainView per display for the full-screen saver, and one with
 isPreview for the System Settings thumbnail, and calls animateOneFrame on a
 timer. macOS itself dismisses the saver on any key or mouse input, so there is
 no exit gate here.
@@ -52,10 +52,10 @@ try:
     from digital_rain import osapi
 except BaseException:
     # osapi.log is not available yet, so write this with the stdlib alone:
-    # syslog (shown as <private>) and ~/Library/Logs/MatrixRain-early.log,
+    # syslog (shown as <private>) and ~/Library/Logs/DigitalRain-early.log,
     # which inside the sandbox is the legacyScreenSaver container's Logs.
     _msg = (
-        f"MatrixRain: mac_saver: import osapi FAILED\nsys.path={sys.path}\n"
+        f"DigitalRain: mac_saver: import osapi FAILED\nsys.path={sys.path}\n"
         + traceback.format_exc()
     )
     try:
@@ -67,7 +67,7 @@ except BaseException:
     try:
         _d = os.path.expanduser("~/Library/Logs")
         os.makedirs(_d, exist_ok=True)
-        with open(os.path.join(_d, "MatrixRain-early.log"), "a", encoding="utf-8") as _fh:
+        with open(os.path.join(_d, "DigitalRain-early.log"), "a", encoding="utf-8") as _fh:
             _fh.write(time.strftime("%Y-%m-%d %H:%M:%S ") + _msg + "\n")
     except OSError:
         pass
@@ -202,7 +202,7 @@ def _environment_report():
 def _check_bundle():
     """Logs the .saver's bundle id and path, and a WARNING when the id is not the
     ScreenSaverDefaults module name the options sheet saves under."""
-    bundle = NSBundle.bundleForClass_(MatrixRainView)
+    bundle = NSBundle.bundleForClass_(DigitalRainView)
     bid = bundle.bundleIdentifier()
     bid = str(bid) if bid is not None else None
     path = str(bundle.bundlePath())
@@ -739,14 +739,14 @@ class _Saver:
         label = NSTextField.wrappingLabelWithString_(text)
         label.setFrame_(NSMakeRect(20, 60, 420, 74))
         content.addSubview_(label)
-        self.sheet_target = MatrixRainSheetTarget.alloc().init()
+        self.sheet_target = DigitalRainSheetTarget.alloc().init()
         btn = NSButton.buttonWithTitle_target_action_("Close", self.sheet_target, "close:")
         btn.setFrame_(NSMakeRect(350, 16, 90, 32))
         content.addSubview_(btn)
         return win
 
 
-class MatrixRainSheetTarget(NSObject):
+class DigitalRainSheetTarget(NSObject):
     """Close button of the fallback sheet."""
 
     def close_(self, sender):
@@ -758,11 +758,11 @@ class MatrixRainSheetTarget(NSObject):
             win.close()
 
 
-class MatrixRainView(ScreenSaverView):
+class DigitalRainView(ScreenSaverView):
     """The principal class of the .saver bundle."""
 
     def initWithFrame_isPreview_(self, frame, is_preview):
-        self = objc.super(MatrixRainView, self).initWithFrame_isPreview_(frame, is_preview)
+        self = objc.super(DigitalRainView, self).initWithFrame_isPreview_(frame, is_preview)
         if self is None:
             return None
         global _views, _started
@@ -779,30 +779,30 @@ class MatrixRainView(ScreenSaverView):
         self.setAnimationTimeInterval_(1.0 / (PREVIEW_FPS if is_preview else 60))
         center = NSDistributedNotificationCenter.defaultCenter()
         for name in NOTES + (mac_settings.CHANGED_NOTE,):
-            center.addObserver_selector_name_object_(self, "matrixRainNotified:", name, None)
+            center.addObserver_selector_name_object_(self, "digitalRainNotified:", name, None)
         return self
 
     def startAnimation(self):
-        objc.super(MatrixRainView, self).startAnimation()
+        objc.super(DigitalRainView, self).startAnimation()
         self.mr.start()
 
     def stopAnimation(self):
-        objc.super(MatrixRainView, self).stopAnimation()
+        objc.super(DigitalRainView, self).stopAnimation()
         self.mr.stop("stopAnimation")
 
     def viewDidMoveToWindow(self):
-        objc.super(MatrixRainView, self).viewDidMoveToWindow()
+        objc.super(DigitalRainView, self).viewDidMoveToWindow()
         mr = getattr(self, "mr", None)
         if mr is not None:  # None during initWithFrame:isPreview:, before _Saver exists
             mr.moved_to_window()
 
     def setFrameSize_(self, size):
-        objc.super(MatrixRainView, self).setFrameSize_(size)
+        objc.super(DigitalRainView, self).setFrameSize_(size)
         mr = getattr(self, "mr", None)
         if mr is not None:  # None during initWithFrame:isPreview:, before _Saver exists
             mr.resized(size)
 
-    def matrixRainNotified_(self, note):
+    def digitalRainNotified_(self, note):
         self.mr.notified(str(note.name()))
 
     def drawRect_(self, rect):
@@ -820,4 +820,4 @@ class MatrixRainView(ScreenSaverView):
         return self.mr.configure_sheet()
 
 
-osapi.log("mac_saver: loaded, MatrixRainView defined")
+osapi.log("mac_saver: loaded, DigitalRainView defined")

@@ -17,7 +17,7 @@ the background and the frame harness renders only at the times it is given), and
 compare: the same pictures from two runs (say Windows ONNX and macOS Core ML): correlation of
 the two depth maps, difference in near share and in render brightness, per picture and overall.
 
-The depth cache goes to OUT/cache (MATRIX_SURFACE_CACHE), so a run never reads another run's maps.
+The depth cache goes to OUT/cache (DIGITALRAIN_SURFACE_CACHE), so a run never reads old maps.
 """
 
 import argparse
@@ -96,7 +96,7 @@ def one(folder, out, preset, size):
 def run(folder, out, preset, size):
     os.makedirs(out, exist_ok=True)
     cache = os.path.join(out, "cache")
-    os.environ["MATRIX_SURFACE_CACHE"] = cache
+    os.environ["DIGITALRAIN_SURFACE_CACHE"] = cache
     import numpy as np
 
     from digital_rain import image_layer, surfaces

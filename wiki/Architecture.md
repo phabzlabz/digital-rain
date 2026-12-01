@@ -8,7 +8,7 @@ Digital Rain is a Python program with GPU shaders. It ships on two platforms fro
 
 | Platform | Entry point | Packaging |
 | --- | --- | --- |
-| Windows | `matrix_saver.py` (root script, calls `digital_rain/windows/matrix_saver.py`) | PyInstaller bundle, with the executable renamed to `.scr` |
+| Windows | `rain_saver.py` (root script, calls `digital_rain/windows/rain_saver.py`) | PyInstaller bundle, with the executable renamed to `.scr` |
 | macOS | `mac_saver.py` (root script, imports `digital_rain/mac/mac_saver.py`) | py2app bundle, loaded by `legacyScreenSaver` |
 
 The code is the `digital_rain` package. `digital_rain/` holds the modules both platforms share, `digital_rain/windows/` the Windows-only modules (the entry point, the Tk settings window and its widgets and preview) and `digital_rain/mac/` the macOS-only ones (the saver view, the options sheet, the settings blob and the Core ML depth estimate). The two root scripts exist only because PyInstaller and py2app each need a top-level file to start from.
@@ -27,7 +27,7 @@ Windows starts a `.scr` file with one of three command-line modes.
 
 The `/w` flag is accepted, draws nothing and exits at once. The old in-saver wallpaper mode no longer exists. The Wallpaper Engine wallpaper is a separate front end in `wallpaper/` ([[Wallpaper-Engine]]).
 
-`main()` in `digital_rain/windows/matrix_saver.py` calls `parse_args`, which returns the mode, the window handle and a set of developer flags. Mode `c` imports `config_dialog` lazily, so the saver never loads Tk. The other modes run this sequence:
+`main()` in `digital_rain/windows/rain_saver.py` calls `parse_args`, which returns the mode, the window handle and a set of developer flags. Mode `c` imports `config_dialog` lazily, so the saver never loads Tk. The other modes run this sequence:
 
 1. `osapi.make_dpi_aware()` turns on per-monitor DPI awareness.
 2. `_acquire_instance` takes the single-instance mutex.
@@ -39,7 +39,7 @@ A hidden `--warm-up` run draws for one second and exits. Antivirus and Gatekeepe
 
 ## Session and main loop
 
-`Session` in `digital_rain/windows/matrix_saver.py` owns the monitor list, the renderer and the loop. One call to `tick()` produces one frame:
+`Session` in `digital_rain/windows/rain_saver.py` owns the monitor list, the renderer and the loop. One call to `tick()` produces one frame:
 
 1. `FrameLimiter.wait` sleeps until the next frame is due, then spins for the last millisecond.
 2. The frame time `dt` is measured and clamped to `MAX_FRAME_DT` (0.1 s), so a stall never makes the rain jump.
@@ -116,8 +116,8 @@ On the software path, `digital_rain/soft_renderer.py` builds the same look with 
 
 | File | Purpose |
 | --- | --- |
-| `matrix_saver.py` | Root script that starts the Windows entry point (PyInstaller freezes it). |
-| `digital_rain/windows/matrix_saver.py` | Windows entry point, argument parsing, session, frame loop. |
+| `rain_saver.py` | Root script that starts the Windows entry point (PyInstaller freezes it). |
+| `digital_rain/windows/rain_saver.py` | Windows entry point, argument parsing, session, frame loop. |
 | `digital_rain/exit_gate.py` | Mouse-movement exit rule. |
 | `mac_saver.py` | Root script that imports the macOS saver module (py2app bundles it as the plugin script). |
 | `digital_rain/mac/mac_saver.py` | macOS `ScreenSaverView` subclass, one view per display. |

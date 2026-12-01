@@ -14,7 +14,7 @@ Digital Rain is a free screensaver that recreates the falling code of The Matrix
 > [!NOTE]
 > The installer isn't code-signed and the Mac saver isn't notarised, so Windows or macOS may ask you to allow them. [Install](#install) says how.
 
-In the screensaver picker it is listed as Digital Rain. The files and the settings folder keep the older name, `MatrixRain`. The website, with the full documentation, is at [phabzlabz.github.io/digital-rain](https://phabzlabz.github.io/digital-rain/).
+In the screensaver picker it is listed as Digital Rain. The files and the settings folder keep the older name, `DigitalRain`. The website, with the full documentation, is at [phabzlabz.github.io/digital-rain](https://phabzlabz.github.io/digital-rain/).
 
 ## The three film looks
 
@@ -78,7 +78,7 @@ On Windows you need Python 3.14.
 git clone https://github.com/phabzlabz/digital-rain.git
 cd digital-rain
 python -m pip install -r requirements/requirements.txt
-python matrix_saver.py /s
+python rain_saver.py /s
 ```
 
 `/c` opens the settings window instead. `.\build.ps1` builds the installer. [Build and release](https://phabzlabz.github.io/digital-rain/build-and-release.html) has the details.

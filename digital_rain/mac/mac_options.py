@@ -1,5 +1,5 @@
 """The Mac options sheet: what the Options button in System Settings >
-Screen Saver opens, returned from MatrixRainView.configureSheet.
+Screen Saver opens, returned from DigitalRainView.configureSheet.
 
 The sheet is built at runtime from the tables the Windows settings window uses
 (dialog_model.PAGES, PAGE_ROWS, BOX_ROWS, LABELS, SLIDERS, PICKERS, settings.RANGES),
@@ -148,13 +148,13 @@ def _ak():
 
 
 def _target_class():
-    """MatrixRainOptionsTarget, defined once per process (a second definition of
+    """DigitalRainOptionsTarget, defined once per process (a second definition of
     the same Objective-C class name raises)."""
     global _target
     if _target is None:
         _objc, _AppKit, Foundation = _ak()
 
-        class MatrixRainOptionsTarget(Foundation.NSObject):
+        class DigitalRainOptionsTarget(Foundation.NSObject):
             def controlChanged_(self, sender):
                 self.sheet.control_changed(sender)
 
@@ -188,7 +188,7 @@ def _target_class():
             def tabView_didSelectTabViewItem_(self, tab_view, item):
                 self.sheet.page_selected(item)
 
-        _target = MatrixRainOptionsTarget
+        _target = DigitalRainOptionsTarget
     return _target
 
 
@@ -198,11 +198,11 @@ def _flipped_class():
     if _flipped is None:
         _objc, AppKit, _Foundation = _ak()
 
-        class MatrixRainFlippedView(AppKit.NSView):
+        class DigitalRainFlippedView(AppKit.NSView):
             def isFlipped(self):
                 return True
 
-        _flipped = MatrixRainFlippedView
+        _flipped = DigitalRainFlippedView
     return _flipped
 
 

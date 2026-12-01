@@ -11,7 +11,7 @@ git clone https://github.com/phabzlabz/digital-rain.git
 cd digital-rain
 py -3.14 -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements/requirements-dev.txt
-.venv\Scripts\python.exe matrix_saver.py /s
+.venv\Scripts\python.exe rain_saver.py /s
 ```
 
 Every requirement is pinned. `requirements/requirements.txt` is what the saver needs at run time, `requirements/requirements-dev.txt` adds ruff, pytest and Pillow, and `requirements/requirements-build.txt` adds PyInstaller for `build.ps1`.
@@ -19,7 +19,7 @@ Every requirement is pinned. `requirements/requirements.txt` is what the saver n
 ## Where things are
 
 - `digital_rain/` is the code. The modules both platforms share are at its top level, `windows/` holds the Windows-only ones and `mac/` the macOS-only ones, and `osapi/` is the platform layer.
-- `matrix_saver.py` and `mac_saver.py` at the root are thin entry scripts for PyInstaller (`build.ps1`) and py2app (`setup_mac.py`). Run the saver from a checkout with `python matrix_saver.py`.
+- `rain_saver.py` and `mac_saver.py` at the root are thin entry scripts for PyInstaller (`build.ps1`) and py2app (`setup_mac.py`). Run the saver from a checkout with `python rain_saver.py`.
 - `assets/` holds the shaders, presets and fonts; `tests/` holds the pytest tests.
 - `tools/check.py` is the gate. The sub-checks, their helpers and the golden frames are in `tools/checks/`, one-off measurement scripts in `tools/dev/`, and the Mac build, the dev install script and the icon helpers in `tools/build/`.
 - `installer/windows/` holds the Inno Setup script for `DigitalRain-Setup.exe`, which `build.ps1` builds.

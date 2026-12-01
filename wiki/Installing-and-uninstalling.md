@@ -9,12 +9,12 @@ Windows 10 or 11. `DigitalRain-Setup.exe` is mostly the depth model for pictures
 ## Install
 
 1. Download `DigitalRain-Setup.exe` from the [latest release](https://github.com/phabzlabz/digital-rain/releases/latest), under Assets.
-2. Run it. It installs for your user only, into `%LOCALAPPDATA%\Programs\MatrixRain`.
-3. When it finishes, it runs the saver once hidden (the warm-up, see below) and offers Set Digital Rain as my screensaver, ticked by default. That opens the screensaver picker with Digital Rain already selected, the same as right-click Install on `MatrixRain.scr`. Use Settings there to adjust the look, and Preview to run it full screen.
+2. Run it. It installs for your user only, into `%LOCALAPPDATA%\Programs\DigitalRain`.
+3. When it finishes, it runs the saver once hidden (the warm-up, see below) and offers Set Digital Rain as my screensaver, ticked by default. That opens the screensaver picker with Digital Rain already selected, the same as right-click Install on `DigitalRain.scr`. Use Settings there to adjust the look, and Preview to run it full screen.
 
 The installer is not code-signed, because signing needs a paid certificate. Windows SmartScreen may show "Windows protected your PC". Click More info, then Run anyway. You can read the source in the repository and build the installer yourself.
 
-The screensaver runs from the install folder and `MatrixRain.scr` needs the `_internal` folder beside it, so do not move or delete them by hand. Uninstall instead (see below).
+The screensaver runs from the install folder and `DigitalRain.scr` needs the `_internal` folder beside it, so do not move or delete them by hand. Uninstall instead (see below).
 
 ### Check the download
 
@@ -31,12 +31,12 @@ Run a newer `DigitalRain-Setup.exe` over the old install. It upgrades in place a
 Developers can instead copy a build over an install with the script `tools\build\install.ps1`, from a built folder or a zip:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\build\install.ps1 -Source MatrixRain.zip
+powershell -ExecutionPolicy Bypass -File tools\build\install.ps1 -Source DigitalRain.zip
 ```
 
-The script copies to `%LOCALAPPDATA%\Programs\MatrixRain` (or `-Dest <folder>`) and replaces `MatrixRain.scr` and `_internal`. It keeps anything else in the folder. It stops if the saver is running from there. It does not change which screensaver Windows uses, so a first install still needs right-click Install.
+The script copies to `%LOCALAPPDATA%\Programs\DigitalRain` (or `-Dest <folder>`) and replaces `DigitalRain.scr` and `_internal`. It keeps anything else in the folder. It stops if the saver is running from there. It does not change which screensaver Windows uses, so a first install still needs right-click Install.
 
-The installer runs the same warm-up itself. The script then runs `MatrixRain.scr --warm-up`, a hidden run of about one second that loads every library once. Windows Defender scans freshly written libraries the first time they load. Without the warm-up, the first launch after an install took two to three seconds to show a frame. The `-NoWarmUp` switch skips the warm-up.
+The installer runs the same warm-up itself. The script then runs `DigitalRain.scr --warm-up`, a hidden run of about one second that loads every library once. Windows Defender scans freshly written libraries the first time they load. Without the warm-up, the first launch after an install took two to three seconds to show a frame. The `-NoWarmUp` switch skips the warm-up.
 
 ## Preview and settings window
 
@@ -66,10 +66,10 @@ Notes for multi-monitor setups:
 
 | What | Where |
 |---|---|
-| The screensaver | `%LOCALAPPDATA%\Programs\MatrixRain` |
-| Settings | `%APPDATA%\MatrixRain\settings.json` |
-| Cached picture maps | `%APPDATA%\MatrixRain\surfaces` |
-| A custom font | Chosen in the settings window, or placed in a `fonts` folder next to `MatrixRain.scr` |
+| The screensaver | `%LOCALAPPDATA%\Programs\DigitalRain` |
+| Settings | `%APPDATA%\DigitalRain\settings.json` |
+| Cached picture maps | `%APPDATA%\DigitalRain\surfaces` |
+| A custom font | Chosen in the settings window, or placed in a `fonts` folder next to `DigitalRain.scr` |
 | Logs | None. On Windows the saver writes diagnostics to standard error and keeps no log file. |
 
 ## Troubleshooting
@@ -98,10 +98,10 @@ The saver reads the settings file when it starts, so press OK and run the saver 
 
 ### Reset everything
 
-Close the settings window, then delete `%APPDATA%\MatrixRain\settings.json`. The defaults return on the next launch. The settings window also has a Reset to defaults button. It asks first and saves nothing until you press OK.
+Close the settings window, then delete `%APPDATA%\DigitalRain\settings.json`. The defaults return on the next launch. The settings window also has a Reset to defaults button. It asks first and saves nothing until you press OK.
 
 ## Uninstall
 
 1. Open the screensaver picker and choose a different screensaver, or None.
-2. Open Settings, Apps, Installed apps, find Digital Rain and choose Uninstall. This removes the program folder and leaves your settings in `%APPDATA%\MatrixRain`.
-3. Optionally delete `%APPDATA%\MatrixRain` to remove the settings and cached picture maps.
+2. Open Settings, Apps, Installed apps, find Digital Rain and choose Uninstall. This removes the program folder and leaves your settings in `%APPDATA%\DigitalRain`.
+3. Optionally delete `%APPDATA%\DigitalRain` to remove the settings and cached picture maps.

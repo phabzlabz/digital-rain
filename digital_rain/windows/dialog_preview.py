@@ -2,13 +2,13 @@
 
 In normal use the strip hosts the saver itself as a child process:
     /p <strip hwnd> --settings-file <temp json> --fps 18 --preview-scale K
-       --ready-event Local\\MatrixRainDialogReady-<dialog pid>-<n> --run <dialog value>
+       --ready-event Local\\DigitalRainDialogReady-<dialog pid>-<n> --run <dialog value>
 The child starts hidden, embeds itself in the strip after its first frame and
 then sets the named event (the frozen build has no console, so stdout can't
 carry the signal). The old child keeps drawing until the new child's event is
 set, or 3 s pass, so there is no blank frame between changes.
 
-With a dialog shot, or when MATRIX_CHECK_HIDDEN is set, no child starts: the
+With a dialog shot, or when DIGITALRAIN_CHECK_HIDDEN is set, no child starts: the
 strip shows a still sample drawn on a canvas, and nothing outside the dialog
 window appears on screen.
 """
@@ -30,7 +30,7 @@ from digital_rain.windows.dialog_widgets import sc
 
 FPS = 18
 PREVIEW_SCALE = 0.5
-TEMP_PREFIX = "MatrixRain-dialog-"
+TEMP_PREFIX = "DigitalRain-dialog-"
 READY_POLL_MS = 50
 IDLE_POLL_MS = 500
 DEBOUNCE_MS = 500
@@ -43,14 +43,14 @@ CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 def saver_command():
-    """The saver: the frozen executable itself, or the root matrix_saver.py from source."""
+    """The saver: the frozen executable itself, or the root rain_saver.py from source."""
     if getattr(sys, "frozen", False):
         return [sys.executable]
     return [
         sys.executable,
         os.path.join(
             os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-            "matrix_saver.py",
+            "rain_saver.py",
         ),
     ]
 
@@ -75,11 +75,11 @@ def child_args(hwnd, settings_file, event_name, scale=PREVIEW_SCALE, fps=FPS, ru
 
 
 def event_name(n):
-    return f"Local\\MatrixRainDialogReady-{os.getpid()}-{n}"
+    return f"Local\\DigitalRainDialogReady-{os.getpid()}-{n}"
 
 
 def write_temp(cfg, path=None):
-    """cfg as JSON in `path`, or in a new temp file under the MatrixRain-dialog- prefix."""
+    """cfg as JSON in `path`, or in a new temp file under the DigitalRain-dialog- prefix."""
     if path is None:
         fd, path = tempfile.mkstemp(prefix=TEMP_PREFIX, suffix=".json")
     else:
@@ -90,9 +90,9 @@ def write_temp(cfg, path=None):
 
 
 def live_allowed():
-    """Check runs (MATRIX_CHECK_HIDDEN) never start a child, and only Windows can
+    """Check runs (DIGITALRAIN_CHECK_HIDDEN) never start a child, and only Windows can
     reparent the child into the strip (elsewhere the static sample shows)."""
-    return sys.platform == "win32" and not os.environ.get("MATRIX_CHECK_HIDDEN")
+    return sys.platform == "win32" and not os.environ.get("DIGITALRAIN_CHECK_HIDDEN")
 
 
 def _remove(path):

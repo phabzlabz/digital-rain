@@ -4,9 +4,9 @@ Every tool in tools/ that opens a window or launches the saver does
 `import hidden` and calls `hidden.setup()` (check.py and the sub-checks do).
 Default (hidden) behaviour:
   * Every saver launch gets the explicit --check-hidden argument (added in the
-    Popen patch). matrix_saver.py then opens its window with pygame.HIDDEN and
+    Popen patch). rain_saver.py then opens its window with pygame.HIDDEN and
     skips set_topmost and the desktop attach. The environment alone never hides
-    a real launch (MATRIX_CHECK_HIDDEN=1 only enables the tools' own tkinter
+    a real launch (DIGITALRAIN_CHECK_HIDDEN=1 only enables the tools' own tkinter
     patch).
   * tkinter windows (the settings dialog, the /p host) are made fully
     transparent and non-activating, in this process and in every child
@@ -14,9 +14,9 @@ Default (hidden) behaviour:
   * Child processes get CREATE_NO_WINDOW and SW_HIDE, so nothing flashes or
     takes focus. The tools run at BELOW_NORMAL priority; the timed saver
     subprocesses stay at normal priority because a low-priority saver misses
-    its fps gate under load (MATRIX_CHECK_PRIORITY=below lowers them too,
+    its fps gate under load (DIGITALRAIN_CHECK_PRIORITY=below lowers them too,
     =normal lowers nothing).
-Visible behaviour: pass --show to any tool, or set MATRIX_CHECK_SHOW=1.
+Visible behaviour: pass --show to any tool, or set DIGITALRAIN_CHECK_SHOW=1.
 Checks that only prove something with a real visible window call
 `hidden.skip(name)` and print SKIPPED (needs --show) in the default run.
 """
@@ -36,8 +36,8 @@ _done = False
 
 
 def show():
-    """True when windows should be visible (--show or MATRIX_CHECK_SHOW=1)."""
-    return "--show" in sys.argv or os.environ.get("MATRIX_CHECK_SHOW") == "1"
+    """True when windows should be visible (--show or DIGITALRAIN_CHECK_SHOW=1)."""
+    return "--show" in sys.argv or os.environ.get("DIGITALRAIN_CHECK_SHOW") == "1"
 
 
 def skip(name):
@@ -54,7 +54,7 @@ def patch_tk(tkinter):
     import ctypes
 
     orig = tkinter.Tk.__init__
-    if getattr(orig, "_matrix_hidden", False):
+    if getattr(orig, "_digitalrain_hidden", False):
         return
 
     def init(self, *a, **k):
@@ -73,36 +73,36 @@ def patch_tk(tkinter):
         except Exception:
             pass
 
-    init._matrix_hidden = True
+    init._digitalrain_hidden = True
     tkinter.Tk.__init__ = init
 
 
 def setup():
-    """Idempotent. --show (or MATRIX_CHECK_SHOW=1) leaves everything visible."""
+    """Idempotent. --show (or DIGITALRAIN_CHECK_SHOW=1) leaves everything visible."""
     global _done
     if _done:
         return
     _done = True
     if show():
-        os.environ["MATRIX_CHECK_SHOW"] = "1"
-        os.environ.pop("MATRIX_CHECK_HIDDEN", None)
+        os.environ["DIGITALRAIN_CHECK_SHOW"] = "1"
+        os.environ.pop("DIGITALRAIN_CHECK_HIDDEN", None)
         return
     if sys.platform != "win32":
         return
     import ctypes
 
-    os.environ["MATRIX_CHECK_HIDDEN"] = "1"
+    os.environ["DIGITALRAIN_CHECK_HIDDEN"] = "1"
     prev = os.environ.get("PYTHONPATH")
     if SITE not in (prev or "").split(os.pathsep):
         os.environ["PYTHONPATH"] = SITE + (os.pathsep + prev if prev else "")
     k32 = ctypes.windll.kernel32
     k32.GetCurrentProcess.restype = ctypes.c_void_p
     k32.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
-    if os.environ.get("MATRIX_CHECK_PRIORITY") != "normal":
+    if os.environ.get("DIGITALRAIN_CHECK_PRIORITY") != "normal":
         k32.SetPriorityClass(k32.GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS)
     # Saver runs are timed (fps gate), so children go back to normal priority
     # (measured: BELOW_NORMAL starves them under load); the tools stay low.
-    low_children = os.environ.get("MATRIX_CHECK_PRIORITY") == "below"
+    low_children = os.environ.get("DIGITALRAIN_CHECK_PRIORITY") == "below"
     orig = subprocess.Popen.__init__
 
     def init(self, *a, **k):
@@ -110,7 +110,7 @@ def setup():
         if (
             isinstance(args, (list, tuple))
             and "--check-hidden" not in args
-            and any(str(x).lower().endswith(("matrix_saver.py", ".scr")) for x in args)
+            and any(str(x).lower().endswith(("rain_saver.py", ".scr")) for x in args)
         ):
             if a:
                 a = (list(args) + ["--check-hidden"],) + a[1:]

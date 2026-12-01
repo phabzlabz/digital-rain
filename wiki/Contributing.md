@@ -18,14 +18,14 @@ py -3.14 -m venv .venv
 Run the saver from source:
 
 ```powershell
-.venv\Scripts\python.exe matrix_saver.py /s
+.venv\Scripts\python.exe rain_saver.py /s
 ```
 
 Use `/c` for the settings window and `/p` for the preview mode.
 
 ## Developer flags
 
-These flags of `matrix_saver.py` exist for development and for the checks. Launch the program from a shell to pass them. Windows drops the arguments when it starts a `.scr` through a double-click or Start-Process.
+These flags of `rain_saver.py` exist for development and for the checks. Launch the program from a shell to pass them. Windows drops the arguments when it starts a `.scr` through a double-click or Start-Process.
 
 | Flag | Effect |
 |---|---|
@@ -50,7 +50,7 @@ These flags of `matrix_saver.py` exist for development and for the checks. Launc
 Example:
 
 ```powershell
-python matrix_saver.py /s --seconds 8 --shot capture.png
+python rain_saver.py /s --seconds 8 --shot capture.png
 ```
 
 Environment variables for diagnosis are listed in [[Settings-reference]].

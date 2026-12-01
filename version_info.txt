@@ -7,8 +7,8 @@ VSVersionInfo(
       StringStruct('CompanyName', 'phabzlabs'),
       StringStruct('FileDescription', 'Digital Rain'),
       StringStruct('FileVersion', '1.1.0'),
-      StringStruct('InternalName', 'MatrixRain'),
-      StringStruct('OriginalFilename', 'MatrixRain.scr'),
+      StringStruct('InternalName', 'DigitalRain'),
+      StringStruct('OriginalFilename', 'DigitalRain.scr'),
       StringStruct('ProductName', 'Digital Rain'),
       StringStruct('ProductVersion', '1.1.0')])]),
     VarFileInfo([VarStruct('Translation', [1033, 1200])])

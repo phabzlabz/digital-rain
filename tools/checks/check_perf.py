@@ -3,7 +3,7 @@ frozen build. Opt-in (tools/check.py --perf) because a loaded machine can miss a
 
 Every child has its own APPDATA and TEMP below one RunRoot and writes to files, never to a pipe.
 The limits are 2 to 25 times the numbers measured when they were set, so only a real regression
-fails. The frozen build is skipped when dist/MatrixRain/MatrixRain.scr does not exist.
+fails. The frozen build is skipped when dist/DigitalRain/DigitalRain.scr does not exist.
 
 Usage: <venv python> tools/checks/check_perf.py [--frozen-only]
 """
@@ -28,8 +28,8 @@ hidden.setup()
 import psutil
 from _gate import Checker, LoggedProcess, RunRoot, require_python, run_check, wait_for
 
-SAVER = os.path.join(ROOT, "matrix_saver.py")
-SCR = os.path.join(ROOT, "dist", "MatrixRain", "MatrixRain.scr")
+SAVER = os.path.join(ROOT, "rain_saver.py")
+SCR = os.path.join(ROOT, "dist", "DigitalRain", "DigitalRain.scr")
 TIMEOUT = 60
 PERF = re.compile(r"^perf: first_frame_ms=(\S+) render_median_ms=(\S+) render_p95_ms=(\S+)$", re.M)
 
@@ -228,7 +228,7 @@ def _short_path(path):
 
 
 def check_frozen(run):
-    """Launch times of the onedir MatrixRain.scr, also reached by its 8.3 short path."""
+    """Launch times of the onedir DigitalRain.scr, also reached by its 8.3 short path."""
     if not os.path.exists(SCR):
         print("perf: frozen build not found, skipped")
         return
@@ -273,7 +273,7 @@ def main():
     if not require_python():
         return 1
     frozen_only = "--frozen-only" in sys.argv[1:]
-    with RunRoot("matrix_perf_") as run:
+    with RunRoot("digitalrain_perf_") as run:
         if not frozen_only:
             gate.run(check_settings_io, run)
             gate.run(check_dialog_timing, run)

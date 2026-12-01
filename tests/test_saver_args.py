@@ -1,12 +1,12 @@
-"""matrix_saver.parse_args: the Windows screensaver switches and the developer flags."""
+"""rain_saver.parse_args: the Windows screensaver switches and the developer flags."""
 
 import sys
 
 import pytest
 
-from digital_rain.windows import matrix_saver
+from digital_rain.windows import rain_saver
 
-parse = matrix_saver.parse_args
+parse = rain_saver.parse_args
 
 
 @pytest.mark.parametrize(
@@ -22,10 +22,10 @@ def test_removed_wallpaper_switch_exits_cleanly_and_draws_nothing(monkeypatch):
     def refuse(*_args, **_kwargs):
         raise AssertionError("/w must not start a session")
 
-    monkeypatch.setattr(sys, "argv", ["matrix_saver.py", "/w"])
-    monkeypatch.setattr(matrix_saver, "run_session", refuse)
-    monkeypatch.setattr(matrix_saver.osapi, "make_dpi_aware", refuse)
-    assert matrix_saver.main() is None
+    monkeypatch.setattr(sys, "argv", ["rain_saver.py", "/w"])
+    monkeypatch.setattr(rain_saver, "run_session", refuse)
+    monkeypatch.setattr(rain_saver.osapi, "make_dpi_aware", refuse)
+    assert rain_saver.main() is None
 
 
 def test_wallpaper_flag_is_gone():

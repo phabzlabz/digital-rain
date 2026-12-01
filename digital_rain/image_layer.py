@@ -6,7 +6,7 @@ glyph-size field that gives the picture a sense of depth. scene.frag draws it on
 glyphs; the picture itself is never shown. A new picture starts every period and sweeps
 over the previous one as the rain heads land.
 
-Every tunable can be overridden with a MATRIX_IMAGE_<NAME> environment variable (see
+Every tunable can be overridden with a DIGITALRAIN_IMAGE_<NAME> environment variable (see
 ImageTuning and ENV_NAMES).
 """
 
@@ -76,7 +76,7 @@ MIRROR_OFFSETS = (-0.04, -0.02, 0.0, 0.02, 0.04)
 @dataclasses.dataclass(frozen=True)
 class ImageTuning:
     """Look of the image layer. Defaults are the tuned values; each field reads the
-    environment variable MATRIX_IMAGE_<ENV_NAMES[field]> when it is set."""
+    environment variable DIGITALRAIN_IMAGE_<ENV_NAMES[field]> when it is set."""
 
     # Timing and overall blend.
     # seconds per picture (the image_period setting unless set)
@@ -323,7 +323,7 @@ class ImageTuning:
         values = {}
         for field in dataclasses.fields(cls):
             suffix = ENV_NAMES.get(field.name, field.name.upper())
-            raw = os.environ.get("MATRIX_IMAGE_" + suffix)
+            raw = os.environ.get("DIGITALRAIN_IMAGE_" + suffix)
             if raw is None:
                 continue
             if field.type is bool:
@@ -703,9 +703,9 @@ def horizon(small, sky_top):
 
 
 def detail_of(cfg=None):
-    """Image detail 0 (default sizes) to 1 (finest): MATRIX_IMAGE_DETAIL, else the
+    """Image detail 0 (default sizes) to 1 (finest): DIGITALRAIN_IMAGE_DETAIL, else the
     image_detail setting."""
-    value = os.environ.get("MATRIX_IMAGE_DETAIL")
+    value = os.environ.get("DIGITALRAIN_IMAGE_DETAIL")
     if value is None:
         value = (cfg or {}).get("image_detail", 0.0)
     try:
@@ -1007,11 +1007,11 @@ def surface_tone(lum):
 
 
 def folder(cfg=None):
-    """The images folder: the image_dir setting, else MATRIX_IMAGE_DIR. None (layer off) for an
+    """The images folder: the image_dir setting, else DIGITALRAIN_IMAGE_DIR. None (layer off) for an
     empty setting or a missing folder. Only a config without the image_dir key at all falls
     back to the pictures that ship with the saver, when there are any."""
     cfg = cfg or {}
-    chosen = cfg.get("image_dir") or os.environ.get("MATRIX_IMAGE_DIR", "")
+    chosen = cfg.get("image_dir") or os.environ.get("DIGITALRAIN_IMAGE_DIR", "")
     if chosen:
         # a folder that is gone means off, never the bundled pictures
         return chosen if os.path.isdir(chosen) else None
@@ -1358,13 +1358,13 @@ class ImageLayer:
     """Pictures are decoded and analysed on a worker thread, one or two ahead, and uploaded to
     the GPU on the main thread only when ready: a big folder must never block the first frame
     (Windows flags a saver that does not answer for a few seconds as hung and closes it).
-    MATRIX_IMAGE_SYNC=1 prepares them inline instead (frame harness, checks)."""
+    DIGITALRAIN_IMAGE_SYNC=1 prepares them inline instead (frame harness, checks)."""
 
     def __init__(self, ctx, path, max_size=4096, cfg=None):
         cfg = cfg or {}
         self.ctx = ctx
         self.max_size = max_size
-        if "MATRIX_IMAGE_PERIOD" in os.environ:
+        if "DIGITALRAIN_IMAGE_PERIOD" in os.environ:
             self.period = TUNING.period
         else:
             self.period = float(cfg.get("image_period", TUNING.period))
@@ -1377,7 +1377,7 @@ class ImageLayer:
         # 0 keeps the default glyph sizes, 1 the finest (smaller far glyphs, thinner floor)
         self.detail = detail_of(cfg)
         # how many times faster the rain runs while a grid picture arrives and leaves
-        if "MATRIX_IMAGE_BOOST" in os.environ:
+        if "DIGITALRAIN_IMAGE_BOOST" in os.environ:
             self.rush = TUNING.boost
         else:
             self.rush = max(1.0, float(cfg.get("image_rush", TUNING.boost)))
@@ -1387,7 +1387,7 @@ class ImageLayer:
         self.files = list_images(path, bool(cfg.get("image_subfolders", False)))
         if not self.files:
             raise ValueError("no images in " + path)
-        self.sync = os.environ.get("MATRIX_IMAGE_SYNC", "0") == "1"
+        self.sync = os.environ.get("DIGITALRAIN_IMAGE_SYNC", "0") == "1"
         # picture index -> future of its prepared data (at most one still running)
         self.jobs = {}
         # picture -> [prepared image, texture or None, mipmaps built]: upload in steps

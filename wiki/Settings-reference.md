@@ -6,7 +6,7 @@ Most settings also exist as Wallpaper Engine properties with the same keys, defa
 
 ## Where settings live
 
-On Windows the settings window writes `%APPDATA%\MatrixRain\settings.json` and the saver reads it. The window writes a temporary file beside the real one and renames it over the real one, so a crash mid-write never leaves a truncated file. Nothing is saved until you press OK. Cancel, Esc and closing the window discard every change. Reset to defaults asks first and also saves nothing until OK.
+On Windows the settings window writes `%APPDATA%\DigitalRain\settings.json` and the saver reads it. The window writes a temporary file beside the real one and renames it over the real one, so a crash mid-write never leaves a truncated file. Nothing is saved until you press OK. Cancel, Esc and closing the window discard every change. Reset to defaults asks first and also saves nothing until OK.
 
 A missing or unreadable file gives the defaults. A value of the wrong type or outside its list of choices is ignored and the default stays, except that an unknown `preset` loads as `custom`. A number outside its range is clamped to the nearest end. Unknown keys are dropped. A hand-edited file therefore cannot stop the saver from starting.
 
@@ -150,16 +150,16 @@ These are for development and diagnosis. None changes a normal install.
 
 | Variable | Effect |
 |---|---|
-| `MATRIX_TIMING=1` | The saver prints wall-clock stamps to stderr, for startup measurements. |
-| `MATRIX_IMAGE_SYNC=1` | Prepares background pictures inline instead of on a worker thread, so frames do not depend on timing. The frame renderer for the checks sets it by default. |
-| `MATRIX_IMAGE_DIR` | Picture folder used when `image_dir` is blank. |
-| `MATRIX_IMAGE_PERIOD`, `MATRIX_IMAGE_DETAIL` | Override `image_period` and the picture detail. |
-| `MATRIX_IMAGE_<NAME>` | Every tuning field of the picture layer (`ImageTuning` in `digital_rain/image_layer.py`) can be overridden this way, for example `MATRIX_IMAGE_BLACK` and `MATRIX_IMAGE_EDGE`. |
-| `MATRIX_DEPTH_MODEL` | Path to an ONNX depth model instead of the bundled `assets/models/depth_anything_v2_small_q.onnx`. The Windows build runs it on a background thread and caches each picture's depth map. |
-| `MATRIX_SURFACE_CACHE` | Folder for the cached surface and depth maps of pictures. Default is a `surfaces` folder inside the settings folder. |
-| `MATRIX_COREML_MODEL` | macOS only: path to a Core ML depth model folder instead of the bundled one. |
-| `MATRIX_CHECK_SHOW=1` | The checks open real windows instead of hidden ones. Same as `--show`. |
-| `MATRIX_CHECK_PRIORITY` | `normal` keeps everything at normal priority. `below` also lowers the timed saver runs. The default lowers the checks only. |
-| `MATRIX_CHECK_HIDDEN` | Set by the check tooling. The settings window then starts no preview child process. |
+| `DIGITALRAIN_TIMING=1` | The saver prints wall-clock stamps to stderr, for startup measurements. |
+| `DIGITALRAIN_IMAGE_SYNC=1` | Prepares background pictures inline instead of on a worker thread, so frames do not depend on timing. The frame renderer for the checks sets it by default. |
+| `DIGITALRAIN_IMAGE_DIR` | Picture folder used when `image_dir` is blank. |
+| `DIGITALRAIN_IMAGE_PERIOD`, `DIGITALRAIN_IMAGE_DETAIL` | Override `image_period` and the picture detail. |
+| `DIGITALRAIN_IMAGE_<NAME>` | Every tuning field of the picture layer (`ImageTuning` in `digital_rain/image_layer.py`) can be overridden this way, for example `DIGITALRAIN_IMAGE_BLACK` and `DIGITALRAIN_IMAGE_EDGE`. |
+| `DIGITALRAIN_DEPTH_MODEL` | Path to an ONNX depth model instead of the bundled `assets/models/depth_anything_v2_small_q.onnx`. The Windows build runs it on a background thread and caches each picture's depth map. |
+| `DIGITALRAIN_SURFACE_CACHE` | Folder for the cached surface and depth maps of pictures. Default is a `surfaces` folder inside the settings folder. |
+| `DIGITALRAIN_COREML_MODEL` | macOS only: path to a Core ML depth model folder instead of the bundled one. |
+| `DIGITALRAIN_CHECK_SHOW=1` | The checks open real windows instead of hidden ones. Same as `--show`. |
+| `DIGITALRAIN_CHECK_PRIORITY` | `normal` keeps everything at normal priority. `below` also lowers the timed saver runs. The default lowers the checks only. |
+| `DIGITALRAIN_CHECK_HIDDEN` | Set by the check tooling. The settings window then starts no preview child process. |
 
 See [[Checks-and-tests]] for how the check variables are used, and [[Contributing]] for the command-line flags of the saver.

@@ -794,7 +794,7 @@ def reset():
     NSBundle.path = "/Library/Frameworks/Python.framework/Versions/3.14/Resources/Python.app"
 
 
-def defaults(name="net.phabzlabs.matrixrain"):
+def defaults(name="net.phabzlabs.digitalrain"):
     return ScreenSaverDefaults.defaultsForModuleWithName_(name)
 
 

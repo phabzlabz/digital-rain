@@ -63,7 +63,7 @@ def run_saver(run, name, cfg, extra):
     result = run_check(
         run,
         name,
-        os.path.join(ROOT, "matrix_saver.py"),
+        os.path.join(ROOT, "rain_saver.py"),
         "/s",
         "--seconds",
         SAVER_SECONDS,
@@ -224,7 +224,7 @@ def check_message_runs(run):
 
 def main():
     gate.run(check_samplers)
-    with RunRoot("matrix_live_") as run:
+    with RunRoot("digitalrain_live_") as run:
         gate.run(check_message_runs, run)
     return gate.finish()
 
