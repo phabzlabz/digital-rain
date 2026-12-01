@@ -282,7 +282,7 @@ MODS="$OUT/python-modules.txt"
   find "$R/lib" -name '*.zip' -exec unzip -Z1 {} \; 2>/dev/null; } > "$MODS"
 for m in digital_rain/__init__ digital_rain/osapi/__init__ digital_rain/osapi/common digital_rain/osapi/mac \
          digital_rain/resources digital_rain/settings digital_rain/looks digital_rain/glyphs digital_rain/gl_renderer \
-         digital_rain/fsr digital_rain/exit_gate digital_rain/easter_egg digital_rain/live_load digital_rain/rain_message \
+         digital_rain/fsr digital_rain/exit_gate digital_rain/live_load digital_rain/rain_message \
          digital_rain/dialog_model digital_rain/mac/__init__ digital_rain/mac/mac_saver digital_rain/mac/mac_settings \
          digital_rain/mac/mac_options AppKit/__init__ Foundation/__init__ \
          ScreenSaver/__init__ objc/__init__ PyObjCTools/KeyValueCoding moderngl/__init__ glcontext/__init__ pygame/__init__; do
