@@ -207,6 +207,11 @@ class Rain {
       this.target(RW >> lv, RH >> lv),
     ]);
     this.sceneKey = null; // the cached scene is gone
+    this.msg = new Message.Schedule(() => this.cfg);
+    this.msgLatch = new Message.Latch();
+    this.msgBoxes = null;
+    if (this.msgTex) gl.deleteTexture(this.msgTex);
+    this.msgTex = null;
 
     this.setStatic();
   }
@@ -239,8 +244,11 @@ class Rain {
     const ainfo = D.atlases.classic;
 
     const slicesOn = !!(cfg.depth && look.depth_slices);
+    const msgOff = cfg.message === "off";
     const scene = (this.programs.scene = this.sceneVariant({
       u_nmon: ["int", 1],
+      ...(msgOff ? { u_msg_on: ["int", 0] } : {}), // the message path costs compile time
+
       u_film: ["int", look.film ? 1 : 0],
       u_set: ["int", resurrections ? 1 : stretched ? 2 : 0],
       u_dirmode: ["int", { down: 0, sideways: 1, diagonal: 2 }[look.direction] || 0],
@@ -425,6 +433,67 @@ class Rain {
   }
 
   // t: seconds since start
+  // Mirror of GLRenderer._message_uniforms (main grid only). Returns the mask texture to bind.
+  messageUniforms(t) {
+    const gl = this.gl;
+    const D = this.D;
+    const { scene } = this.programs;
+    if (this.cfg.message === "off") return null;
+    const state = this.msg.state(t);
+    if (!state) {
+      this.set(scene, "u_msg_on", 0);
+      return null;
+    }
+    const [text, reveal, hide, n] = state;
+    const fixed = this.cfg.message === "clock_fixed";
+    if (this.msgLatch.noteMessage(n, text, fixed)) {
+      const [RW, RH] = this.rsize;
+      const look = this.look;
+      const [cols, rows] = Message.mainGrid(
+        RW, RH, this.dpi * this.k, this.cfg.glyph_scale, look.cell_scale || 1, look.columns || 0);
+      const anchor = fixed ? Message.anchorOf(this.cfg.clock_position) : null;
+      const prev = this.msgLatch.previousText;
+      const old = prev ? Message.maskFor(prev, cols, rows, anchor) : null;
+      const got = Message.changeCodes(old, Message.maskFor(text, cols, rows, anchor));
+      if (this.msgTex) gl.deleteTexture(this.msgTex);
+      this.msgTex = null;
+      this.msgBoxes = null;
+      if (got) {
+        const lut = [0, 96, 192, 255];
+        const data = new Uint8Array(got.codes.length);
+        for (let i = 0; i < data.length; i++) data[i] = lut[got.codes[i]];
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, got.w, got.h, 0, gl.RED, gl.UNSIGNED_BYTE, data);
+        for (const [k, v] of [
+          [gl.TEXTURE_MIN_FILTER, gl.NEAREST],
+          [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
+          [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+          [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+        ]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+        this.msgTex = tex;
+        this.msgBoxes = new Float32Array(D.max_mon * 4);
+        this.msgBoxes.set([got.col0, got.row0, got.w, got.h]);
+      }
+      this.set(scene, "u_msg_box", this.msgBoxes || new Float32Array(D.max_mon * 4));
+      this.set(scene, "u_msg_fbox", new Float32Array(D.max_mon * 4));
+      this.set(scene, "u_msg_fcell", new Float32Array(D.max_mon * 2));
+      this.set(scene, "u_msg_off", new Float32Array(D.max_mon));
+    }
+    if (!this.msgBoxes) {
+      this.set(scene, "u_msg_on", 0);
+      return null;
+    }
+    this.set(scene, "u_msg_on", 1);
+    this.set(scene, "u_msg_t", [reveal, hide]);
+    this.set(scene, "u_msg_n", n);
+    this.msgLatch.updateClocks(n, text, reveal, hide, t);
+    this.set(scene, "u_msg_rt", [this.msgLatch.revealClock, this.msgLatch.hideClock]);
+    this.set(scene, "u_msg_ch", [this.msgLatch.changeClock, Message.CLOCK_GLITCH]);
+    return this.msgTex;
+  }
+
   render(t) {
     const gl = this.gl;
     const look = this.look;
@@ -447,6 +516,8 @@ class Rain {
       for (const u of [3, 6, 7, 8, 9, 10, 11, 12]) this.bind(u, this.dummy);
       this.set(scene, "u_time", ts);
       this.set(scene, "u_rain_time", ts);
+      const mtex = this.messageUniforms(ts);
+      if (mtex) this.bind(3, mtex);
       this.set(scene, "u_ptime", Looks.stepTime(Looks.pulseTime(ts, look.pulse), fps));
       const [slot, prev, mix] = Looks.glyphPhase(ts, look.cycle[0], fps, look.crossfade);
       this.set(scene, "u_gslot", slot);

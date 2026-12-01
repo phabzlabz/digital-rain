@@ -2,7 +2,7 @@
 
 A web (WebGL2) wallpaper for Wallpaper Engine that runs the same rain as the saver. It lives in this repository so the looks, shaders and glyph assets stay single-source.
 
-Status: v1 renders. All three film looks and Custom run in a browser (WebGL2) with the shaders unchanged apart from the header, at 1 to 3 ms a frame on an RTX 4080. Not yet done: the message and clock, the typed film lines, a pixel comparison against the saver's golden frames, and a run inside the Wallpaper Engine editor.
+Status: v1 renders. All three film looks and Custom run in a browser (WebGL2) with the shaders unchanged apart from the header, at 1 to 3 ms a frame on an RTX 4080. Not yet done: the typed film lines (easter egg), a pixel comparison against the saver's golden frames, and a run inside the Wallpaper Engine editor.
 
 ## Layout
 
@@ -12,6 +12,7 @@ Status: v1 renders. All three film looks and Custom run in a browser (WebGL2) wi
 | `bake.py` | Rasterises the glyph atlases with the saver's own glyph code, exports the shared constants, and generates `project.json` from `settings.DEFAULTS`, `RANGES` and `ENUMS`. |
 | `index.html`, `src/main.js` | The page: Wallpaper Engine properties, canvas size, frame loop. `?preset=reloaded&speed=1.5` sets properties in a plain browser. |
 | `src/looks.js` | Hand port of `looks.resolve`, `settings.active_layers` and the time helpers. |
+| `src/message.js` | Hand port of `rain_message.py`: the message and clock. |
 | `src/rain.js` | Hand port of the pass structure and uniform planning in `gl_renderer.py`. |
 
 `bundle.js` holds the shaders, presets, constants and atlases, so the page never needs `fetch()` on a local file.
@@ -40,7 +41,9 @@ Kept as Wallpaper Engine properties:
 
 Wallpaper-only (`WALLPAPER_ONLY` in `bake.py`): `render_scale` (0.5 to 1.0). The scene and bloom render at that fraction of the canvas and the final pass stretches them, so it trades sharpness for GPU time. Glyphs keep their on-screen size.
 
-Planned next: `message`, `message_text`, `clock_24h`, `clock_position`, the message font settings and `easter_egg`. They need the text-mask code from `rain_message.py` ported to canvas text.
+Message and clock: `message`, `message_text`, `clock_24h`, `clock_position`. `src/message.js` ports `rain_message.py` (schedule, latch, change codes, mask layout) and draws the mask with a canvas font instead of pygame. Only the main grid is used: the saver's finer grid for sizes under 36 pt and the message font settings (`message_font`, `message_font_size`, bold, italic) are not ported, and the font is Courier New bold. With the message off, the shader's message path is compiled out; turning it on costs a longer first compile (about 5 s cold, then cached by the driver).
+
+Planned next: `easter_egg`.
 
 Left out, with the reason:
 

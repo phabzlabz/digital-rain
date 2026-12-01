@@ -118,6 +118,10 @@ PROPERTIES = (
     ("glyph_scale", "Glyph size", "slider", 0.05),
     ("trail_falloff", "Trail fade", "slider", 0.05),
     ("depth", "Three depth layers", "bool", None),
+    ("message", "Message in the rain", "combo", None),
+    ("message_text", "Message text", "textinput", None),
+    ("clock_24h", "24-hour clock", "bool", None),
+    ("clock_position", "Fixed clock position", "combo", None),
 )
 # Properties with no saver setting: the wallpaper has no render-quality control otherwise.
 WALLPAPER_ONLY = {
@@ -131,7 +135,12 @@ WALLPAPER_ONLY = {
         "editable": True,
     },
 }
-LABELS = {"custom": "Custom", **settings.PRESET_TITLES}
+LABELS = {
+    "custom": "Custom",
+    "clock_fixed": "Clock (always on)",
+    "both": "Clock and text",
+    **settings.PRESET_TITLES,
+}
 
 
 def project_json(defaults):
@@ -145,7 +154,10 @@ def project_json(defaults):
             prop.update(min=lo, max=hi, step=step, editable=True)
         elif kind == "combo":
             values = settings.PRESET_NAMES if key == "preset" else settings.ENUMS[key]
-            prop["options"] = [{"label": LABELS.get(v, v.capitalize()), "value": v} for v in values]
+            prop["options"] = [
+                {"label": LABELS.get(v, v.replace("_", " ").capitalize()), "value": v}
+                for v in values
+            ]
         props[key] = prop
     for key, spec in WALLPAPER_ONLY.items():
         props[key] = {"order": len(props), **spec}
