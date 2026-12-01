@@ -13,7 +13,7 @@ Notable changes to Digital Rain. Versions follow [semantic versioning](https://s
 ### Changed
 
 - The film lines ("Wake up, Neo...") are now formed by the rain, in the message font, instead of typed in a box over it. They can appear beside the always-up clock and never overlap shown text. The wallpaper does the same.
-- Own product names no longer say "Matrix". The files (`DigitalRain.scr`, `DigitalRain.zip`, `DigitalRain-mac.zip`, `DigitalRain.saver`), the install folder, the settings folder (`%APPDATA%\DigitalRain`), the Mac bundle ID (`net.phabzlabs.digitalrain`) and the environment variables (`MATRIX_*` is now `DIGITALRAIN_*`) were renamed. There is no migration: uninstall the old version, reinstall, and enter your settings again.
+- Own product names no longer say "Matrix". The files (`DigitalRain.scr`, `DigitalRain.zip`, `DigitalRain-mac.zip`, `DigitalRain.saver`), the install folder, the settings folder (`%APPDATA%\DigitalRain`), the Mac bundle ID (`net.phabzlabz.digitalrain`) and the environment variables (`MATRIX_*` is now `DIGITALRAIN_*`) were renamed. There is no migration: uninstall the old version, reinstall, and enter your settings again.
 
 ## 1.1.0
 

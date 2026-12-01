@@ -54,7 +54,7 @@ os.chdir(ROOT)
 
 NAME = "DigitalRain"
 DISPLAY_NAME = "Digital Rain"
-BUNDLE_ID = "net.phabzlabs.digitalrain"  # matches digital_rain.mac.mac_saver.SAVER_BUNDLE_ID
+BUNDLE_ID = "net.phabzlabz.digitalrain"  # matches digital_rain.mac.mac_saver.SAVER_BUNDLE_ID
 PRINCIPAL_CLASS = "DigitalRainView"
 
 # Asset folders bundled into Contents/Resources/assets/<folder>.

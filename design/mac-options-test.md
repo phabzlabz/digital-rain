@@ -19,7 +19,7 @@ python tools/dev/mac_host.py --options
 1. The options sheet opens in an ordinary window.
 2. Click through all 6 tabs (Look, Motion, Message, Live, Render, Images) and change a value on each.
 3. Press Save. The terminal prints `options: source=...` and the blob.
-4. Run `defaults -currentHost read net.phabzlabs.digitalrain` and check `settings_json` is there.
+4. Run `defaults -currentHost read net.phabzlabz.digitalrain` and check `settings_json` is there.
 5. Rerun with `python tools/dev/mac_host.py --seconds 5` and check the saver log line `settings source=defaults`. This host run is not sandboxed, so its log is the real-home `saver.log`, not the container log in section 8.
 
 ## 3. System Settings
@@ -59,7 +59,7 @@ Log out and back in (or restart) and open Options: the values are kept. Start th
 
 ## 7. Old settings file
 
-1. Remove the blob: `defaults -currentHost delete net.phabzlabs.digitalrain` for the harness, or use a fresh user.
+1. Remove the blob: `defaults -currentHost delete net.phabzlabz.digitalrain` for the harness, or use a fresh user.
 2. Put a settings.json with `"preset": "resurrections"` at `~/Library/Application Support/DigitalRain/settings.json`.
 3. Open the sheet: it opens on Resurrections and the log says `source=file`.
 4. Press Save: the log now says `source=defaults`.

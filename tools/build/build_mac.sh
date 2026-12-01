@@ -83,7 +83,7 @@ if [ "$collect" -eq 1 ]; then
     # ScreenSaverDefaults lives in the container's Preferences folder (plain
     # and ByHost). Copy each plist and dump it with plutil.
     found_defaults=0
-    for f in "$CONTAINER"/Library/Preferences/ByHost/net.phabzlabs.digitalrain*              "$CONTAINER"/Library/Preferences/net.phabzlabs.digitalrain*; do
+    for f in "$CONTAINER"/Library/Preferences/ByHost/net.phabzlabz.digitalrain*              "$CONTAINER"/Library/Preferences/net.phabzlabz.digitalrain*; do
         [ -f "$f" ] || continue
         found_defaults=1
         b="$(basename "$f")"
@@ -217,7 +217,7 @@ echo "== Info.plist" | tee -a "$CHECKS"
 check "Info.plist is valid" plutil -lint "$PLIST"
 expect_key CFBundlePackageType BNDL
 expect_key NSPrincipalClass DigitalRainView
-expect_key CFBundleIdentifier net.phabzlabs.digitalrain
+expect_key CFBundleIdentifier net.phabzlabz.digitalrain
 expect_key CFBundleName "Digital Rain"
 EXE="$(key CFBundleExecutable)"
 check "CFBundleExecutable '$EXE' exists in Contents/MacOS" test -x "$C/MacOS/$EXE"
