@@ -48,10 +48,10 @@
   }
   window.addEventListener("resize", resize);
 
-  // Status text for the first 20 seconds (or always with ?debug), so a black wallpaper says why.
+  // Status text only with ?debug in the address bar. Errors always show, through fail().
   const debug = /[?&]debug/.test(location.search);
   const status = (extra) => {
-    if (!debug && performance.now() - t0 > 20000) {
+    if (!debug) {
       if (!errBox.dataset.err) errBox.textContent = "";
       return;
     }
@@ -110,7 +110,7 @@
   try {
     resize();
     rain = window.rain = new Rain(canvas, cfg); // window.rain: for debugging in a browser
-    errBox.textContent = "Digital Rain: loading glyphs...";
+    if (debug) errBox.textContent = "Digital Rain: loading glyphs...";
     rain.ready.then(() => (params.has("golden") ? golden() : requestAnimationFrame(frame))).catch(fail);
   } catch (e) {
     fail(e);
