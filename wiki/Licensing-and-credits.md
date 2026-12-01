@@ -55,6 +55,8 @@ The project does not distribute the reference frames from the Matrix films that 
 
 *The Matrix*, its films and its digital rain are the property of Warner Bros. Entertainment Inc. Digital Rain is a Matrix-inspired fan project. It is not affiliated with, endorsed by or sponsored by Warner Bros.
 
+The Wallpaper Engine wallpaper bundles the same Rezmason font and atlases, with their licence copied into the package as `fonts/LICENSE-Rezmason.txt`. Credit Rezmason in the Workshop description. A public Workshop or release upload of the wallpaper is covered by the trademark note above, and the owner decides on it before publishing.
+
 ## Credits
 
 - madkoding, for the original Windows screensaver this project grew out of.

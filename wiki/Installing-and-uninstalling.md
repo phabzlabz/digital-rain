@@ -58,6 +58,10 @@ Notes for multi-monitor setups:
 * Pictures work only when no monitor overrides the look, colour, speed, density or depth.
 * A saved monitor that is not connected stays listed as Saved, not connected. Forget this monitor removes its overrides.
 
+## The Wallpaper Engine wallpaper
+
+`DigitalRain-Setup.exe` does not install it. Take `DigitalRain-Wallpaper.zip` from the same release and unzip it into Wallpaper Engine's projects folder. [[Wallpaper-Engine]] has the steps and what it leaves out.
+
 ## File locations
 
 | What | Where |

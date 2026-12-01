@@ -32,7 +32,7 @@ The measurements, their sources and their limits are in [Film research](https://
 <table>
 <tr>
 <td width="55%"><img src="docs/message.png" alt="The text Wake up, Neo... forming out of rain glyphs"></td>
-<td>The rain can spell out the time or up to 24 characters of your own text. Now and then, lines from the film type themselves over it.</td>
+<td>The rain can spell out the time or up to 24 characters of your own text. Now and then, a line from the film forms in the rain too.</td>
 </tr>
 <tr>
 <td width="55%"><img src="docs/picture.png" alt="A cat portrait formed by the rain"></td>
@@ -41,6 +41,10 @@ The measurements, their sources and their limits are in [Film research](https://
 </table>
 
 It also fits its rain to every monitor's size and scaling, lets one monitor use a different look, can speed up as your computer gets busier, and falls back to a software renderer where OpenGL isn't available. The settings window has a live preview, and nothing is saved until you press OK. [Every feature](https://phabzlabz.github.io/digital-rain/features.html) and [every setting](https://phabzlabz.github.io/digital-rain/settings-reference.html) are in the documentation.
+
+## Wallpaper Engine
+
+The same rain also runs as a [Wallpaper Engine](https://www.wallpaperengine.io/) wallpaper: a WebGL2 web page in `wallpaper/` that shares the saver's film looks, shaders and glyph atlases, with the same clock, text and film-line messages. It has no pictures, HDR, upscaling or load response, because a web page cannot do them. Each release carries it as `DigitalRain-Wallpaper.zip`. Unzip it into Wallpaper Engine's projects folder, or build it with `python wallpaper/build.py`. Uploading to the Workshop is manual. See [Wallpaper Engine](https://phabzlabz.github.io/digital-rain/wallpaper-engine.html).
 
 ## Install
 

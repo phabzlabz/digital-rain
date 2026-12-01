@@ -2,17 +2,26 @@
 
 Notable changes to Digital Rain. Versions follow [semantic versioning](https://semver.org/).
 
-## 1.1.0
+## Unreleased
 
 ### Added
 
 - Clock layout (Stack, Time first, Two lines, One line): the clock now shows the day and date as well as the time.
 - Message position (default Random): where a text message or a film line forms. Random picks a different segment each time.
-- Transition speed-up (Pictures page, 1x to 4x, default 2x): how much faster the rain falls while a picture arrives and while it leaves. 1x keeps the normal speed.
+- A Wallpaper Engine wallpaper in `wallpaper/`: the same rain, looks, clock and messages as a web page, built by `python wallpaper/build.py` and attached to releases as `DigitalRain-Wallpaper.zip`. It has no pictures, HDR, upscaling or load response.
 
 ### Changed
 
 - The film lines ("Wake up, Neo...") are now formed by the rain, in the message font, instead of typed in a box over it. They can appear beside the always-up clock and never overlap shown text. The wallpaper does the same.
+
+## 1.1.0
+
+### Added
+
+- Transition speed-up (Pictures page, 1x to 4x, default 2x): how much faster the rain falls while a picture arrives and while it leaves. 1x keeps the normal speed.
+
+### Changed
+
 - Picture detail now works in the rain picture mode. Higher settings draw every part of the picture with smaller characters, so edges, wheels and windows read more clearly. The default is unchanged.
 - Pictures in the rain mode arrive and leave much faster. The rain speeds up and carries more lanes during each transition, and the big characters split into the small picture characters in one step.
 - A leaving picture now stays visible under the falling strings until they have passed, instead of being wiped out behind each head.

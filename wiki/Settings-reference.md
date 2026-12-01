@@ -2,6 +2,8 @@
 
 Every setting in the settings window: its label, its key in the settings file, the values it takes, its default and what it is for. Keys, defaults and ranges come from `digital_rain/settings.py`, and labels, pages and help text from `digital_rain/dialog_model.py`. For the bigger picture, see [[Features]].
 
+Most settings also exist as Wallpaper Engine properties with the same keys, defaults and ranges. The ones the wallpaper leaves out, and the wallpaper-only Render scale, are listed in [[Wallpaper-Engine]].
+
 ## Where settings live
 
 On Windows the settings window writes `%APPDATA%\MatrixRain\settings.json` and the saver reads it. The window writes a temporary file beside the real one and renames it over the real one, so a crash mid-write never leaves a truncated file. Nothing is saved until you press OK. Cancel, Esc and closing the window discard every change. Reset to defaults asks first and also saves nothing until OK.
@@ -84,7 +86,7 @@ The presets turn scanlines, interlacing and flicker off. [[Film-research]] cover
 | Message position | `message_position` | `random`, `centre` or one of the nine segments | `random` | Where a text message or a film line forms. Random picks a different segment each time and never repeats the last. The always-up clock keeps its own position. |
 | Your text | `message_text` | up to 24 characters | `Wake up, Neo...` | The text for Your text or Both. Characters the rain has no shape for are skipped. Control characters are removed and a blank entry keeps the default. |
 | Messages from the film | `easter_egg` | on or off | on | Now and then, a line from the film ("Wake up, Neo...") forms in the rain, in the same letters as the other messages. It never overlaps shown text, and may appear beside the always-up clock or in the gap between cycling messages. |
-| Letter font | `message_font`, `message_bold`, `message_italic`, `message_font_size` | a font family name (blank is Courier New), on or off, on or off, 8 to 144 points | blank, on, off, 36 | Opens the system font picker, which sets all four at once, for the message, the clock and the typed film messages. 36 pt is the standard size and 72 is twice that. Long text still shrinks to fit. Bold reads best, because thin strokes can break up in the rain. Used only when something is shown in the rain or Messages from the film is on. |
+| Letter font | `message_font`, `message_bold`, `message_italic`, `message_font_size` | a font family name (blank is Courier New), on or off, on or off, 8 to 144 points | blank, on, off, 36 | Opens the system font picker, which sets all four at once, for the message, the clock and the film lines. 36 pt is the standard size and 72 is twice that. Long text still shrinks to fit. Bold reads best, because thin strokes can break up in the rain. Used only when something is shown in the rain or Messages from the film is on. |
 
 ## React to computer load
 
