@@ -23,6 +23,8 @@ const Message = (() => {
   const REF_PT = 36; // settings.MESSAGE_FONT_REF_PT
   const FINE_MIN_SCALE = 0.25;
   const FINE_MIN_CELL = 3;
+  // _allow: how far a message may grow past its segment (the item's own size share, at least 1)
+  const allow = (st) => (st.allow !== undefined ? st.allow : Math.max(1, st.size));
   const DEFAULT_STYLE = { size: 1, family: "", bold: true, italic: false };
   const STACK_WIDTH = 1.7; // widest stacked line, in segment widths
   // film lines ("Wake up, Neo..."): the saver's EGG_* constants
@@ -34,9 +36,11 @@ const Message = (() => {
   const CLOCK_ROWS = { stack: [6, 6, 9], time_first: [10, 5], two_lines: [5, 6], one_line: [0] };
   const SEGMENTS = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => [i % 3, Math.floor(i / 3)]);
 
-  // text_style(cfg): the size is a share of the standard 36 pt.
+  // text_style(cfg): the sizes are shares of the standard 36 pt: size for text messages and film
+  // lines, clockSize for the clock.
   const textStyle = (cfg) => ({
     size: Number(cfg.message_font_size || REF_PT) / REF_PT,
+    clockSize: Number(cfg.clock_font_size || REF_PT) / REF_PT,
     family: cfg.message_font || "",
     bold: cfg.message_bold !== false,
     italic: !!cfg.message_italic,
@@ -223,7 +227,7 @@ const Message = (() => {
   // _anchored_mask: one line as large as fits; else two lines; else tiny.
   function anchoredMask(text, cols, rows, anchor, st, canSplit) {
     const scale = st.size;
-    const [room, limit] = segmentLimits(cols, rows, scale);
+    const [room, limit] = segmentLimits(cols, rows, allow(st));
     const top = Math.min(room, Math.max(4, Math.round(13 * scale)));
     const spaced = canSplit && text.includes(" ");
     for (let n = top; n > 3; n--) {
@@ -256,7 +260,7 @@ const Message = (() => {
     if (anchor) return anchoredMask(text, cols, rows, anchor, st, canSplit);
     const fit = cols - MAX_COL_MARGIN;
     let start = Math.min(
-      Math.min(Math.max(Math.round(rows * 0.25 * scale), 7), Math.max(7, Math.round(13 * scale))),
+      Math.min(Math.max(Math.round(rows * 0.25 * allow(st)), 7), Math.max(7, Math.round(13 * scale))),
       rows - 4,
     );
     if (start >= 7) {
@@ -268,7 +272,7 @@ const Message = (() => {
     }
     if (canSplit && text.includes(" ")) {
       start = Math.min(
-        Math.min(Math.max(Math.round(rows * 0.5 * scale), 15), Math.max(15, Math.round(27 * scale))),
+        Math.min(Math.max(Math.round(rows * 0.5 * allow(st)), 15), Math.max(15, Math.round(27 * scale))),
         rows - 4,
       );
       if (start >= 15) {
@@ -289,8 +293,8 @@ const Message = (() => {
   // _stack_mask: lines of different heights, centred on each other, in one segment.
   function stackMask(lines, cols, rows, anchor, st) {
     const scale = st.size;
-    const [room] = segmentLimits(cols, rows, scale);
-    const limit = Math.min(cols - MAX_COL_MARGIN, Math.floor(Math.floor(cols / 3) * STACK_WIDTH * Math.max(1, scale)));
+    const [room] = segmentLimits(cols, rows, allow(st));
+    const limit = Math.min(cols - MAX_COL_MARGIN, Math.floor(Math.floor(cols / 3) * STACK_WIDTH * allow(st)));
     const gap = 1;
     const total0 = sum(lines.map((l) => l[1])) + gap * (lines.length - 1);
     let f = Math.min(Math.max(1, scale), room / total0);
@@ -339,12 +343,12 @@ const Message = (() => {
   // compose: {got, placed}. A spec is a list of items: {kind: "fixed", lines, where: anchor} is
   // the clock, kept where it is; {kind: "free", lines, where: [anchors]} takes the first anchor
   // whose block stays EGG_MARGIN cells clear of every fixed block (null: the centre).
-  function compose(spec, cols, rows, st) {
+  function compose(spec, cols, rows, st, clockSt = st) {
     const parts = [], taken = [];
     let placed = 0;
     for (const item of spec) {
       if (item.kind !== "fixed") continue;
-      const got = linesMask(item.lines, cols, rows, item.where, st, false);
+      const got = linesMask(item.lines, cols, rows, item.where, clockSt, false);
       if (got) {
         parts.push(got);
         taken.push([got.col0 - EGG_MARGIN, got.row0 - EGG_MARGIN, got.w + 2 * EGG_MARGIN, got.h + 2 * EGG_MARGIN]);
@@ -376,25 +380,51 @@ const Message = (() => {
 
   // message_scale: the size share that picks the message grid (a stacked clock that would not fit
   // a segment of `rows` main rows takes the finer grid).
-  function messageScale(cfg, rows) {
-    let scale = textStyle(cfg).size;
-    if (scale >= 1.0 && ["clock", "both", "clock_fixed"].includes(cfg.message)) {
-      const heights = CLOCK_ROWS[cfg.clock_layout || "time_first"] || [];
-      if (heights.length > 1) {
-        const total = sum(heights) + heights.length - 1;
-        scale = Math.min(scale, Math.max((Math.floor(rows / 3) - 2) / total, FINE_MIN_SCALE));
-      }
+  function clockCap(size, heights, rows) {
+    if (size >= 1.0 && heights.length > 1) {
+      const total = sum(heights) + heights.length - 1;
+      return Math.min(size, Math.max((Math.floor(rows / 3) - 2) / total, FINE_MIN_SCALE));
     }
-    return scale;
+    return size;
+  }
+  function messageScale(cfg, rows) {
+    const st = textStyle(cfg);
+    const sizes = [];
+    if (["clock", "both", "clock_fixed"].includes(cfg.message)) {
+      sizes.push(clockCap(st.clockSize, CLOCK_ROWS[cfg.clock_layout || "time_first"] || [], rows));
+    }
+    if (cfg.message === "text" || cfg.message === "both" || cfg.easter_egg) sizes.push(st.size);
+    return sizes.length ? Math.min(...sizes) : st.size;
   }
 
   // message_layout: {c, got, placed}: the message on the grid it is drawn on (the main grid, or
   // the finer grid below 36 pt).
   function layout(spec, cols, rows, st, px, scale) {
-    if (scale === undefined) scale = st.size;
+    let freeSize = st.size;
+    let clockSize = st.clockSize !== undefined ? st.clockSize : st.size;
+    for (const item of spec) {
+      if (item.kind === "fixed") clockSize = clockCap(clockSize, item.lines.map((l) => l[1]), rows);
+    }
+    if (scale === undefined) {
+      const sizes = [];
+      if (spec.some((i) => i.kind === "fixed")) sizes.push(clockSize);
+      if (spec.some((i) => i.kind === "free")) sizes.push(freeSize);
+      scale = sizes.length ? Math.min(...sizes) : freeSize;
+    }
     const [c, fcols, frows] = fineGrid(cols, rows, scale, px);
-    if (c < 1.0) return { c, ...compose(spec, fcols, frows, { ...st, size: 1 }) };
-    return { c, ...compose(spec, cols, rows, st) };
+    const freeAllow = Math.max(1, freeSize), clockAllow = Math.max(1, clockSize);
+    if (c < 1.0) {
+      // each item's letter height is its size over the grid's size; how far it may grow past its
+      // segment still follows its own size
+      freeSize /= scale;
+      clockSize /= scale;
+      cols = fcols;
+      rows = frows;
+    }
+    return {
+      c,
+      ...compose(spec, cols, rows, { ...st, size: freeSize, allow: freeAllow }, { ...st, size: clockSize, allow: clockAllow }),
+    };
   }
 
   // change_codes: merge the old and new masks into one code grid {codes, w, h, col0, row0}.

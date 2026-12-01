@@ -125,6 +125,7 @@ PROPERTIES = (
     ("clock_24h", "24-hour clock", "bool", None),
     ("clock_position", "Fixed clock position", "combo", None),
     ("clock_layout", "Clock layout", "combo", None),
+    ("clock_font_size", "Clock size (36 is standard)", "slider", 1),
     ("message_position", "Message position", "combo", None),
     ("message_font", "Message font (installed family name)", "textinput", None),
     ("message_font_size", "Message size (36 is standard)", "slider", 1),
@@ -151,6 +152,9 @@ MESSAGE_ONLY = {
     "message_text": "message.value == 'text' || message.value == 'both'",
     "clock_24h": "message.value != 'off' && message.value != 'text'",
     "clock_position": "message.value == 'clock_fixed'",
+    "clock_font_size": (
+        "message.value == 'clock' || message.value == 'clock_fixed' || message.value == 'both'"
+    ),
     "clock_layout": (
         "message.value == 'clock' || message.value == 'clock_fixed' || message.value == 'both'"
     ),
