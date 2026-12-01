@@ -68,6 +68,10 @@ Regenerate goldens only when a change to a look is on purpose, using the command
 
 `python tools/dev/grid_sheet.py` renders every picture of one folder in grid mode with this machine's depth network (Core ML on macOS, ONNX on Windows), one process per picture. It writes the depth maps, the renders, a picture-over-render sheet and a CSV of brightness, legibility and near share. Its `compare` command lines up two runs, so the Windows and macOS depth maps of the same pictures can be checked against each other.
 
+## Wallpaper checks
+
+The saver's gate runs `python wallpaper/build.py --check`, which builds the wallpaper into a temporary folder and fails if a shader does not convert to ES 3.00. `check_film.py` also holds the message golden, `gpu_film_1999_message.png`: film_1999 with the stacked always-up clock at a fixed time (Tuesday 1 Dec 2026, 23:07), taken after a 4 second run-up so the letters have formed. `frame_harness.py golden-message` writes it. Pixel parity of the wallpaper is checked by hand with `wallpaper/parity.py` in a browser, because it needs a GPU: the three film looks match within 2 units a channel, and the message golden matches outside the clock's own box (the letters come from two font rasterisers). See [[Wallpaper-Engine]].
+
 ## Unit tests
 
 The files in `tests/` cover logic that needs no window or GPU.

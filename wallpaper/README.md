@@ -2,7 +2,7 @@
 
 A web (WebGL2) wallpaper for Wallpaper Engine that runs the same rain as the saver. It lives in this repository so the looks, shaders and glyph assets stay single-source.
 
-Status: v1 renders. All three film looks and Custom run in a browser (WebGL2) with the shaders unchanged apart from the header, at 1 to 3 ms a frame on an RTX 4080. Pixel parity: the three film looks match the saver's golden frames to within 2 units a channel (`parity.py`). Not yet done: pictures.
+Status: v1 renders. All three film looks and Custom run in a browser (WebGL2) with the shaders unchanged apart from the header, at 1 to 3 ms a frame on an RTX 4080. Pixel parity: the three film looks match the saver's golden frames to within 2 units a channel (`parity.py`), and the message golden matches outside the clock's own box. Pictures are omitted on purpose. Releases attach the build as `DigitalRain-Wallpaper.zip`; the Workshop upload is manual. The wiki page [Wallpaper Engine](../wiki/Wallpaper-Engine.md) is the overview.
 
 ## Layout
 

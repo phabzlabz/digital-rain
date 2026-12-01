@@ -102,9 +102,17 @@ Reason. The per-monitor design note records that the Windows device interface pa
 
 ## Wallpaper mode removed
 
+This is the saver's old `/w` mode. The Wallpaper Engine wallpaper is a different thing, described in [[Wallpaper-Engine]].
+
 Decision. The `/w` argument exits with code 0 and draws nothing.
 
 Reason. Commit `b335105` removed the mode. No reason is recorded. The saver still accepts the flag and exits at once.
+
+## The wallpaper is a hand-kept second front end
+
+Decision. The Wallpaper Engine wallpaper reuses the saver's shaders, presets and atlases, converted at build time, and ports the pass structure, look logic and message layout to JavaScript by hand. A change to the rain is made in both, or the pull request says why not.
+
+Reason. Wallpaper Engine runs web pages, so the Python renderer cannot be used. Converting the GLSL keeps the pixels single-source, which the golden-frame parity check confirms (`wallpaper/parity.py`). The JavaScript cannot be generated from the Python, so the rule in `CONTRIBUTING.md` and the parity check are what keep the two from drifting. Pictures are left out on purpose: they need a user-picked folder and a depth model that a web page cannot reach. This is separate from the removed in-saver wallpaper mode above.
 
 ## Pictures are drawn only as rain
 

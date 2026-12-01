@@ -6,6 +6,7 @@ Use the screensaver
 * [[Settings-reference]]
 * [[Installing-and-uninstalling]]
 * [[macOS]]
+* [[Wallpaper-Engine]]
 
 How it works
 

@@ -25,7 +25,7 @@ Windows starts a `.scr` file with one of three command-line modes.
 | `/c` | Open the settings window. |
 | `/p <hwnd>` | Draw a small preview inside the window with that handle. |
 
-The `/w` wallpaper flag is accepted, draws nothing and exits at once. Wallpaper mode no longer exists.
+The `/w` flag is accepted, draws nothing and exits at once. The old in-saver wallpaper mode no longer exists. The Wallpaper Engine wallpaper is a separate front end in `wallpaper/` ([[Wallpaper-Engine]]).
 
 `main()` in `digital_rain/windows/matrix_saver.py` calls `parse_args`, which returns the mode, the window handle and a set of developer flags. Mode `c` imports `config_dialog` lazily, so the saver never loads Tk. The other modes run this sequence:
 
@@ -105,8 +105,9 @@ On the software path, `digital_rain/soft_renderer.py` builds the same look with 
 
 | Feature | Module | Notes |
 | --- | --- | --- |
-| Typed messages and the clock | `digital_rain/rain_message.py` | A glyph mask that cells latch onto. Shared by both renderers. |
+| Messages and the clock | `digital_rain/rain_message.py` | A glyph mask that cells latch onto. Shared by both renderers. |
 | Film lines | `digital_rain/rain_message.py` | The egg phrases are scheduled with the other messages (`MessageSchedule`) and formed by the rain itself, so they need no overlay. |
+| Wallpaper Engine wallpaper | `wallpaper/` | A WebGL2 web page with hand-ported JavaScript for the pass structure, looks and messages. It reuses the saver's shaders (converted to ES 3.00), presets and atlases. See [[Wallpaper-Engine]]. |
 | Live load | `digital_rain/live_load.py` | CPU or GPU load changes the rain speed and density. |
 | Picture in rain | `digital_rain/image_layer.py`, `digital_rain/surfaces.py`, `digital_rain/mac/depth_coreml.py` | A picture drawn only as rain glyphs. GPU only. |
 | Upscaling | `digital_rain/fsr.py` | AMD FSR 1.0 ported to GL 3.3. |

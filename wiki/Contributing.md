@@ -93,6 +93,10 @@ Habits the code follows, which a new change should keep:
 * Wording in the settings window is plain: short labels, help lines that say what the control does.
 * British English in documentation and in the settings window.
 
+## Keep the saver and the wallpaper in step
+
+The Wallpaper Engine wallpaper in `wallpaper/` renders the same rain. A change to a shader, preset, glyph set, setting or the uniform-planning code in `digital_rain/gl_renderer.py` and `looks.py` must be applied to both, or the pull request must say why the wallpaper is exempt. `wallpaper/README.md` lists what each kind of change needs, and [[Wallpaper-Engine]] explains the design. Run `python wallpaper/build.py --check` after any shader or asset change.
+
 ## Propose a change
 
 1. Open an issue first for anything large, so the direction can be agreed before you spend time on it. A small fix can go straight to a pull request.

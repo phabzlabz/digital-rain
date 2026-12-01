@@ -2,7 +2,7 @@
 
 Digital Rain is a Matrix-inspired screensaver for Windows 10 and 11 and for macOS. It draws falling green code on the GPU with OpenGL shaders, runs on every monitor at once, follows Windows display scaling and has a settings window with a live preview. Each release carries the Mac saver too (see [[macOS]]).
 
-The Windows screensaver picker lists it as Digital Rain, while the files and the settings folder keep the older name, `MatrixRain`. The project began as a fork of madkoding's matrix-screensaver, and parts of that code remain ([[Licensing-and-credits]] names them). It is an unofficial fan project, not affiliated with Warner Bros., and not an official Matrix product.
+The same rain also runs as a Wallpaper Engine wallpaper, a web page that shares the saver's looks, shaders and glyph atlases ([[Wallpaper-Engine]]). The Windows screensaver picker lists the saver as Digital Rain, while the files and the settings folder keep the older name, `MatrixRain`. The project began as a fork of madkoding's matrix-screensaver, and parts of that code remain ([[Licensing-and-credits]] names them). It is an unofficial fan project, not affiliated with Warner Bros., and not an official Matrix product.
 
 ## Contents
 
@@ -14,6 +14,7 @@ The Windows screensaver picker lists it as Digital Rain, while the files and the
 | [[Settings-reference]] | Every setting, its values, default and purpose, plus looks and environment variables |
 | [[Installing-and-uninstalling]] | Windows install, preview, multiple monitors, troubleshooting |
 | [[macOS]] | The Mac saver: install, build and open points |
+| [[Wallpaper-Engine]] | The Wallpaper Engine wallpaper: what it does, what it leaves out, install, Workshop and parity with the saver |
 
 ### How it works
 
