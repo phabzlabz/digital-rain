@@ -10,6 +10,7 @@ Usage (dev venv):  python wallpaper/build.py [--out DIR] [--check]
 """
 
 import argparse
+import base64
 import json
 import os
 import re
@@ -20,8 +21,11 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
+sys.path.insert(0, HERE)
 
 # Importing the renderer module builds every shader source (no window or GPU is touched).
+import bake  # noqa: E402
+
 from digital_rain import gl_renderer as gr  # noqa: E402
 
 # name in the wallpaper -> GLSL source. These are the passes v1 needs; the HDR, FSR and
@@ -45,10 +49,6 @@ ES_HEADER = "\n".join(
 )
 COPY = {
     "assets/presets": "presets",
-    "assets/rezmason/matrixcode_msdf.png": "atlas/matrixcode_msdf.png",
-    "assets/rezmason/megacity_msdf.png": "atlas/megacity_msdf.png",
-    "assets/rezmason/resurrections_msdf.png": "atlas/resurrections_msdf.png",
-    "assets/rezmason/resurrections_glint_msdf.png": "atlas/resurrections_glint_msdf.png",
     "assets/rezmason/Matrix-Code.ttf": "fonts/Matrix-Code.ttf",
     "assets/rezmason/glyph-order.txt": "fonts/glyph-order.txt",
     "assets/rezmason/LICENSE": "fonts/LICENSE-Rezmason.txt",
@@ -75,16 +75,33 @@ def build(out):
         src, dst = os.path.join(ROOT, src), os.path.join(out, dst)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         (shutil.copytree if os.path.isdir(src) else shutil.copy2)(src, dst)
-    for name in ("index.html", "project.json"):
+    for name in ("index.html",):
         path = os.path.join(HERE, name)
         if os.path.exists(path):
             shutil.copy2(path, out)
+    shutil.copy2(os.path.join(ROOT, "docs", "screenshot.png"), os.path.join(out, "preview.png"))
+    data = bake.bake(out)
     src_js = os.path.join(HERE, "src")
     if os.path.isdir(src_js):
-        shutil.copytree(src_js, os.path.join(out, "src"))
-    # the shaders list, so the page loads exactly what the build produced
-    with open(os.path.join(out, "manifest.json"), "w", encoding="utf-8") as fh:
-        json.dump({"shaders": sorted(SHADERS), "max_mon": gr.MAX_MON}, fh, indent=2)
+        shutil.copytree(src_js, os.path.join(out, "src"), dirs_exist_ok=True)
+    # One script holds the shaders, presets and constants: a web wallpaper loaded from disk
+    # may not be allowed to fetch() local files, but it can always load a script.
+    presets = {}
+    for name in data["preset_names"]:
+        path = os.path.join(ROOT, "assets", "presets", name + ".json")
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as fh:
+                presets[name] = json.load(fh)
+    shaders = {n: to_es300(s) for n, s in SHADERS.items()}
+    # Atlases go in as data URIs: a page loaded from disk can taint a WebGL texture made from a
+    # file:// image, which a data: URI never does.
+    images = {}
+    for key in ("classic", "classic_fill", "resurrections"):
+        with open(os.path.join(out, "atlas", key + ".png"), "rb") as fh:
+            images[key] = "data:image/png;base64," + base64.b64encode(fh.read()).decode()
+    bundle = {"shaders": shaders, "data": data, "presets": presets, "atlas_images": images}
+    with open(os.path.join(out, "bundle.js"), "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("window.RAIN_BUNDLE = " + json.dumps(bundle) + ";\n")
     return out
 
 

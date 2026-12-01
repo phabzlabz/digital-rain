@@ -2,7 +2,19 @@
 
 A web (WebGL2) wallpaper for Wallpaper Engine that runs the same rain as the saver. It lives in this repository so the looks, shaders and glyph assets stay single-source.
 
-Status: scaffold. `build.py` assembles the shaders and assets; the page and the JavaScript renderer are not written yet.
+Status: v1 renders. All three film looks and Custom run in a browser (WebGL2) with the shaders unchanged apart from the header, at 1 to 3 ms a frame on an RTX 4080. Not yet done: the message and clock, the typed film lines, a pixel comparison against the saver's golden frames, and a run inside the Wallpaper Engine editor.
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `build.py` | Assembles `dist/wallpaper/`: converts the shaders, bakes the atlases, writes `bundle.js` and `project.json`. |
+| `bake.py` | Rasterises the glyph atlases with the saver's own glyph code, exports the shared constants, and generates `project.json` from `settings.DEFAULTS`, `RANGES` and `ENUMS`. |
+| `index.html`, `src/main.js` | The page: Wallpaper Engine properties, canvas size, frame loop. `?preset=reloaded&speed=1.5` sets properties in a plain browser. |
+| `src/looks.js` | Hand port of `looks.resolve`, `settings.active_layers` and the time helpers. |
+| `src/rain.js` | Hand port of the pass structure and uniform planning in `gl_renderer.py`. |
+
+`bundle.js` holds the shaders, presets, constants and atlases, so the page never needs `fetch()` on a local file.
 
 ## Parity rule: a change to one is a change to the other
 
@@ -24,7 +36,9 @@ Both renderers are checked against the same golden frames (`tools/checks/golden/
 
 Kept as Wallpaper Engine properties:
 
-`preset`, `direction`, `pulse`, `color`, `bloom`, `scanlines`, `interlace`, `vignette`, `flicker`, `speed`, `density`, `glyph_scale`, `trail_falloff`, `depth`, `easter_egg`, `message`, `message_text`, `clock_24h`, `clock_position`, and the message font family, bold, italic and size.
+`preset`, `direction`, `pulse`, `color`, `bloom`, `scanlines`, `interlace`, `vignette`, `flicker`, `speed`, `density`, `glyph_scale`, `trail_falloff`, `depth`. The list is `PROPERTIES` in `bake.py`, which generates `project.json`.
+
+Planned next: `message`, `message_text`, `clock_24h`, `clock_position`, the message font settings and `easter_egg`. They need the text-mask code from `rain_message.py` ported to canvas text.
 
 Left out, with the reason:
 
@@ -48,7 +62,7 @@ python wallpaper/build.py            # writes dist/wallpaper/
 python wallpaper/build.py --check    # temp build, fails on unconverted shaders (CI)
 ```
 
-Run it from the dev venv (`requirements/requirements-dev.txt`). Test the folder in a browser, then in the Wallpaper Engine editor. Publishing to the Workshop is manual, through Wallpaper Engine's editor.
+Run it from the dev venv (`requirements/requirements-dev.txt`). To test in a browser, serve the folder (`python -m http.server --directory dist/wallpaper`); opening `index.html` straight from disk can be blocked by the browser. Then try it in the Wallpaper Engine editor. Publishing to the Workshop is manual, through Wallpaper Engine's editor.
 
 ## Licences
 

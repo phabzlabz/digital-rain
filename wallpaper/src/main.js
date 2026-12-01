@@ -1,0 +1,68 @@
+// Page glue: settings (Wallpaper Engine properties, or the defaults in a plain browser), the
+// canvas size and the frame loop.
+"use strict";
+
+(() => {
+  const canvas = document.getElementById("c");
+  const errBox = document.getElementById("err");
+  const fail = (e) => {
+    errBox.textContent = String((e && e.message) || e);
+    console.error(e);
+  };
+
+  const cfg = { ...window.RAIN_BUNDLE.data.defaults };
+  let rain = null;
+  let dirty = true;
+  let t0 = performance.now();
+
+  // Wallpaper Engine calls this with only the properties that changed.
+  window.wallpaperPropertyListener = {
+    applyUserProperties(props) {
+      for (const [key, p] of Object.entries(props)) {
+        if (key in cfg && p.value !== undefined) cfg[key] = p.value;
+      }
+      dirty = true;
+    },
+  };
+
+  // A plain browser can set properties through the address bar for testing: ?speed=1.5&preset=reloaded
+  for (const [key, raw] of new URLSearchParams(location.search)) {
+    if (!(key in cfg)) continue;
+    const cur = cfg[key];
+    cfg[key] = typeof cur === "number" ? Number(raw) : typeof cur === "boolean" ? raw === "1" : raw;
+  }
+
+  function resize() {
+    const dpr = window.devicePixelRatio || 1;
+    const w = Math.max(2, Math.floor(window.innerWidth * dpr));
+    const h = Math.max(2, Math.floor(window.innerHeight * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+      dirty = true;
+    }
+  }
+  window.addEventListener("resize", resize);
+
+  function frame() {
+    requestAnimationFrame(frame);
+    try {
+      resize();
+      if (dirty) {
+        rain.configure(cfg);
+        dirty = false;
+      }
+      rain.render((performance.now() - t0) / 1000);
+    } catch (e) {
+      fail(e);
+    }
+  }
+
+  try {
+    resize();
+    rain = window.rain = new Rain(canvas, cfg); // window.rain: for debugging in a browser
+    rain.ready.then(() => requestAnimationFrame(frame)).catch(fail);
+  } catch (e) {
+    fail(e);
+  }
+})();
