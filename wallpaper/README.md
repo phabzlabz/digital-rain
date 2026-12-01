@@ -2,7 +2,7 @@
 
 A web (WebGL2) wallpaper for Wallpaper Engine that runs the same rain as the saver. It lives in this repository so the looks, shaders and glyph assets stay single-source.
 
-Status: v1 renders. All three film looks and Custom run in a browser (WebGL2) with the shaders unchanged apart from the header, at 1 to 3 ms a frame on an RTX 4080. Not yet done: a pixel comparison against the saver's golden frames, and a run inside the Wallpaper Engine editor.
+Status: v1 renders. All three film looks and Custom run in a browser (WebGL2) with the shaders unchanged apart from the header, at 1 to 3 ms a frame on an RTX 4080. Pixel parity: the three film looks match the saver's golden frames to within 2 units a channel (`parity.py`). Not yet done: pictures and the message font settings.
 
 ## Layout
 
@@ -32,7 +32,7 @@ The saver (Windows and Mac) and the wallpaper render the same rain. A change tha
 | A setting in `settings.DEFAULTS`, `RANGES` or `ENUMS` | Add, or deliberately omit, the matching property in `wallpaper/project.json` (table below). |
 | A look or a setting's behaviour in `README.md` or `wiki/` | Update the wallpaper column of the table below and the Workshop description. |
 
-Both renderers are checked against the same golden frames (`tools/checks/golden/`). A pixel change made on purpose needs new goldens for the saver and a matching browser capture for the wallpaper.
+Both renderers are checked against the same golden frames (`tools/checks/golden/`): run `python wallpaper/parity.py serve`, open `index.html?golden=<preset>&preset=<preset>&glyph_scale=1&run=0&message=off&easter_egg=0` in a browser for film_1999, reloaded and resurrections, then `python wallpaper/parity.py compare`. A pixel change made on purpose needs new goldens for the saver and a matching browser capture for the wallpaper.
 
 ## Settings
 
