@@ -1,6 +1,6 @@
 # Notice and additional terms
 
-Digital Rain is free software under the [GNU General Public License version 3](LICENSE). Copyright (C) 2026 madkoding and phabzlabs contributors.
+Digital Rain is free software under the [GNU General Public License version 3](LICENSE). Copyright (C) 2026 madkoding and phabzlabz contributors.
 
 The terms below are additional terms under section 7 of the GPL-3.0, limited to the kinds section 7 allows in paragraphs (b), (c) and (d). They apply to the Digital Rain material only, not to madkoding's original code, to Rezmason's font and glyph atlases, to AMD's FSR code or to any other third-party component, which keep their own licences ([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)). If you convey a modified version, you may remove these additional terms from it as section 7 permits, and the GPL-3.0 itself still applies in full.
 
