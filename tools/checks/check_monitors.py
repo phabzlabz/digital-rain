@@ -124,7 +124,7 @@ def check_software():
 
 
 def main():
-    with scratch("matrix_monitors_") as appdata:
+    with scratch("digitalrain_monitors_") as appdata:
         os.environ["APPDATA"] = appdata
         gate.run(check_monitor_ids)
         gate.run(check_software)

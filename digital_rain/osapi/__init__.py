@@ -9,9 +9,9 @@ platform module directly. The module is picked once, by sys.platform:
     common.py   pure-Python helpers shared by both
 
 Settings file: settings_read_path() is the saver's file, and on Windows the
-dialog writes the same one (%APPDATA%\\MatrixRain\\settings.json).
+dialog writes the same one (%APPDATA%\\DigitalRain\\settings.json).
 On Mac the saver runs sandboxed inside legacyScreenSaver: it can read the real
-~/Library/Application Support/MatrixRain/settings.json but not write there, so
+~/Library/Application Support/DigitalRain/settings.json but not write there, so
 anything the saver itself writes goes under state_dir() (its container).
 """
 

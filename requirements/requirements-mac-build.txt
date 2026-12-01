@@ -1,4 +1,4 @@
-# What tools/build/build_mac.sh installs to build MatrixRain.saver with py2app
+# What tools/build/build_mac.sh installs to build DigitalRain.saver with py2app
 # (python.org Python 3.14 like the Windows build; first proven on 3.15, macOS 27.2, Apple Silicon: re-prove): the saver's runtime
 # packages plus py2app and its dependencies, all pinned.
 -r requirements-mac.txt

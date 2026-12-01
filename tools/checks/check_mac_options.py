@@ -285,7 +285,7 @@ def check_settings_blob():
 
 def check_load_order():
     """Blob against settings file: the blob wins, a corrupt blob falls back to the file."""
-    with scratch("matrix_mac_options_") as tmp:
+    with scratch("digitalrain_mac_options_") as tmp:
         path = os.path.join(tmp, "settings.json")
         missing = os.path.join(tmp, "missing.json")
         with open(path, "w", encoding="utf-8") as handle:
@@ -344,7 +344,7 @@ def check_monitor_overrides():
 def check_module_name_and_labels():
     name = mac_settings.MODULE_NAME
     expect(
-        mac_settings.check_module_name(name, "/Library/Screen Savers/MatrixRain.saver") is None,
+        mac_settings.check_module_name(name, "/Library/Screen Savers/DigitalRain.saver") is None,
         "settings blob: check_module_name warns for the right id",
     )
     expect(
@@ -355,7 +355,7 @@ def check_module_name_and_labels():
         "settings blob: check_module_name warns under the host runner",
     )
     expect(
-        bool(mac_settings.check_module_name("x.y", "/Users/a/MatrixRain.saver")),
+        bool(mac_settings.check_module_name("x.y", "/Users/a/DigitalRain.saver")),
         "settings blob: check_module_name misses a wrong id",
     )
 
@@ -806,7 +806,7 @@ def check_saver_hooks():
         dict(settings.clean(None), preset="reloaded")
     )
     expect(mac_saver.load_settings()["preset"] == "reloaded", "saver: blob not loaded")
-    with scratch("matrix_mac_saver_") as tmp:
+    with scratch("digitalrain_mac_saver_") as tmp:
         path = os.path.join(tmp, "s.json")
         with open(path, "w", encoding="utf-8") as handle:
             json.dump({"preset": "resurrections"}, handle)
@@ -848,7 +848,7 @@ def check_saver_hooks():
         osapi.log = real_log
     texts = [v.stringValue() for v in win.contentView().subviews() if hasattr(v, "stringValue")]
     expect(
-        isinstance(saver.sheet_target, mac_saver.MatrixRainSheetTarget)
+        isinstance(saver.sheet_target, mac_saver.DigitalRainSheetTarget)
         and any("could not open" in t for t in texts),
         "saver: no fallback sheet",
     )
@@ -871,8 +871,8 @@ def check_saver_hooks():
     saver.tick()
     expect(saver.reload, "saver: a stopped view dropped the reload flag")
     for ident, path, warn in (
-        ("x.y", "/Library/Screen Savers/MatrixRain.saver", True),
-        (mac_settings.MODULE_NAME, "/Library/Screen Savers/MatrixRain.saver", False),
+        ("x.y", "/Library/Screen Savers/DigitalRain.saver", True),
+        (mac_settings.MODULE_NAME, "/Library/Screen Savers/DigitalRain.saver", False),
     ):
         fake_appkit.NSBundle.ident, fake_appkit.NSBundle.path = ident, path
         log = _Log()

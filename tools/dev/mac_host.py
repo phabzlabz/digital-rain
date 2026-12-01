@@ -1,7 +1,7 @@
-"""Runs the Mac saver view (mac_saver.MatrixRainView) in ordinary windows,
+"""Runs the Mac saver view (mac_saver.DigitalRainView) in ordinary windows,
 outside legacyScreenSaver, so it can be tested before the .saver bundle exists.
 Errors print to the terminal, and the saver's own log lines
-land in ~/Library/Application Support/MatrixRain/logs/saver.log (unsandboxed,
+land in ~/Library/Application Support/DigitalRain/logs/saver.log (unsandboxed,
 state_dir() is the real folder).
 
     python tools/dev/mac_host.py [--mode window|preview|fullscreen|covered]
@@ -108,7 +108,7 @@ def main():
             )
             win.setFrame_display_(f, True)
             win.setLevel_(NSScreenSaverWindowLevel)
-            view = mac_saver.MatrixRainView.alloc().initWithFrame_isPreview_(
+            view = mac_saver.DigitalRainView.alloc().initWithFrame_isPreview_(
                 NSMakeRect(0, 0, f.size.width, f.size.height), False
             )
             pairs.append((win, view))
@@ -121,7 +121,7 @@ def main():
             NSMakeRect(120, 120, w, h), NSWindowStyleMaskTitled, NSBackingStoreBuffered, False
         )
         win.setTitle_(f"Digital Rain host ({args.mode})")
-        view = mac_saver.MatrixRainView.alloc().initWithFrame_isPreview_(
+        view = mac_saver.DigitalRainView.alloc().initWithFrame_isPreview_(
             NSMakeRect(0, 0, w, h), preview
         )
         pairs.append((win, view))
@@ -249,7 +249,7 @@ def run_covered(args, mac_saver):
 
     lines = []
     w1 = window("Digital Rain host (covered: old view)", 1280, 720)
-    v1 = mac_saver.MatrixRainView.alloc().initWithFrame_isPreview_(
+    v1 = mac_saver.DigitalRainView.alloc().initWithFrame_isPreview_(
         NSMakeRect(0, 0, 1280, 720), False
     )
     w1.setContentView_(v1)
@@ -261,7 +261,7 @@ def run_covered(args, mac_saver):
     # The host makes a second view for the same display and shows it over
     # the first, which it leaves animating (and re-sends startAnimation).
     w2 = window("Digital Rain host (covered: new view)", 1280, 720)
-    v2 = mac_saver.MatrixRainView.alloc().initWithFrame_isPreview_(
+    v2 = mac_saver.DigitalRainView.alloc().initWithFrame_isPreview_(
         NSMakeRect(0, 0, 1280, 720), False
     )
     w2.setContentView_(v2)

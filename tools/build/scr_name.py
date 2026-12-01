@@ -1,7 +1,7 @@
 """The name Windows shows for the .scr in the screensaver picker.
 
 The picker reads string resource 1 of the .scr and falls back to the file name
-(MatrixRain), so build.ps1 embeds this name as string 1 with PyInstaller's
+(DigitalRain), so build.ps1 embeds this name as string 1 with PyInstaller's
 --resource FILE,6,1,0 (RT_STRING, block 1, language neutral).
 
 Usage: python tools/build/scr_name.py write FILE   write the string table block

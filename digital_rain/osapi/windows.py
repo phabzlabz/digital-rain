@@ -519,7 +519,7 @@ def _appdata():
 
 
 def settings_read_path():
-    """settings.json in %APPDATA%/MatrixRain, for the saver and the dialog alike."""
+    """settings.json in %APPDATA%/DigitalRain, for the saver and the dialog alike."""
     return os.path.join(_appdata(), APP_NAME, "settings.json")
 
 

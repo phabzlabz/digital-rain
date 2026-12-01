@@ -4,7 +4,7 @@
 three. Each preset is measured with its own settings (film_targets.PRESET_CFG: film_1999
 with pulse on, reloaded with pulse off, resurrections with depth on; everything else default).
 
-1. Saver run: matrix_saver.py /s --seconds 6 with that settings.json. Stdout must report the
+1. Saver run: rain_saver.py /s --seconds 6 with that settings.json. Stdout must report the
    look line and an average fps of at least MIN_SAVER_FPS_SHARE of the cap.
 2. Gated measurements on in-process GPU frames (tools/checks/frame_harness.py) at 1920x1080, FSR
    quality, t = 6, 9, 12, 15 s, top 10 percent cropped, px distances scaled to 1915 wide:
@@ -149,7 +149,7 @@ def saver_run(run, preset):
     result = run_check(
         run,
         f"film_{preset}",
-        os.path.join(ROOT, "matrix_saver.py"),
+        os.path.join(ROOT, "rain_saver.py"),
         "/s",
         "--seconds",
         "6",
@@ -692,7 +692,7 @@ def main():
         [option("--preset")] if option("--preset") else ["film_1999", "reloaded", "resurrections"]
     )
     side_dir = option("--side-dir")
-    with RunRoot("matrix_film_") as run:
+    with RunRoot("digitalrain_film_") as run:
         for preset in presets:
             gate.run(run_preset, run, preset, do_run, side_dir)
         if "film_1999" in presets:

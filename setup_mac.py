@@ -1,9 +1,9 @@
-"""py2app build of MatrixRain.saver, the macOS screen saver plugin.
+"""py2app build of DigitalRain.saver, the macOS screen saver plugin.
 
     python setup_mac.py py2app        (tools/build/build_mac.sh runs this in its venv)
 
-The result is dist/MatrixRain.saver: a py2app plugin bundle (CFBundlePackageType
-BNDL, extension .saver) whose NSPrincipalClass is MatrixRainView.
+The result is dist/DigitalRain.saver: a py2app plugin bundle (CFBundlePackageType
+BNDL, extension .saver) whose NSPrincipalClass is DigitalRainView.
 legacyScreenSaver loads the bundle's stub, the stub starts the embedded
 Python.framework and runs the root mac_saver.py, which imports digital_rain/mac/mac_saver.py
 and so defines the class. py2app's
@@ -52,10 +52,10 @@ from setuptools import setup  # noqa: E402
 ROOT = os.path.dirname(os.path.abspath(__file__))
 os.chdir(ROOT)
 
-NAME = "MatrixRain"
+NAME = "DigitalRain"
 DISPLAY_NAME = "Digital Rain"
-BUNDLE_ID = "net.phabzlabs.matrixrain"  # matches digital_rain.mac.mac_saver.SAVER_BUNDLE_ID
-PRINCIPAL_CLASS = "MatrixRainView"
+BUNDLE_ID = "net.phabzlabs.digitalrain"  # matches digital_rain.mac.mac_saver.SAVER_BUNDLE_ID
+PRINCIPAL_CLASS = "DigitalRainView"
 
 # Asset folders bundled into Contents/Resources/assets/<folder>.
 ASSET_DIRS = ("shaders", "presets", "rezmason", "fonts")
@@ -203,7 +203,7 @@ VERSION = version()
 
 PLIST = {
     # Shown in System Settings > Screen Saver. NAME stays the file and folder name so an
-    # installed MatrixRain.saver is replaced in place, not listed twice.
+    # installed DigitalRain.saver is replaced in place, not listed twice.
     "CFBundleName": DISPLAY_NAME,
     "CFBundleDisplayName": DISPLAY_NAME,
     "CFBundleIdentifier": BUNDLE_ID,
@@ -237,12 +237,12 @@ OPTIONS = {
         "_tkinter",
         "digital_rain.osapi.windows",
         "digital_rain.windows",
-        "digital_rain.windows.matrix_saver",
+        "digital_rain.windows.rain_saver",
         "digital_rain.windows.config_dialog",
         "digital_rain.windows.dialog_preview",
         "digital_rain.windows.dialog_widgets",
         "digital_rain.soft_renderer",
-        "matrix_saver",
+        "rain_saver",
         "PyInstaller",
         "pywin32_ctypes",
         "win32api",

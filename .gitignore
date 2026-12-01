@@ -8,12 +8,12 @@ crop.png
 capture.png
 .venv/
 *.png.tmp
-MatrixRain.zip
+DigitalRain.zip
 DigitalRain-Setup.exe
 DigitalRain.dmg
 mac-host-results/
 mac-build-results/
-MatrixRain-mac.zip
+DigitalRain-mac.zip
 # local experiment output (renders, comparisons), never committed
 artefacts/
 

@@ -64,7 +64,7 @@ def settings_read_path():
 def state_dir():
     """The saver's own writable folder (logs, runtime state): "~" inside the
     sandbox, i.e. the legacyScreenSaver container. Run unsandboxed (the host
-    runner, tools/dev/mac_host.py) it is the real ~/Library/Application Support/MatrixRain."""
+    runner, tools/dev/mac_host.py) it is the real ~/Library/Application Support/DigitalRain."""
     return os.path.join(os.path.expanduser("~"), "Library", "Application Support", APP_NAME)
 
 

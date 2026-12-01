@@ -7,7 +7,7 @@ from unittest import mock
 import pytest
 
 from digital_rain import settings
-from digital_rain.windows import dialog_preview, matrix_saver
+from digital_rain.windows import dialog_preview, rain_saver
 
 
 def test_preview_flags_parse_to_their_values():
@@ -25,7 +25,7 @@ def test_preview_flags_parse_to_their_values():
         "--dialog-size",
         "960x600",
     ]
-    mode, hwnd, dev = matrix_saver.parse_args(argv)
+    mode, hwnd, dev = rain_saver.parse_args(argv)
     assert (mode, hwnd) == ("p", 123)
     assert dev["settings_file"] == "x.json"
     assert dev["fps"] == 18.0
@@ -35,7 +35,7 @@ def test_preview_flags_parse_to_their_values():
 
 
 def test_preview_flags_are_none_when_absent():
-    _mode, _hwnd, dev = matrix_saver.parse_args([])
+    _mode, _hwnd, dev = rain_saver.parse_args([])
     for key in ("settings_file", "fps", "preview_scale", "ready_event", "dialog_size"):
         assert dev[key] is None
 
@@ -52,22 +52,22 @@ def test_preview_flags_are_none_when_absent():
 )
 @pytest.mark.parametrize("base", [[], ["/s"], ["/c"]])
 def test_preview_flags_do_not_change_the_mode(flag, value, base):
-    assert matrix_saver.parse_args(base + [flag, value])[0] == matrix_saver.parse_args(base)[0]
+    assert rain_saver.parse_args(base + [flag, value])[0] == rain_saver.parse_args(base)[0]
 
 
 @pytest.mark.parametrize("bad", ["960", "960x", "axb", "0x600", "960x600x1", "-5x3"])
 def test_bad_dialog_size_exits_with_a_message(bad):
     err = io.StringIO()
     with contextlib.redirect_stderr(err), pytest.raises(SystemExit) as exit_info:
-        matrix_saver.parse_args(["/c", "--dialog-size", bad])
+        rain_saver.parse_args(["/c", "--dialog-size", bad])
     assert exit_info.value.code == 2
     assert err.getvalue()
 
 
 def test_run_flag_parses_in_decimal_and_hex():
-    assert matrix_saver.parse_args(["/s", "--run", "7"])[2]["run"] == 7
-    assert matrix_saver.parse_args(["/s", "--run", "0x10"])[2]["run"] == 16
-    mode, hwnd, dev = matrix_saver.parse_args(["/p", "123", "--run", "5"])
+    assert rain_saver.parse_args(["/s", "--run", "7"])[2]["run"] == 7
+    assert rain_saver.parse_args(["/s", "--run", "0x10"])[2]["run"] == 16
+    mode, hwnd, dev = rain_saver.parse_args(["/p", "123", "--run", "5"])
     assert (mode, hwnd, dev["run"]) == ("p", 123, 5)
 
 
@@ -75,7 +75,7 @@ def test_run_flag_parses_in_decimal_and_hex():
 def test_bad_run_value_exits_with_a_message(bad):
     err = io.StringIO()
     with contextlib.redirect_stderr(err), pytest.raises(SystemExit) as exit_info:
-        matrix_saver.parse_args(["/s", "--run", bad])
+        rain_saver.parse_args(["/s", "--run", bad])
     assert exit_info.value.code == 2
     assert err.getvalue()
 

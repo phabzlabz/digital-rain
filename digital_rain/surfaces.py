@@ -71,8 +71,8 @@ MIN_WALL_SHARE = 0.2
 MAX_CEILING_SHARE = 0.2
 
 MODEL_NAME = "depth_anything_v2_small_q.onnx"
-MODEL_ENV = "MATRIX_DEPTH_MODEL"
-CACHE_ENV = "MATRIX_SURFACE_CACHE"
+MODEL_ENV = "DIGITALRAIN_DEPTH_MODEL"
+CACHE_ENV = "DIGITALRAIN_SURFACE_CACHE"
 MEAN = np.array([0.485, 0.456, 0.406], np.float32)
 STD = np.array([0.229, 0.224, 0.225], np.float32)
 
@@ -98,7 +98,7 @@ class Detected(NamedTuple):
 
 def cache_dir():
     """Where the cache is written: the saver's own folder (the container on the sandboxed Mac host,
-    the only place it may write), or MATRIX_SURFACE_CACHE."""
+    the only place it may write), or DIGITALRAIN_SURFACE_CACHE."""
     return os.environ.get(CACHE_ENV) or os.path.join(osapi.state_dir(), "surfaces")
 
 
@@ -159,7 +159,7 @@ def _store(path, disparity):
 
 
 def model_path():
-    """The ONNX model file, or None: MATRIX_DEPTH_MODEL, else the copy bundled in assets/models,
+    """The ONNX model file, or None: DIGITALRAIN_DEPTH_MODEL, else the copy in assets/models,
     else the cache directory."""
     for candidate in [os.environ.get(MODEL_ENV), resources.asset_path("models", MODEL_NAME)] + [
         os.path.join(d, MODEL_NAME) for d in cache_dirs()

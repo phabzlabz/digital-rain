@@ -45,7 +45,7 @@ The sub-checks and their helpers (`_gate.py`, `hidden.py`, `frame_harness.py`, `
 | `check_live.py` | GPU | The real CPU and GPU load samplers, then five saver runs whose screenshots are measured. The rain must be brighter inside the message letters than outside them. |
 | `check_launch.py` | GPU | Pinned library versions, the settings window (round trip, screenshots, layout settling, preview child process), the full-screen saver smoke runs and the `/p` preview inside a host window. |
 | `check_film.py` | GPU | The three film presets measured against numeric windows, plus golden frames. See below. |
-| `check_perf.py` | perf | Wall-clock limits on settings load and save, the dialog, the saver and the frozen build. The frozen build is skipped when `dist\MatrixRain\MatrixRain.scr` does not exist. |
+| `check_perf.py` | perf | Wall-clock limits on settings load and save, the dialog, the saver and the frozen build. The frozen build is skipped when `dist\DigitalRain\DigitalRain.scr` does not exist. |
 
 ## Film look measurements and golden frames
 

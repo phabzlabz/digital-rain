@@ -15,7 +15,7 @@ from digital_rain import resources
 
 MODEL_DIRS = ("DepthAnythingV2SmallF16.mlmodelc", "DepthAnythingV2SmallF16.mlpackage")
 INPUT_SIZE = (518, 392)  # the model's fixed input, width and height
-ENV = "MATRIX_COREML_MODEL"
+ENV = "DIGITALRAIN_COREML_MODEL"
 
 _model = None
 

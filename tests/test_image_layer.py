@@ -1,7 +1,7 @@
 """image_layer: the numpy analysis on small synthetic pictures, and the layer's show timing.
 
 No GPU: ImageLayer is given a fake context whose textures only record that they were made
-and released, and MATRIX_IMAGE_SYNC=1 makes the preparation run inline.
+and released, and DIGITALRAIN_IMAGE_SYNC=1 makes the preparation run inline.
 """
 
 import dataclasses
@@ -177,12 +177,12 @@ def test_surface_tone_returns_full_size_uint8_planes():
 
 # Settings and files
 def test_detail_comes_from_the_environment_then_the_setting(monkeypatch):
-    monkeypatch.delenv("MATRIX_IMAGE_DETAIL", raising=False)
+    monkeypatch.delenv("DIGITALRAIN_IMAGE_DETAIL", raising=False)
     assert il.detail_of({"image_detail": 0.4}) == pytest.approx(0.4)
     assert il.detail_of() == 0.0
-    monkeypatch.setenv("MATRIX_IMAGE_DETAIL", "3")
+    monkeypatch.setenv("DIGITALRAIN_IMAGE_DETAIL", "3")
     assert il.detail_of({"image_detail": 0.4}) == 1.0
-    monkeypatch.setenv("MATRIX_IMAGE_DETAIL", "nonsense")
+    monkeypatch.setenv("DIGITALRAIN_IMAGE_DETAIL", "nonsense")
     assert il.detail_of({"image_detail": 0.4}) == 0.0
 
 
@@ -191,7 +191,7 @@ def test_folder_prefers_the_setting_to_the_environment(tmp_path, monkeypatch):
     other = tmp_path / "other"
     chosen.mkdir()
     other.mkdir()
-    monkeypatch.setenv("MATRIX_IMAGE_DIR", str(other))
+    monkeypatch.setenv("DIGITALRAIN_IMAGE_DIR", str(other))
     assert il.folder({"image_dir": str(chosen)}) == str(chosen)
     assert il.folder({"image_dir": ""}) == str(other)
     # a configured folder that is gone is not replaced by the environment's
@@ -199,7 +199,7 @@ def test_folder_prefers_the_setting_to_the_environment(tmp_path, monkeypatch):
 
 
 def test_folder_is_off_for_an_empty_setting_or_a_missing_folder(tmp_path, monkeypatch):
-    monkeypatch.delenv("MATRIX_IMAGE_DIR", raising=False)
+    monkeypatch.delenv("DIGITALRAIN_IMAGE_DIR", raising=False)
     assert il.folder({"image_dir": ""}) is None
     assert il.folder({"image_dir": str(tmp_path / "gone")}) is None
     assert il.folder({"image_dir": str(tmp_path)}) == str(tmp_path)
@@ -248,8 +248,8 @@ class FakeContext:
 
 @pytest.fixture
 def folder_of_pictures(tmp_path, monkeypatch):
-    monkeypatch.setenv("MATRIX_IMAGE_SYNC", "1")
-    monkeypatch.delenv("MATRIX_IMAGE_PERIOD", raising=False)
+    monkeypatch.setenv("DIGITALRAIN_IMAGE_SYNC", "1")
+    monkeypatch.delenv("DIGITALRAIN_IMAGE_PERIOD", raising=False)
     for name in ("a.png", "b.png", "c.png"):
         save_png(tmp_path / name, converging_lines(64, 48, (32, 20)))
     (tmp_path / "notes.txt").write_text("not a picture", encoding="utf-8")
@@ -420,7 +420,7 @@ def test_a_broken_picture_is_skipped_and_the_rest_still_show(folder_of_pictures)
 
 
 def test_a_folder_with_only_broken_pictures_kills_the_layer(tmp_path, monkeypatch):
-    monkeypatch.setenv("MATRIX_IMAGE_SYNC", "1")
+    monkeypatch.setenv("DIGITALRAIN_IMAGE_SYNC", "1")
     (tmp_path / "bad.png").write_bytes(b"not a picture")
     layer = make_layer(tmp_path)
     for seconds in (3.0, 4.0, 5.0):
@@ -432,7 +432,7 @@ def test_a_folder_with_only_broken_pictures_kills_the_layer(tmp_path, monkeypatc
 def test_only_one_preparation_runs_at_a_time_and_stale_jobs_are_dropped(
     folder_of_pictures, monkeypatch
 ):
-    monkeypatch.delenv("MATRIX_IMAGE_SYNC")
+    monkeypatch.delenv("DIGITALRAIN_IMAGE_SYNC")
     layer = make_layer(folder_of_pictures)
     release = threading.Event()
 
@@ -455,7 +455,7 @@ def test_only_one_preparation_runs_at_a_time_and_stale_jobs_are_dropped(
 
 
 def test_each_picture_is_prepared_once_while_the_show_runs(folder_of_pictures, monkeypatch):
-    monkeypatch.delenv("MATRIX_IMAGE_SYNC")
+    monkeypatch.delenv("DIGITALRAIN_IMAGE_SYNC")
     layer = make_layer(folder_of_pictures)
     prepared = []
     real = layer._prepare
@@ -575,8 +575,8 @@ def test_model_path_finds_the_bundled_model(tmp_path, monkeypatch):
 
 
 def test_grid_detail_and_outline_settings_read_from_the_environment(monkeypatch):
-    monkeypatch.setenv("MATRIX_IMAGE_GRID_DETAIL", "0.25")
-    monkeypatch.setenv("MATRIX_IMAGE_GRID_SIL_SIDE", "0")
+    monkeypatch.setenv("DIGITALRAIN_IMAGE_GRID_DETAIL", "0.25")
+    monkeypatch.setenv("DIGITALRAIN_IMAGE_GRID_SIL_SIDE", "0")
     tune = il.ImageTuning.from_env()
     assert tune.grid_detail == 0.25
     assert tune.grid_sil_side == 0.0
@@ -846,7 +846,7 @@ def test_listing_stops_at_the_picture_limit(tmp_path, monkeypatch):
 
 
 def test_layer_reads_subfolders_only_when_the_setting_is_on(tmp_path, monkeypatch):
-    monkeypatch.setenv("MATRIX_IMAGE_SYNC", "1")
+    monkeypatch.setenv("DIGITALRAIN_IMAGE_SYNC", "1")
     (tmp_path / "trips").mkdir()
     save_png(tmp_path / "trips" / "a.png", converging_lines(64, 48, (32, 20)))
     with pytest.raises(ValueError, match="no images"):
@@ -872,7 +872,7 @@ def _blocked_depth(monkeypatch):
 
 
 def test_first_picture_waits_for_its_depth_map(folder_of_pictures, monkeypatch):
-    monkeypatch.delenv("MATRIX_IMAGE_SYNC")
+    monkeypatch.delenv("DIGITALRAIN_IMAGE_SYNC")
     release, done = _blocked_depth(monkeypatch)
     layer = make_layer(folder_of_pictures, image_mode="grid")
     # the network is still loading: no preparation starts, plain rain carries on
@@ -895,7 +895,7 @@ def test_first_picture_waits_for_its_depth_map(folder_of_pictures, monkeypatch):
 
 
 def test_depth_wait_has_a_limit(folder_of_pictures, monkeypatch):
-    monkeypatch.delenv("MATRIX_IMAGE_SYNC")
+    monkeypatch.delenv("DIGITALRAIN_IMAGE_SYNC")
     release, _ = _blocked_depth(monkeypatch)
     monkeypatch.setattr(il, "TUNING", dataclasses.replace(il.TUNING, depth_wait=0.05))
     layer = make_layer(folder_of_pictures, image_mode="grid")
@@ -914,7 +914,7 @@ def test_classic_mode_and_sync_layers_never_wait(folder_of_pictures, monkeypatch
     sync_grid = make_layer(folder_of_pictures, image_mode="grid")
     assert not sync_grid._depth_pending(0)
     sync_grid.close()
-    monkeypatch.delenv("MATRIX_IMAGE_SYNC")
+    monkeypatch.delenv("DIGITALRAIN_IMAGE_SYNC")
     classic = make_layer(folder_of_pictures, image_mode="classic")
     assert not classic.warming
     assert not classic._depth_pending(0)

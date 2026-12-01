@@ -13,7 +13,7 @@ Tiers (a tier includes the ones above it):
   perf  --perf adds check_perf (timed runs and the frozen build), which a loaded machine can
         fail on its own.
 --fast stops after the fast tier. --show opens real windows in the checks that take it
-(MATRIX_CHECK_SHOW=1 does the same). pytest (tests/) is separate: run `pytest`.
+(DIGITALRAIN_CHECK_SHOW=1 does the same). pytest (tests/) is separate: run `pytest`.
 """
 
 import os
@@ -97,7 +97,7 @@ def main(argv=None):
     except SyntaxError as exc:
         print(f"FAIL compile: {exc}")
         return 1
-    with RunRoot("matrix_gate_") as run:
+    with RunRoot("digitalrain_gate_") as run:
         results = run_subchecks(run, tiers_to_run(argv), argv)
     failed = [name for name, passed, _, _ in results if not passed]
     total = time.monotonic() - started

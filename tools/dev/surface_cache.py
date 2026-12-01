@@ -6,7 +6,7 @@ from any other Python (3.12 or 3.13):
     python tools/dev/surface_cache.py PICTURE_FOLDER [--model depth_anything_v2_small_q.onnx]
 
 The model is onnx-community/depth-anything-v2-small, onnx/model_quantized.onnx (27 MB,
-Apache 2.0). Without --model it is looked for as MATRIX_DEPTH_MODEL or in the cache folder.
+Apache 2.0). Without --model it is looked for as DIGITALRAIN_DEPTH_MODEL or in the cache folder.
 The saver reads the cache with numpy alone; pictures with no entry keep the older drawing.
 """
 

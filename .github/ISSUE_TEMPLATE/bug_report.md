@@ -23,6 +23,6 @@ labels: bug
 
 ## Log and screenshots
 
-<!-- Windows: run `python matrix_saver.py /s` from source in a terminal and paste what it prints.
+<!-- Windows: run `python rain_saver.py /s` from source in a terminal and paste what it prints.
 macOS: attach saver.log (the "macOS" section of the README says where it is).
 Attach a screenshot or a short clip for visual problems. -->

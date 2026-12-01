@@ -132,7 +132,7 @@ def check_shaders_and_presets():
 
 
 def main():
-    with RunRoot("matrix_assets_") as run:
+    with RunRoot("digitalrain_assets_") as run:
         gate.run(check_film_glyphs)
         gate.run(check_glyph_sheet, run)
         gate.run(check_platform_layer)

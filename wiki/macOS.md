@@ -4,7 +4,7 @@ Each release carries the Mac saver as `DigitalRain.dmg`, signed ad hoc only and 
 
 ## Status
 
-The Mac build is a `.saver` plugin made with py2app. Its plugin script is the root `mac_saver.py`, which imports `digital_rain/mac/mac_saver.py`, whose `MatrixRainView` is a `ScreenSaverView` with an OpenGL view per display. The renderer, looks, settings rules and shaders are the same code the Windows build uses. The platform layer for monitors, power status, fonts, settings paths and logging is in `digital_rain/osapi/mac.py` ([[Platform-and-monitors]]). The settings window is not the Tk window of Windows. The Options button in System Settings opens a native sheet (`digital_rain/mac/mac_options.py`) with the same six pages. The sheet uses the same `digital_rain/dialog_model.py` as Windows ([[Settings-reference]]).
+The Mac build is a `.saver` plugin made with py2app. Its plugin script is the root `mac_saver.py`, which imports `digital_rain/mac/mac_saver.py`, whose `DigitalRainView` is a `ScreenSaverView` with an OpenGL view per display. The renderer, looks, settings rules and shaders are the same code the Windows build uses. The platform layer for monitors, power status, fonts, settings paths and logging is in `digital_rain/osapi/mac.py` ([[Platform-and-monitors]]). The settings window is not the Tk window of Windows. The Options button in System Settings opens a native sheet (`digital_rain/mac/mac_options.py`) with the same six pages. The sheet uses the same `digital_rain/dialog_model.py` as Windows ([[Settings-reference]]).
 
 The repository records this about testing:
 
@@ -38,7 +38,7 @@ The script:
 3. Runs `python setup_mac.py py2app`.
 4. Signs the bundle ad hoc with `codesign -s -`.
 5. Checks the bundle: the Info.plist, the bundled `assets/`, the math, moderngl and glcontext binaries and the signature. It also checks that `dialog_model`, `mac_settings` and `mac_options` are present and no Tk dialog module is.
-6. Writes `dist/Digital Rain.saver` and `MatrixRain-mac.zip` (local only), then `DigitalRain.dmg` with `hdiutil create` (compressed UDZO, volume name Digital Rain). The image holds the saver and an `Install.txt` that says to double-click the saver and, if macOS blocks it, to click Open Anyway in System Settings, Privacy & Security, or run `xattr -dr com.apple.quarantine "Digital Rain.saver"` first. The build output and `checks.txt` go to `mac-build-results/`. The disk image step has not been run on a Mac yet.
+6. Writes `dist/Digital Rain.saver` and `DigitalRain-mac.zip` (local only), then `DigitalRain.dmg` with `hdiutil create` (compressed UDZO, volume name Digital Rain). The image holds the saver and an `Install.txt` that says to double-click the saver and, if macOS blocks it, to click Open Anyway in System Settings, Privacy & Security, or run `xattr -dr com.apple.quarantine "Digital Rain.saver"` first. The build output and `checks.txt` go to `mac-build-results/`. The disk image step has not been run on a Mac yet.
 
 With `--install` the script also copies the bundle to `~/Library/Screen Savers` and warms it up. The warm-up loads the installed bundle and the renderer's libraries once. macOS then runs its first-load checks on the new files at that point, not at the first screensaver start. `--reuse-venv` keeps the existing venv. The version number comes from `version_info.txt`, the same file the Windows build uses ([[Build-and-release]]).
 
@@ -58,12 +58,12 @@ After you replace the bundle by hand, run `killall legacyScreenSaver` so macOS l
 
 ## Settings and logs
 
-Settings are saved in ScreenSaverDefaults under `net.phabzlabs.matrixrain`, key `settings_json`. The saver still reads the old `~/Library/Application Support/MatrixRain/settings.json` when nothing was saved in ScreenSaverDefaults. The saver cannot write to that file, so only the options sheet saves settings.
+Settings are saved in ScreenSaverDefaults under `net.phabzlabs.digitalrain`, key `settings_json`. The saver still reads the old `~/Library/Application Support/DigitalRain/settings.json` when nothing was saved in ScreenSaverDefaults. The saver cannot write to that file, so only the options sheet saves settings.
 
 The saver runs inside the `legacyScreenSaver` sandbox, so its log is in that process's container and not in your own Library:
 
 ```
-~/Library/Containers/com.apple.ScreenSaver.Engine.legacyScreenSaver/Data/Library/Application Support/MatrixRain/logs/saver.log
+~/Library/Containers/com.apple.ScreenSaver.Engine.legacyScreenSaver/Data/Library/Application Support/DigitalRain/logs/saver.log
 ```
 
 Terminal can read that folder only after you allow it to access other apps' data. macOS asks, or you can turn on Full Disk Access for Terminal. Every line also goes to the system log, but macOS shows the text as `<private>`, so that log shows mainly whether the saver loaded:
