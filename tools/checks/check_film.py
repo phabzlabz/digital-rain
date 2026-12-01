@@ -228,6 +228,26 @@ def gate_goldens(presets):
             )
 
 
+def gate_message_golden():
+    """The stacked always-up clock frame: the rain outside the letters, and the letters."""
+    name = fh.gpu_name("film_1999", "message")
+    with fh.fixed_clock():
+        img = fh.gpu_frames(
+            ROOT,
+            fh.message_case_cfg(ROOT),
+            fh.GOLDEN_GPU_SIZE,
+            [fh.GOLDEN_TIME],
+            runup=fh.MESSAGE_RUNUP,
+        )[0]
+    golden = fh.load_png(os.path.join(TOOLS, "golden", name))
+    share, mxd = fh.gpu_compare(img, golden)
+    ok = share <= GOLDEN_MAX_SHARE and mxd <= GOLDEN_MAX_DIFF
+    print(f"  {name:32s} share {share:.5f}  max diff {mxd}" + ("" if ok else "  FAIL"))
+    gate.check(
+        ok, f"golden {name}: share {share:.5f}, max {mxd}; " + fh.first_difference(img, golden)
+    )
+
+
 def glyph_grid_gates(info):
     """Cell geometry (looks.cell_px through rain_grid) and glyph set."""
     _mx, _my, _pad, cw, ch, cols, _rows = info["grid"]
@@ -681,6 +701,7 @@ def main():
                 gate_goldens,
                 tuple(p for p in fh.GOLDEN_PRESETS if p != "reloaded" or "reloaded" not in presets),
             )
+            gate.run(gate_message_golden)
         gate.run(run_value_gate)
     return gate.finish()
 

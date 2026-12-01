@@ -2,7 +2,7 @@
 
 A web (WebGL2) wallpaper for Wallpaper Engine that runs the same rain as the saver. It lives in this repository so the looks, shaders and glyph assets stay single-source.
 
-Status: v1 renders. All three film looks and Custom run in a browser (WebGL2) with the shaders unchanged apart from the header, at 1 to 3 ms a frame on an RTX 4080. Not yet done: a pixel comparison against the saver's golden frames, and a run inside the Wallpaper Engine editor.
+Status: v1 renders. All three film looks and Custom run in a browser (WebGL2) with the shaders unchanged apart from the header, at 1 to 3 ms a frame on an RTX 4080. Pixel parity: the three film looks match the saver's golden frames to within 2 units a channel (`parity.py`). Not yet done: pictures.
 
 ## Layout
 
@@ -12,7 +12,6 @@ Status: v1 renders. All three film looks and Custom run in a browser (WebGL2) wi
 | `bake.py` | Rasterises the glyph atlases with the saver's own glyph code, exports the shared constants, and generates `project.json` from `settings.DEFAULTS`, `RANGES` and `ENUMS`. |
 | `index.html`, `src/main.js` | The page: Wallpaper Engine properties, canvas size, frame loop. `?preset=reloaded&speed=1.5` sets properties in a plain browser. |
 | `src/looks.js` | Hand port of `looks.resolve`, `settings.active_layers` and the time helpers. |
-| `src/egg.js` | Hand port of `easter_egg.py`: the typed film lines. |
 | `src/message.js` | Hand port of `rain_message.py`: the message and clock. |
 | `src/rain.js` | Hand port of the pass structure and uniform planning in `gl_renderer.py`. |
 
@@ -32,7 +31,7 @@ The saver (Windows and Mac) and the wallpaper render the same rain. A change tha
 | A setting in `settings.DEFAULTS`, `RANGES` or `ENUMS` | Add, or deliberately omit, the matching property in `wallpaper/project.json` (table below). |
 | A look or a setting's behaviour in `README.md` or `wiki/` | Update the wallpaper column of the table below and the Workshop description. |
 
-Both renderers are checked against the same golden frames (`tools/checks/golden/`). A pixel change made on purpose needs new goldens for the saver and a matching browser capture for the wallpaper.
+Both renderers are checked against the same golden frames (`tools/checks/golden/`): run `python wallpaper/parity.py serve`, open `index.html?golden=<preset>&preset=<preset>&glyph_scale=1&run=0&message=off&easter_egg=0` in a browser for film_1999, reloaded and resurrections, then `python wallpaper/parity.py compare`. The message golden (`gpu_film_1999_message.png`) is captured with the URL in the docstring of `parity.py` (the stacked clock at a fixed `now`, after a 4 s `runup`); the clock's own box is not compared, because the saver rasterises the letters with pygame and the wallpaper with the browser's canvas font, but both must place it at the same cells. A pixel change made on purpose needs new goldens for the saver and a matching browser capture for the wallpaper.
 
 ## Settings
 
@@ -42,9 +41,9 @@ Kept as Wallpaper Engine properties:
 
 Wallpaper-only (`WALLPAPER_ONLY` in `bake.py`): `render_scale` (0.5 to 1.0). The scene and bloom render at that fraction of the canvas and the final pass stretches them, so it trades sharpness for GPU time. Glyphs keep their on-screen size.
 
-Message and clock: `message`, `message_text`, `clock_24h`, `clock_position`. `src/message.js` ports `rain_message.py` (schedule, latch, change codes, mask layout) and draws the mask with a canvas font instead of pygame. Only the main grid is used: the saver's finer grid for sizes under 36 pt and the message font settings (`message_font`, `message_font_size`, bold, italic) are not ported, and the font is Courier New bold. With the message off, the shader's message path is compiled out; turning it on costs a longer first compile (about 5 s cold, then cached by the driver).
+Message and clock: `message`, `message_text`, `clock_24h`, `clock_position`, `clock_layout`, `message_position`, `message_font`, `message_font_size`, `message_bold`, `message_italic`. `src/message.js` ports `rain_message.py` (schedule, latch, change codes, mask layout) and draws the mask with a canvas font instead of pygame. The font settings (`message_font`, `message_font_size`, `message_bold`, `message_italic`) and the finer grid for sizes under 36 pt are ported; the family is looked up by name among the installed fonts and falls back to Courier New. With the message off, the shader's message path is compiled out; turning it on costs a longer first compile (about 5 s cold, then cached by the driver).
 
-`easter_egg` (typed film lines, only while the message is off): `src/egg.js` ports `easter_egg.py` and `_draw_egg`, drawn on a 2D canvas over the GL canvas instead of in the GL pass.
+`easter_egg` (the film lines): formed by the rain like any message, through the same shader path, so they need no overlay canvas. `src/message.js` holds the schedule (`Schedule.state(t, fit)`), the place search (`compose`) and the clock layouts, mirroring `rain_message.py`. A line takes a segment clear of the fixed clock (`message_position`, random by default) and waits `EGG_RETRY` seconds when none fits.
 
 Left out, with the reason:
 
@@ -57,7 +56,7 @@ Left out, with the reason:
 | `live_source`, `live_target`, `live_strength` | A web page can't read CPU or GPU load. |
 | `monitors` | Wallpaper Engine runs one instance per monitor with its own profile. |
 | `font_path` | A web page can't read an arbitrary file from disk. The film font is bundled. |
-| `image_*` (pictures) | Deferred. Folder scanning isn't available to a web page, and the depth model needs a bundled or `onnxruntime-web` route. |
+| `image_*` (pictures) | Omitted. A picture needs a folder the user picks, which a web page cannot scan, and nothing in the wallpaper asks for one. Not planned. |
 
 Keep this table and `project.json` in step with `digital_rain/settings.py`.
 

@@ -244,7 +244,7 @@ class Rain {
     const ainfo = D.atlases.classic;
 
     const slicesOn = !!(cfg.depth && look.depth_slices);
-    const msgOff = cfg.message === "off";
+    const msgOff = cfg.message === "off" && !cfg.easter_egg; // film lines use the message path too
     const scene = (this.programs.scene = this.sceneVariant({
       u_nmon: ["int", 1],
       ...(msgOff ? { u_msg_on: ["int", 0] } : {}), // the message path costs compile time
@@ -432,14 +432,29 @@ class Rain {
     }
   }
 
+  // Mirror of GLRenderer._mon_grid: [cols, rows, cellW, cellH, px, scale] for the message.
+  messageGrid() {
+    const [RW, RH] = this.rsize;
+    const look = this.look;
+    const [cols, rows, cw, ch] = Message.mainGrid(
+      RW, RH, this.dpi * this.k, this.cfg.glyph_scale, look.cell_scale || 1, look.columns || 0);
+    return [cols, rows, cw, ch, [RW, RH, cw, ch], Message.messageScale(this.cfg, rows)];
+  }
+
   // t: seconds since start
-  // Mirror of GLRenderer._message_uniforms (main grid only). Returns the mask texture to bind.
+  // Mirror of GLRenderer._message_uniforms. Returns the mask texture to bind.
   messageUniforms(t) {
     const gl = this.gl;
     const D = this.D;
     const { scene } = this.programs;
-    if (this.cfg.message === "off") return null;
-    const state = this.msg.state(t);
+    if (this.cfg.message === "off" && !this.cfg.easter_egg) return null;
+    const grid = this.messageGrid();
+    const [cols, rows, cw, ch, px, scale] = grid;
+    const st = Message.textStyle(this.cfg);
+    // the film line only starts when every free item of the spec has a clear place
+    const fit = (spec) =>
+      Message.layout(spec, cols, rows, st, px, scale).placed === spec.filter((i) => i.kind === "free").length;
+    const state = this.msg.state(t, fit);
     if (!state) {
       this.set(scene, "u_msg_on", 0);
       return null;
@@ -447,17 +462,14 @@ class Rain {
     const [text, reveal, hide, n] = state;
     const fixed = this.cfg.message === "clock_fixed";
     if (this.msgLatch.noteMessage(n, text, fixed)) {
-      const [RW, RH] = this.rsize;
-      const look = this.look;
-      const [cols, rows] = Message.mainGrid(
-        RW, RH, this.dpi * this.k, this.cfg.glyph_scale, look.cell_scale || 1, look.columns || 0);
-      const anchor = fixed ? Message.anchorOf(this.cfg.clock_position) : null;
       const prev = this.msgLatch.previousText;
-      const old = prev ? Message.maskFor(prev, cols, rows, anchor) : null;
-      const got = Message.changeCodes(old, Message.maskFor(text, cols, rows, anchor));
+      const old = prev ? Message.layout(prev, cols, rows, st, px, scale).got : null;
+      const lay = Message.layout(text, cols, rows, st, px, scale);
+      const got = Message.changeCodes(old, lay.got);
       if (this.msgTex) gl.deleteTexture(this.msgTex);
       this.msgTex = null;
       this.msgBoxes = null;
+      this.msgFine = null;
       if (got) {
         const lut = [0, 96, 192, 255];
         const data = new Uint8Array(got.codes.length);
@@ -473,12 +485,21 @@ class Rain {
           [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
         ]) gl.texParameteri(gl.TEXTURE_2D, k, v);
         this.msgTex = tex;
-        this.msgBoxes = new Float32Array(D.max_mon * 4);
-        this.msgBoxes.set([got.col0, got.row0, got.w, got.h]);
+        // below 36 pt the shader draws the message on its own finer cells, apart from the rain's
+        const box = new Float32Array(D.max_mon * 4);
+        const fbox = new Float32Array(D.max_mon * 4);
+        const fcell = new Float32Array(D.max_mon * 2);
+        const dims = [got.col0, got.row0, got.w, got.h];
+        if (lay.c < 1.0) {
+          fbox.set(dims);
+          fcell.set(Message.fineCell([cw, ch], lay.c));
+        } else box.set(dims);
+        this.msgBoxes = box;
+        this.msgFine = [fbox, fcell];
       }
       this.set(scene, "u_msg_box", this.msgBoxes || new Float32Array(D.max_mon * 4));
-      this.set(scene, "u_msg_fbox", new Float32Array(D.max_mon * 4));
-      this.set(scene, "u_msg_fcell", new Float32Array(D.max_mon * 2));
+      this.set(scene, "u_msg_fbox", this.msgFine ? this.msgFine[0] : new Float32Array(D.max_mon * 4));
+      this.set(scene, "u_msg_fcell", this.msgFine ? this.msgFine[1] : new Float32Array(D.max_mon * 2));
       this.set(scene, "u_msg_off", new Float32Array(D.max_mon));
     }
     if (!this.msgBoxes) {

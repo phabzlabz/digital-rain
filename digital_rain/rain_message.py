@@ -6,12 +6,13 @@ leader cell, and a second invisible front removes the cells again, like the
 film's invisible deletion strings. Shared by both renderers; no GL code here.
 """
 
+import random
 import time
 
 import numpy as np
 
 from digital_rain import glyphs, looks
-from digital_rain.settings import CELL_H, CELL_W, MESSAGE_FONT_REF_PT
+from digital_rain.settings import CELL_H, CELL_W, MESSAGE_FONT_REF_PT, PHRASES
 
 CELLS_PER_SEC = 30.0  # top of the film's fall speed range
 REVEAL_AT = 0.5  # first reveal, seconds into the session
@@ -20,8 +21,18 @@ SHOW_FOR = 16.0  # cycle end, after the reveal
 CYCLE = 36.0  # 20 s of plain rain between cycles
 MAX_COL_MARGIN = 4  # mask must leave 2 columns free on each side
 ALPHA_CUT = 0.35
+STACK_WIDTH = 1.7  # widest stacked line, in segment widths
 # always-up clock, minute change: seconds the changed cells may flicker before their head lands
 CLOCK_GLITCH = 1.6
+# film lines ("Wake up, Neo...") formed by the rain, now and then
+EGG_FIRST = (12.0, 25.0)  # seconds before the first line
+EGG_GAP = (45.0, 90.0)  # seconds from one line's end to the next
+EGG_HIDE_AFTER = 6.0  # deletion front starts this long after the reveal
+EGG_LIFE = 11.0  # the line is gone this long after the reveal
+EGG_HOLD_FIXED = 9.0  # beside an always-up clock the line stays this long
+EGG_RETRY = 3.0  # no free spot: try again this much later
+EGG_MARGIN = 3  # cells kept clear around the clock
+EGG_IDLE_PAD = 1.0  # seconds into the plain-rain gap before a line starts
 # change codes of an always-up clock cell (0: not a letter cell)
 STABLE, APPEAR, VANISH = 3, 2, 1
 
@@ -42,6 +53,35 @@ def clock_text(clock_24h):
         return time.strftime("%H:%M", tm)
     h = tm.tm_hour % 12 or 12
     return f"{h}:{tm.tm_min:02d}"
+
+
+DAYS = ("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")
+MONTHS = ("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
+# row heights of each clock line at the standard size; lines are stacked one blank row apart
+CLOCK_ROWS = {
+    "stack": (6, 6, 9),
+    "time_first": (10, 5),
+    "two_lines": (5, 6),
+    "one_line": (0,),
+}
+
+
+def clock_lines(layout, clock_24h, now=None):
+    """-> ((text, rows), ...) for the clock layout. rows 0 is a single line sized by the fit."""
+    tm = now or time.localtime()
+    day, month = DAYS[tm.tm_wday], MONTHS[tm.tm_mon - 1]
+    hh = f"{tm.tm_hour:02d}" if clock_24h else str(tm.tm_hour % 12 or 12)
+    clock = f"{hh}:{tm.tm_min:02d}"
+    rows = CLOCK_ROWS.get(layout, CLOCK_ROWS["time_first"])
+    if layout == "stack":
+        texts = (day, f"{tm.tm_mday} {month} {tm.tm_year}", clock)
+    elif layout == "two_lines":
+        texts = (f"{day[:3]} {tm.tm_mday} {month}", clock)
+    elif layout == "one_line":
+        texts = (f"{day[:3]} {tm.tm_mday} {month} {clock}",)
+    else:
+        texts = (clock, f"{day} {tm.tm_mday} {month}")
+    return tuple(zip(texts, rows, strict=True))
 
 
 def text_style(cfg):
@@ -113,7 +153,7 @@ def anchor_of(position):
     return i % 3, i // 3
 
 
-def message_mask(text, cols, rows, anchor=None, style=None):
+def message_mask(text, cols, rows, anchor=None, style=None, split=True):
     """-> (mask (R, msg_cols) bool, col0, row0) or None when it does not fit.
 
     anchor (ax, ay), each 0..2, puts a single-line message in that segment of the
@@ -130,23 +170,7 @@ def message_mask(text, cols, rows, anchor=None, style=None):
         text = text.strip()
         scale = style[0] if style else 1.0
         if anchor is not None:
-            seg_w, seg_h = cols // 3, rows // 3
-            # larger than 1 may grow past its segment's height and width
-            room = min(int((seg_h - 2) * max(1.0, scale)), rows - 4)
-            top = min(room, max(4, round(13 * scale)))
-            # may run a little past its third
-            limit = min(cols - MAX_COL_MARGIN, int(seg_w * 1.3 * max(1.0, scale)))
-            for nrows in range(top, 3, -1):
-                got = _try_rows([text], nrows, cols, style)
-                if got is None:
-                    return None
-                if got[1] <= limit:
-                    w = got[1]
-                    ax, ay = anchor
-                    c0 = 2 if ax == 0 else (cols - w - 2 if ax == 2 else (cols - w) // 2)
-                    r0 = 2 if ay == 0 else (rows - nrows - 2 if ay == 2 else (rows - nrows) // 2)
-                    return got[0], max(0, c0), max(0, r0)
-            return None
+            return _anchored_mask(text, cols, rows, anchor, style, scale, split)
         fit = cols - MAX_COL_MARGIN
         start = min(min(max(round(rows * 0.25 * scale), 7), max(7, round(13 * scale))), rows - 4)
         if start >= 7:
@@ -173,6 +197,98 @@ def message_mask(text, cols, rows, anchor=None, style=None):
     except pygame.error:
         return None
     return None
+
+
+def _place(w, h, cols, rows, anchor):
+    """(col0, row0) of a w x h block in the segment `anchor` (ax, ay) of the 3 x 3 grid."""
+    ax, ay = anchor
+    c0 = 2 if ax == 0 else (cols - w - 2 if ax == 2 else (cols - w) // 2)
+    r0 = 2 if ay == 0 else (rows - h - 2 if ay == 2 else (rows - h) // 2)
+    return max(0, c0), max(0, r0)
+
+
+def _segment_limits(cols, rows, scale):
+    seg_w, seg_h = cols // 3, rows // 3
+    # larger than 1 may grow past its segment's height and width
+    room = min(int((seg_h - 2) * max(1.0, scale)), rows - 4)
+    # may run a little past its third
+    limit = min(cols - MAX_COL_MARGIN, int(seg_w * 1.3 * max(1.0, scale)))
+    return room, limit
+
+
+def _anchored_mask(text, cols, rows, anchor, style, scale, split=True):
+    """The message in one segment: one line as large as fits, else two lines, else tiny."""
+    room, limit = _segment_limits(cols, rows, scale)
+    top = min(room, max(4, round(13 * scale)))
+    for nrows in range(top, 3, -1):
+        got = _try_rows([text], nrows, cols, style)
+        if got is None:
+            return None
+        if got[1] <= limit and (nrows >= 6 or not split or " " not in text):
+            c0, r0 = _place(got[1], nrows, cols, rows, anchor)
+            return got[0], c0, r0
+    if split and " " in text:
+        # a long line in a small segment: two lines, then the single line at any size
+        for nrows in range(min(room, round(2 * top)), 9, -1):
+            lines = _split(text, nrows, style)
+            if lines is None:
+                break
+            got = _try_rows(lines, nrows, cols, style)
+            if got is None:
+                return None
+            if got[1] <= limit:
+                c0, r0 = _place(got[1], nrows, cols, rows, anchor)
+                return got[0], c0, r0
+        for nrows in range(5, 3, -1):
+            got = _try_rows([text], nrows, cols, style)
+            if got is not None and got[1] <= limit:
+                c0, r0 = _place(got[1], nrows, cols, rows, anchor)
+                return got[0], c0, r0
+    return None
+
+
+def _stack_mask(lines, cols, rows, anchor, style):
+    """Several lines of different heights, centred on each other, in one segment.
+
+    lines: ((text, rows at the standard size), ...). The heights scale together to fit."""
+    import pygame
+
+    scale = style[0] if style else 1.0
+    try:
+        if not pygame.font.get_init():
+            pygame.font.init()
+        room, _limit = _segment_limits(cols, rows, scale)
+        # stacked lines are wide next to their height: they may run well into the next segment
+        limit = min(cols - MAX_COL_MARGIN, int((cols // 3) * STACK_WIDTH * max(1.0, scale)))
+        gap = 1
+        total0 = sum(n for _t, n in lines) + gap * (len(lines) - 1)
+        f = min(max(1.0, scale), room / total0)
+        while True:
+            heights = [max(4, round(n * f)) for _t, n in lines]
+            if sum(heights) + gap * (len(lines) - 1) <= room:
+                got = [
+                    _try_rows([t], h, cols, style)
+                    for (t, _n), h in zip(lines, heights, strict=True)
+                ]
+                if any(g is None for g in got):
+                    return None
+                if max(g[1] for g in got) <= limit:
+                    break
+            if all(h <= 4 for h in heights):
+                return None
+            f *= 0.92
+        width = max(g[1] for g in got)
+        height = sum(heights) + gap * (len(lines) - 1)
+        canvas = np.zeros((height, width), bool)
+        y = 0
+        for (mask, w), h in zip(got, heights, strict=True):
+            x = (width - w) // 2
+            canvas[y : y + h, x : x + w] = mask
+            y += h + gap
+        c0, r0 = _place(width, height, cols, rows, anchor)
+        return canvas, c0, r0
+    except pygame.error:
+        return None
 
 
 def _split(text, nrows, style=None):
@@ -219,16 +335,105 @@ def fine_cell(cell, c):
     return tuple(max(FINE_MIN_CELL, int(np.floor(v * c + 0.5))) for v in cell)
 
 
-def message_layout(text, cols, rows, anchor, style, px=None):
-    """-> (c, (mask, col0, row0) or None): the message on the grid it is drawn on.
+def _overlap(a, b):
+    """(col0, row0, w, h) rectangles."""
+    return a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
 
-    c is 1 for the main grid, below 1 for the fine grid of fine_grid; the mask then counts
-    fine cells and is laid out with the 36 pt letter heights."""
-    c, fcols, frows = fine_grid(cols, rows, style[0] if style else 1.0, px)
+
+def _short_day(text):
+    """TUESDAY 1 DEC -> TUE 1 DEC, for a narrow screen where the stack will not fit."""
+    return " ".join(w[:3] if w in DAYS else w for w in text.split(" "))
+
+
+def _lines_mask(lines, cols, rows, anchor, style, split):
+    """One block of lines in a segment: stacked, or all on one line when the stack will not fit."""
+    if len(lines) > 1:
+        for tries in (lines, tuple((_short_day(t), n) for t, n in lines)):
+            got = _stack_mask(tries, cols, rows, anchor or (1, 1), style)
+            if got is not None:
+                return got
+        return message_mask(" ".join(t for t, _n in lines), cols, rows, anchor, style, False)
+    return message_mask(lines[0][0], cols, rows, anchor, style, split)
+
+
+def _fixed_mask(item, cols, rows, style):
+    _kind, lines, anchor = item
+    return _lines_mask(lines, cols, rows, anchor, style, False)
+
+
+def compose(spec, cols, rows, style):
+    """-> ((mask, col0, row0) or None, free items placed).
+
+    spec is a tuple of items: ("fixed", lines, anchor) is the clock, kept where it is;
+    ("free", ((text, 0),), anchors) is a message or film line that takes the first anchor
+    whose block stays clear of every fixed block by EGG_MARGIN cells (None: the centre)."""
+    placed, taken, free_ok = [], [], 0
+    for item in spec:
+        if item[0] != "fixed":
+            continue
+        got = _fixed_mask(item, cols, rows, style)
+        if got is not None:
+            placed.append(got)
+            m, c0, r0 = got
+            taken.append(
+                (
+                    c0 - EGG_MARGIN,
+                    r0 - EGG_MARGIN,
+                    m.shape[1] + 2 * EGG_MARGIN,
+                    m.shape[0] + 2 * EGG_MARGIN,
+                )
+            )
+    for item in spec:
+        if item[0] != "free":
+            continue
+        for anchor in item[2]:
+            got = _lines_mask(item[1], cols, rows, anchor, style, True)
+            if got is None:
+                continue
+            m, c0, r0 = got
+            if any(_overlap((c0, r0, m.shape[1], m.shape[0]), t) for t in taken):
+                continue
+            placed.append(got)
+            free_ok += 1
+            break
+    if not placed:
+        return None, free_ok
+    c0 = min(p[1] for p in placed)
+    r0 = min(p[2] for p in placed)
+    c1 = max(p[1] + p[0].shape[1] for p in placed)
+    r1 = max(p[2] + p[0].shape[0] for p in placed)
+    canvas = np.zeros((r1 - r0, c1 - c0), bool)
+    for m, x, y in placed:
+        canvas[y - r0 : y - r0 + m.shape[0], x - c0 : x - c0 + m.shape[1]] |= m
+    return (canvas, c0, r0), free_ok
+
+
+def message_scale(cfg, rows):
+    """The size share that picks the message grid: the font size share, or less when the
+    clock layout is stacked and would not fit a segment of `rows` main rows (the clock then
+    uses the finer grid so its small lines stay legible). The same for every message."""
+    scale = text_style(cfg)[0]
+    if scale >= 1.0 and cfg["message"] in ("clock", "both", "clock_fixed"):
+        lines = CLOCK_ROWS.get(cfg.get("clock_layout", "time_first"), ())
+        if len(lines) > 1:
+            total = sum(lines) + len(lines) - 1
+            scale = min(scale, max(((rows // 3) - 2) / total, FINE_MIN_SCALE))
+    return scale
+
+
+def message_layout(spec, cols, rows, style, px=None, scale=None):
+    """-> (c, (mask, col0, row0) or None, free items placed): the message on the grid it is
+    drawn on. spec: see compose. scale: message_scale(cfg, rows), default the style's size.
+    c is 1 for the main grid, below 1 for the fine grid of fine_grid (the mask then counts
+    fine cells and is laid out with the 36 pt letter heights)."""
+    if scale is None:
+        scale = style[0] if style else 1.0
+    c, fcols, frows = fine_grid(cols, rows, scale, px)
     if c < 1.0:
         style = (1.0,) + tuple(style[1:])
         cols, rows = fcols, frows
-    return c, message_mask(text, cols, rows, anchor, style)
+    got, free_ok = compose(spec, cols, rows, style)
+    return c, got, free_ok
 
 
 def main_grid(w, h, dpi, glyph_scale, cell_scale, k, gpu, columns=0):
@@ -345,44 +550,123 @@ def change_codes(old, new):
     return codes, c0, r0
 
 
-class MessageSchedule:
-    def __init__(self, cfg):
-        self.cfg = cfg
-        self._texts = {}
+SEGMENTS = tuple((i % 3, i // 3) for i in range(9))
 
-    def _text(self, n):
-        if n not in self._texts:
+
+def position_candidates(position, rng, avoid=None):
+    """The anchors a message may take, best first, from the message_position setting.
+
+    random: the nine segments in random order, the one used last (avoid) left out so a
+    message never lands where the last one did; centre: (None,), the whole-screen centre."""
+    if position == "random":
+        cands = [a for a in SEGMENTS if a != avoid]
+        rng.shuffle(cands)
+        return tuple(cands)
+    if position == "centre":
+        return (None,)
+    return (anchor_of(position),)
+
+
+class MessageSchedule:
+    """What the rain message shows at time t: the clock or text cycle, the always-up clock and
+    the occasional film line ("Wake up, Neo..."), all formed by the same message letters.
+
+    state(t) -> None or (spec, reveal_start, hide_start, n). spec describes the letters (see
+    compose); a film line beside the always-up clock is a second item of the same spec, so it
+    appears and vanishes as a change of that clock. fit(spec), given by the renderer, says
+    whether every free item has a clear place on screen; a film line that has none waits and
+    tries again a few seconds later."""
+
+    def __init__(self, cfg, rng=None):
+        self.cfg = cfg
+        self.rng = rng or random.Random()
+        self._cycles = {}
+        self._last = None  # first anchor of the last message, so the next one moves
+        self.egg = None  # the live film line: dict(item, start, n)
+        self.egg_count = 0
+        self.egg_next = self.rng.uniform(*EGG_FIRST)
+        self._fixed = None
+
+    def _clock_lines(self):
+        return clock_lines(self.cfg.get("clock_layout", "time_first"), self.cfg["clock_24h"])
+
+    def _cands(self):
+        cands = position_candidates(
+            self.cfg.get("message_position", "random"), self.rng, self._last
+        )
+        self._last = cands[0]
+        return cands
+
+    def _spec(self, n):
+        if n not in self._cycles:
             mode = self.cfg["message"]
             if mode == "both":
                 mode = "clock" if n % 2 == 0 else "text"
             if mode == "clock":
-                txt = clock_text(self.cfg["clock_24h"])
+                lines = self._clock_lines()
             else:
-                txt = display_text(self.cfg["message_text"])
-            self._texts = {n: txt}  # keep only the current cycle
-        return self._texts[n]
+                lines = ((display_text(self.cfg["message_text"]), 0),)
+            self._cycles = {n: (("free", lines, self._cands()),)}  # keep only the current cycle
+        return self._cycles[n]
 
-    def _fixed_state(self, t):
-        """clock_fixed: the clock is always up. A new minute reveals again."""
+    def _egg_item(self):
+        phrase = display_text(self.rng.choice(PHRASES))
+        return ("free", ((phrase, 0),), self._cands())
+
+    def _egg_step(self, t, fit, base, hold, window=None):
+        """Advance the film-line timeline; the live line (dict) or None.
+
+        base: the items already on screen. hold: how long the line stays, seconds.
+        window: (earliest, latest) start times, or None when it may start at once."""
+        eg = self.egg
+        if eg is not None:
+            if t < eg["start"] + hold:
+                return eg
+            self.egg = None
+            self.egg_next = t + self.rng.uniform(*EGG_GAP)
+        if not self.cfg.get("easter_egg") or not PHRASES or t < self.egg_next:
+            return None
+        if window is not None and not window[0] <= t <= window[1]:
+            return None
+        item = self._egg_item()
+        if fit is not None and not fit(base + (item,)):
+            self.egg_next = t + EGG_RETRY
+            return None
+        self.egg = dict(item=item, start=t, n=self.egg_count)
+        self.egg_count += 1
+        return self.egg
+
+    def _fixed_state(self, t, fit):
+        """clock_fixed: the clock is always up, a new minute or a film line reveals again."""
         if t < REVEAL_AT:
             return None
-        txt = clock_text(self.cfg["clock_24h"])
-        cur = getattr(self, "_fixed", None)
-        if cur is None or cur[0] != txt:
-            self._fixed = cur = (txt, t, (cur[2] + 1) if cur else 0)
-        return txt, cur[1], 1.0e6, cur[2]
+        base = (("fixed", self._clock_lines(), anchor_of(self.cfg["clock_position"])),)
+        eg = self._egg_step(t, fit, base, EGG_HOLD_FIXED)
+        spec = base + ((eg["item"],) if eg else ())
+        cur = self._fixed
+        if cur is None or cur[0] != spec:
+            self._fixed = cur = (spec, t, (cur[2] + 1) if cur else 0)
+        return spec, cur[1], 1.0e6, cur[2]
 
-    def state(self, t):
-        """None, or (text, reveal_start, hide_start, n)."""
-        if self.cfg["message"] == "clock_fixed":
-            return self._fixed_state(t)
-        if self.cfg["message"] == "off" or t < REVEAL_AT:
+    def state(self, t, fit=None):
+        """None, or (spec, reveal_start, hide_start, n)."""
+        mode = self.cfg["message"]
+        if mode == "clock_fixed":
+            return self._fixed_state(t, fit)
+        if t < REVEAL_AT:
             return None
-        n = int((t - REVEAL_AT) // CYCLE)
-        start = REVEAL_AT + CYCLE * n
-        if t >= start + SHOW_FOR:
+        window = None
+        if mode != "off":
+            n = int((t - REVEAL_AT) // CYCLE)
+            start = REVEAL_AT + CYCLE * n
+            if t < start + SHOW_FOR:
+                return self._spec(n), start, start + HIDE_AFTER, n
+            # the plain-rain gap: a film line may use it, and must end before the next cycle
+            window = (start + SHOW_FOR + EGG_IDLE_PAD, start + CYCLE - EGG_LIFE - 0.5)
+        eg = self._egg_step(t, fit, (), EGG_LIFE, window)
+        if eg is None:
             return None
-        return self._text(n), start, start + HIDE_AFTER, n
+        return (eg["item"],), eg["start"], eg["start"] + EGG_HIDE_AFTER, 1_000_000 + eg["n"]
 
 
 class MessageLatch:

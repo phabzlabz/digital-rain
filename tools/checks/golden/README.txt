@@ -5,6 +5,12 @@ Eight GPU frames (gpu_<preset>_<upscaling>.png: film_1999, reloaded, resurrectio
 frames (soft_hashes.json: the same presets at 800x600, t = 5 s), all rendered by
 tools/checks/frame_harness.py.
 
+gpu_film_1999_message.png is the message golden: film_1999 at 1024x576 with the stacked always-up clock
+(clock_fixed, top right, 24 h, a fixed time of Tuesday 1 Dec 2026 23:07), taken at t = 5 s after a 4 s
+run-up so the letters have formed. Write it with
+tools/checks/frame_harness.py --root . --out tools/checks/golden golden-message.
+The wallpaper matches it outside the clock's own box (wallpaper/parity.py).
+
 Which commit each set comes from (the hashes and #36 refer to the development history before
 the project was published, which this repository does not contain):
 

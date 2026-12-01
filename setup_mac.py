@@ -75,7 +75,6 @@ OWN_MODULES = [
     "digital_rain.gl_renderer",
     "digital_rain.fsr",
     "digital_rain.exit_gate",
-    "digital_rain.easter_egg",
     "digital_rain.live_load",
     "digital_rain.rain_message",
     "digital_rain.dialog_model",

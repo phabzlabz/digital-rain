@@ -67,6 +67,11 @@ CLOCK_POSITIONS = (
     "bottom_center",
     "bottom_right",
 )
+# Where a text message or a film line forms: a random segment each time, the whole-screen
+# centre, or one of the nine segments.
+MESSAGE_POSITIONS = ("random", "centre") + CLOCK_POSITIONS
+# How the clock lays out day, date and time (see rain_message.clock_lines).
+CLOCK_LAYOUTS = ("stack", "time_first", "two_lines", "one_line")
 MESSAGE_TEXT_MAX = 24
 MESSAGE_FONT_MAX = 128  # longest font family name kept
 MESSAGE_FONT_REF_PT = 36  # message_font_size of the standard size (72 is twice as big)
@@ -101,7 +106,7 @@ DEFAULTS = {
     "glyph_scale": 0.5,  # 0.25..2.0 glyph size multiplier
     "trail_falloff": 1.6,  # 0.6..4 trail fade curve (higher = shorter glow)
     "depth": True,  # three parallax layers instead of one
-    "easter_egg": True,  # occasional typed "Wake up, Neo..." messages
+    "easter_egg": True,  # occasional film lines ("Wake up, Neo...") formed by the rain
     "renderer": "auto",  # auto | gpu | software
     # auto | off: HDR output (bright heads) when the display has HDR on, GPU full screen only
     "hdr": "auto",
@@ -135,6 +140,10 @@ DEFAULTS = {
     "message": "off",  # off | clock | text | both: a message formed in the rain
     "message_text": PHRASES[0],  # custom message text (cleaned, 24 characters at most)
     "clock_position": "top_right",  # segment of the 3 x 3 screen grid for message clock_fixed
+    # where text messages and film lines form: random | centre | one of CLOCK_POSITIONS
+    "message_position": "random",
+    # clock layout: stack (day, date, time) | time_first | two_lines | one_line
+    "clock_layout": "time_first",
     "clock_24h": True,  # clock message as HH:MM (False: 12-hour, no AM/PM)
     # point size of the message letters, from the OS font picker (36 pt: the standard size)
     "message_font_size": 36.0,
@@ -177,6 +186,8 @@ ENUMS = {
     "live_target": LIVE_TARGETS,
     "message": MESSAGE_MODES,
     "clock_position": CLOCK_POSITIONS,
+    "message_position": MESSAGE_POSITIONS,
+    "clock_layout": CLOCK_LAYOUTS,
 }
 
 # Version of the settings file layout; save() writes it and migrate() reads older files.

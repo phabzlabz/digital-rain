@@ -107,14 +107,28 @@ def check_enable_rules():
         expect(mt.enabled == (msg in ("text", "both")), f"{msg}: message text enabled")
         if not mt.enabled:
             expect(mt.help == "Only used for Your text or Both.", f"{msg}: message text help")
-        # the easter egg only works while no message is set
+        # the film lines work beside any message, the layout and position follow what shows
         ee = m.row("easter_egg")
-        expect(ee.enabled == (msg == "off"), f"{msg}: easter egg enabled")
-        if msg != "off":
-            expect(
-                ee.help == "Only used while Show in the rain is Off.",
-                f"{msg}: easter egg help {ee.help!r}",
-            )
+        expect(ee.enabled, f"{msg}: easter egg enabled")
+        cl = m.row("clock_layout")
+        expect(cl.visible == (seg == "clock"), f"{msg}: clock layout visible")
+        expect(cl.enabled == (msg in ("clock", "clock_fixed", "both")), f"{msg}: layout enabled")
+        mp = m.row("message_position")
+        expect(mp.enabled, f"{msg}: message position enabled (film lines are on)")
+        m.g["easter_egg"] = False
+        expect(
+            m.row("message_position").enabled == (msg in ("text", "both")),
+            f"{msg}: message position without film lines",
+        )
+        m.g["easter_egg"] = True
+    expect(
+        [v for v, _n in m.options("message_position")] == list(settings.MESSAGE_POSITIONS),
+        "message position options",
+    )
+    expect(
+        [v for v, _n in m.options("clock_layout")] == list(settings.CLOCK_LAYOUTS),
+        "clock layout options",
+    )
     expect(
         dm.clean_text("ab\x01c" + "x" * 40) == ("abc" + "x" * 40)[:24],
         "message text not cleaned like settings.clean",

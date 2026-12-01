@@ -83,8 +83,10 @@ PAGE_ROWS = {
         ("message", "segmented"),
         ("keep_clock", "switch"),
         ("clock_position", "grid"),
+        ("clock_layout", "dropdown"),
         ("clock_24h", "switch"),
         ("message_text", "text"),
+        ("message_position", "dropdown"),
         ("message_font", "fontpick"),
         ("easter_egg", "switch"),
     ],
@@ -153,7 +155,9 @@ LABELS = {
     "message": "Show in the rain",
     "keep_clock": "Keep clock on screen",
     "clock_position": "Clock position",
+    "clock_layout": "Clock layout",
     "clock_24h": "24-hour clock",
+    "message_position": "Message position",
     "message_text": "Your text",
     "message_font": "Letter font",
     "easter_egg": "Messages from the film",
@@ -183,12 +187,15 @@ HELP = {
     "message": "Formed out of the rain a few seconds after it starts, then every 36 seconds.",
     "keep_clock": "Shows the time all the time instead of every 36 seconds.",
     "clock_position": "Where the clock stays on screen.",
+    "clock_layout": "What the clock shows: day, date and time, stacked, or on fewer lines.",
     "clock_24h": "13:45 rather than 1:45.",
+    "message_position": "Where your text and the film lines form. Random picks a different "
+    "part of the screen each time.",
     "message_text": "Up to 24 characters. Characters the rain has no shape for are skipped.",
     "message_font": "Opens your system's font picker. Its size sets how big the letters are; "
     "36 pt is the standard size. Bold letters read best in the rain; thin strokes can break up.",
-    "easter_egg": "Now and then, the messages from Neo's computer in the film type out "
-    "over the rain.",
+    "easter_egg": "Now and then, a message from Neo's computer in the film forms out of the "
+    "rain, away from the clock.",
     "live_source": "The processor (CPU) or graphics card (GPU) load, read once a second. "
     "If it can't be read, the rain stays normal.",
     "renderer": "Auto uses the graphics card (GPU) and falls back to the processor (CPU), "
@@ -215,13 +222,15 @@ HELP = {
 }
 DISABLED_HELP = {
     "clock_position": "Only used when Keep clock on screen is on.",
+    "clock_layout": "Only used when the clock is shown.",
     "clock_24h": "Only used when the clock is shown.",
+    "message_position": "Only used when something is shown in the rain or Messages from the "
+    "film is on.",
     "message_text": "Only used for Your text or Both.",
     **dict.fromkeys(
         ("message_font",),
         "Only used when something is shown in the rain or Messages from the film is on.",
     ),
-    "easter_egg": "Only used while Show in the rain is Off.",
     "live_target": "Only used when React to is CPU or GPU.",
     "live_strength": "Only used when React to is CPU or GPU.",
     "upscaling": "Only used when drawing with the GPU.",
@@ -281,6 +290,13 @@ UPSCALE_LABELS.update(
 POSITION_NAMES = {
     p: p.replace("_", " ").replace("center", "centre").capitalize()
     for p in settings.CLOCK_POSITIONS
+}
+MESSAGE_POSITION_NAMES = {"random": "Random", "centre": "Screen centre", **POSITION_NAMES}
+CLOCK_LAYOUT_NAMES = {
+    "stack": "Day, date and time",
+    "time_first": "Time, then day and date",
+    "two_lines": "Two lines",
+    "one_line": "One line",
 }
 FILM_GLYPHS_LABEL = "Built-in film font"
 NO_FOLDER_LABEL = "No folder chosen"
@@ -667,6 +683,10 @@ class Model:
             return [(p, preset_title(p)) for p in CARD_ORDER]
         if key == "clock_position":
             return [(p, POSITION_NAMES[p]) for p in settings.CLOCK_POSITIONS]
+        if key == "message_position":
+            return list(MESSAGE_POSITION_NAMES.items())
+        if key == "clock_layout":
+            return list(CLOCK_LAYOUT_NAMES.items())
         if key in SEGMENTS:
             return list(SEGMENTS[key])
         raise KeyError(key)
@@ -707,12 +727,15 @@ class Model:
         elif key == "clock_position":
             visible = self.message_segment() == "clock"
             enabled = g["message"] == "clock_fixed"
+        elif key == "clock_layout":
+            visible = self.message_segment() == "clock"
+            enabled = g["message"] in ("clock", "clock_fixed", "both")
         elif key == "clock_24h":
             enabled = g["message"] in ("clock", "clock_fixed", "both")
+        elif key == "message_position":
+            enabled = g["message"] in ("text", "both") or bool(g["easter_egg"])
         elif key == "message_text":
             enabled = g["message"] in ("text", "both")
-        elif key == "easter_egg":
-            enabled = g["message"] == "off"
         elif key == "message_font":
             enabled = g["message"] != "off" or bool(g["easter_egg"])
         elif key in ("live_target", "live_strength"):

@@ -12,7 +12,6 @@
     console.error(e);
   };
 
-  const egg = (window.egg = new Egg.Overlay(document.getElementById("egg"))); // window.egg: for debugging
   const cfg = { ...window.RAIN_BUNDLE.data.defaults };
   let rain = null;
   let dirty = true;
@@ -29,7 +28,9 @@
   };
 
   // A plain browser can set properties through the address bar for testing: ?speed=1.5&preset=reloaded
-  for (const [key, raw] of new URLSearchParams(location.search)) {
+  const params = new URLSearchParams(location.search);
+  if (params.has("now")) window.RAIN_NOW = params.get("now"); // fixes the clock, for the parity capture
+  for (const [key, raw] of params) {
     if (!(key in cfg)) continue;
     const cur = cfg[key];
     cfg[key] = typeof cur === "number" ? Number(raw) : typeof cur === "boolean" ? raw === "1" : raw;
@@ -65,6 +66,30 @@
       "\nGL error " + (gl ? gl.getError() : "-") + "  look " + cfg.preset + "  first frame " + window.firstFrameMs + " ms" + (extra || "");
   };
 
+  // Parity capture (wallpaper/parity.py): render the saver's golden frame (the same size, time and
+  // three-frame run-up as tools/checks/frame_harness.py gpu_frames) once and POST it as a PNG.
+  // ?golden=film_1999&size=1024x576&t=5&glyph_scale=1&run=0 on the page's own origin.
+  function golden() {
+    const [w, h] = (params.get("size") || "1024x576").split("x").map(Number);
+    const t = Number(params.get("t") || 5);
+    canvas.width = w;
+    canvas.height = h;
+    rain.run = Number(params.get("run") || 0);
+    rain.configure(cfg);
+    // runup: seconds of frames before t, for a message that needs time to form
+    const runup = Math.round(Number(params.get("runup") || 0) * 60);
+    for (let j = runup + 2; j >= 0; j--) {
+      const tt = t - j / 60;
+      rain.frame = Math.round(tt * 60);
+      rain.render(tt);
+    }
+    canvas.toBlob((blob) => {
+      fetch("/save?name=" + encodeURIComponent(params.get("golden")), { method: "POST", body: blob })
+        .then(() => (errBox.textContent = "golden saved"))
+        .catch(fail);
+    }, "image/png");
+  }
+
   function frame() {
     requestAnimationFrame(frame);
     try {
@@ -75,7 +100,6 @@
       }
       const t = (performance.now() - t0) / 1000;
       rain.render(t);
-      egg.draw(t, rain.size, rain.dpi, rain.look, !!cfg.easter_egg && cfg.message === "off");
       if (!window.firstFrameMs) window.firstFrameMs = Math.round(performance.now());
       status();
     } catch (e) {
@@ -87,7 +111,7 @@
     resize();
     rain = window.rain = new Rain(canvas, cfg); // window.rain: for debugging in a browser
     errBox.textContent = "Digital Rain: loading glyphs...";
-    rain.ready.then(() => requestAnimationFrame(frame)).catch(fail);
+    rain.ready.then(() => (params.has("golden") ? golden() : requestAnimationFrame(frame))).catch(fail);
   } catch (e) {
     fail(e);
   }
