@@ -24,6 +24,7 @@ Every requirement is pinned. `requirements/requirements.txt` is what the saver n
 - `tools/check.py` is the gate. The sub-checks, their helpers and the golden frames are in `tools/checks/`, one-off measurement scripts in `tools/dev/`, and the Mac build, the dev install script and the icon helpers in `tools/build/`.
 - `installer/windows/` holds the Inno Setup script for `DigitalRain-Setup.exe`, which `build.ps1` builds.
 - `requirements/` holds the pinned requirements files.
+- `wallpaper/` is the Wallpaper Engine web wallpaper. It shares the shaders, presets and glyph assets and must be kept in step with the saver; see `wallpaper/README.md`.
 - `design/` holds the design notes and the film research. `docs/` is only the GitHub Pages site.
 
 ## Run the checks
@@ -43,6 +44,10 @@ To add a look, add `assets/presets/<name>.json` (copy an existing preset), add t
 To add a setting, give it a default in `settings.DEFAULTS` and a range in `RANGES` or a value list in `ENUMS`, then a label, help text and a place on a page in `digital_rain/dialog_model.py`. The fast gate fails when a settings key is on no page and not listed as a non-UI key. If you rename a key, add a rule to `settings.migrate()` so older settings files still load. Document it in the settings table of `README.md`.
 
 To change a shader, edit the GLSL in `assets/shaders/` (`#version 330` core, enforced by `tools/checks/check_assets.py`). Shaders run only in the GPU gate, so run `python tools/check.py`. A change that moves pixels on purpose needs new golden frames.
+
+## Keep the saver and the wallpaper in step
+
+The Wallpaper Engine wallpaper in `wallpaper/` renders the same rain. A change to a shader, preset, glyph set, setting or the uniform-planning code in `digital_rain/gl_renderer.py` and `looks.py` must be applied to both, or the pull request must say why the wallpaper is exempt. `wallpaper/README.md` lists what each kind of change needs. Run `python wallpaper/build.py --check` after any shader or asset change.
 
 ## Pull requests
 
