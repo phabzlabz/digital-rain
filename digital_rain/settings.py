@@ -145,6 +145,8 @@ DEFAULTS = {
     "message_position": "random",
     # clock layout: stack (day, date, time) | time_first | two_lines | one_line
     "clock_layout": "time_first",
+    # point size of the clock letters, apart from the size of text messages and film lines
+    "clock_font_size": 36.0,
     "clock_24h": True,  # clock message as HH:MM (False: 12-hour, no AM/PM)
     # point size of the message letters, from the OS font picker (36 pt: the standard size)
     "message_font_size": 36.0,
@@ -173,6 +175,7 @@ RANGES = {
     "image_detail": (0.0, 1.0),
     "image_rush": (1.0, 4.0),
     "message_font_size": (8.0, 144.0),
+    "clock_font_size": (8.0, 144.0),
 }
 
 # The string settings that accept only a fixed set of values.

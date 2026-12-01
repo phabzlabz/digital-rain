@@ -85,17 +85,29 @@ def clock_lines(layout, clock_24h, now=None):
 
 
 def text_style(cfg):
-    """(size, font family, bold, italic) of the message settings in cfg."""
+    """(size, font family, bold, italic, clock size) of the message settings in cfg. Sizes
+    are shares of the standard 36 pt: `size` is for text messages and film lines, the last
+    item for the clock."""
     return (
         float(cfg.get("message_font_size", MESSAGE_FONT_REF_PT)) / MESSAGE_FONT_REF_PT,
         cfg.get("message_font", ""),
         bool(cfg.get("message_bold", True)),
         bool(cfg.get("message_italic", False)),
+        float(cfg.get("clock_font_size", MESSAGE_FONT_REF_PT)) / MESSAGE_FONT_REF_PT,
     )
 
 
+def _allow(style):
+    """How far a message may grow past its segment, as a share of the standard size, never
+    below 1: the item's own size share, whatever grid it is drawn on. A style from
+    message_layout carries it as its sixth item; any other style's row multiplier is it."""
+    if style and len(style) > 5:
+        return style[5]
+    return max(1.0, style[0] if style else 1.0)
+
+
 def _font(px, style):
-    _size, family, bold, italic = style or (1.0, "", True, False)
+    _size, family, bold, italic = (style or (1.0, "", True, False))[:4]
     return glyphs.text_font(px, family, bold, italic)
 
 
@@ -172,7 +184,8 @@ def message_mask(text, cols, rows, anchor=None, style=None, split=True):
         if anchor is not None:
             return _anchored_mask(text, cols, rows, anchor, style, scale, split)
         fit = cols - MAX_COL_MARGIN
-        start = min(min(max(round(rows * 0.25 * scale), 7), max(7, round(13 * scale))), rows - 4)
+        allow = _allow(style)
+        start = min(min(max(round(rows * 0.25 * allow), 7), max(7, round(13 * scale))), rows - 4)
         if start >= 7:
             for nrows in range(start, 6, -1):
                 got = _try_rows([text], nrows, cols, style)
@@ -182,7 +195,7 @@ def message_mask(text, cols, rows, anchor=None, style=None, split=True):
                     return got[0], (cols - got[1]) // 2, (rows - nrows) // 2
         if " " in text:
             start = min(
-                min(max(round(rows * 0.5 * scale), 15), max(15, round(27 * scale))), rows - 4
+                min(max(round(rows * 0.5 * allow), 15), max(15, round(27 * scale))), rows - 4
             )
             if start >= 15:
                 for nrows in range(start, 14, -1):
@@ -218,7 +231,7 @@ def _segment_limits(cols, rows, scale):
 
 def _anchored_mask(text, cols, rows, anchor, style, scale, split=True):
     """The message in one segment: one line as large as fits, else two lines, else tiny."""
-    room, limit = _segment_limits(cols, rows, scale)
+    room, limit = _segment_limits(cols, rows, _allow(style))
     top = min(room, max(4, round(13 * scale)))
     for nrows in range(top, 3, -1):
         got = _try_rows([text], nrows, cols, style)
@@ -257,9 +270,10 @@ def _stack_mask(lines, cols, rows, anchor, style):
     try:
         if not pygame.font.get_init():
             pygame.font.init()
-        room, _limit = _segment_limits(cols, rows, scale)
+        allow = _allow(style)
+        room, _limit = _segment_limits(cols, rows, allow)
         # stacked lines are wide next to their height: they may run well into the next segment
-        limit = min(cols - MAX_COL_MARGIN, int((cols // 3) * STACK_WIDTH * max(1.0, scale)))
+        limit = min(cols - MAX_COL_MARGIN, int((cols // 3) * STACK_WIDTH * allow))
         gap = 1
         total0 = sum(n for _t, n in lines) + gap * (len(lines) - 1)
         f = min(max(1.0, scale), room / total0)
@@ -361,17 +375,19 @@ def _fixed_mask(item, cols, rows, style):
     return _lines_mask(lines, cols, rows, anchor, style, False)
 
 
-def compose(spec, cols, rows, style):
+def compose(spec, cols, rows, style, clock_style=None):
     """-> ((mask, col0, row0) or None, free items placed).
 
     spec is a tuple of items: ("fixed", lines, anchor) is the clock, kept where it is;
     ("free", ((text, 0),), anchors) is a message or film line that takes the first anchor
-    whose block stays clear of every fixed block by EGG_MARGIN cells (None: the centre)."""
+    whose block stays clear of every fixed block by EGG_MARGIN cells (None: the centre).
+    clock_style (default style) is the style of the fixed items."""
+    clock_style = clock_style or style
     placed, taken, free_ok = [], [], 0
     for item in spec:
         if item[0] != "fixed":
             continue
-        got = _fixed_mask(item, cols, rows, style)
+        got = _fixed_mask(item, cols, rows, clock_style)
         if got is not None:
             placed.append(got)
             m, c0, r0 = got
@@ -408,17 +424,28 @@ def compose(spec, cols, rows, style):
     return (canvas, c0, r0), free_ok
 
 
+def _clock_cap(size, heights, rows):
+    """The clock's size share: `size`, or less when the stacked lines (`heights`) would not
+    fit a segment of `rows` main rows (the clock then uses the finer grid so its small lines
+    stay legible)."""
+    if size >= 1.0 and len(heights) > 1:
+        total = sum(heights) + len(heights) - 1
+        return min(size, max(((rows // 3) - 2) / total, FINE_MIN_SCALE))
+    return size
+
+
 def message_scale(cfg, rows):
-    """The size share that picks the message grid: the font size share, or less when the
-    clock layout is stacked and would not fit a segment of `rows` main rows (the clock then
-    uses the finer grid so its small lines stay legible). The same for every message."""
-    scale = text_style(cfg)[0]
-    if scale >= 1.0 and cfg["message"] in ("clock", "both", "clock_fixed"):
-        lines = CLOCK_ROWS.get(cfg.get("clock_layout", "time_first"), ())
-        if len(lines) > 1:
-            total = sum(lines) + len(lines) - 1
-            scale = min(scale, max(((rows // 3) - 2) / total, FINE_MIN_SCALE))
-    return scale
+    """The size share that picks the message grid: the smallest size among what is shown (the
+    clock, and text messages or film lines), the clock's capped when its stacked layout would
+    not fit. The same for every message; each item is then drawn at its own size on that grid."""
+    style = text_style(cfg)
+    sizes = []
+    if cfg["message"] in ("clock", "both", "clock_fixed"):
+        heights = CLOCK_ROWS.get(cfg.get("clock_layout", "time_first"), ())
+        sizes.append(_clock_cap(style[4], heights, rows))
+    if cfg["message"] in ("text", "both") or cfg.get("easter_egg"):
+        sizes.append(style[0])
+    return min(sizes) if sizes else style[0]
 
 
 def message_layout(spec, cols, rows, style, px=None, scale=None):
@@ -426,13 +453,32 @@ def message_layout(spec, cols, rows, style, px=None, scale=None):
     drawn on. spec: see compose. scale: message_scale(cfg, rows), default the style's size.
     c is 1 for the main grid, below 1 for the fine grid of fine_grid (the mask then counts
     fine cells and is laid out with the 36 pt letter heights)."""
+    style = tuple(style) if len(style) > 4 else tuple(style) + (style[0],)
+    free_size, clock_size = style[0], style[4]
+    for item in spec:
+        if item[0] == "fixed":
+            clock_size = _clock_cap(clock_size, [n for _t, n in item[1]], rows)
     if scale is None:
-        scale = style[0] if style else 1.0
+        kinds = {item[0] for item in spec}
+        sizes = ([clock_size] if "fixed" in kinds else []) + (
+            [free_size] if "free" in kinds else []
+        )
+        scale = min(sizes) if sizes else free_size
     c, fcols, frows = fine_grid(cols, rows, scale, px)
+    free_allow, clock_allow = max(1.0, free_size), max(1.0, clock_size)
     if c < 1.0:
-        style = (1.0,) + tuple(style[1:])
+        # on the finer grid each item's letter height is its size over the grid's size, so the
+        # item that sets the grid keeps the 36 pt letter heights and the others grow from them;
+        # how far it may grow past its segment still follows its own size
+        free_size, clock_size = free_size / scale, clock_size / scale
         cols, rows = fcols, frows
-    got, free_ok = compose(spec, cols, rows, style)
+    got, free_ok = compose(
+        spec,
+        cols,
+        rows,
+        (free_size,) + style[1:4] + (0.0, free_allow),
+        (clock_size,) + style[1:4] + (0.0, clock_allow),
+    )
     return c, got, free_ok
 
 

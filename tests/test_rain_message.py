@@ -156,6 +156,10 @@ def style_of(pt):
     return rain_message.text_style(dict(settings.DEFAULTS, message_font_size=pt))
 
 
+def clock_style_of(pt):
+    return rain_message.text_style(dict(settings.DEFAULTS, clock_font_size=pt))
+
+
 @pytest.mark.parametrize(
     "pt, c, cols, rows",
     [(10, 10 / 36, 345, 183), (18, 0.5, 192, 102), (36, 1.0, 96, 51), (72, 1.0, 96, 51)],
@@ -200,9 +204,9 @@ def test_layout_at_36_pt_and_above_is_the_main_grid_mask():
 def test_fine_anchor_keeps_the_two_cell_margin_on_the_fine_grid():
     anchor = rain_message.anchor_of("top_right")
     c, (mask, col0, row0), _ = rain_message.message_layout(
-        (("fixed", (("12:34", 0),), anchor),), 96, 51, style_of(10)
+        (("fixed", (("12:34", 0),), anchor),), 96, 51, clock_style_of(10)
     )
-    _c, fcols, _frows = rain_message.fine_grid(96, 51, style_of(10)[0])
+    _c, fcols, _frows = rain_message.fine_grid(96, 51, clock_style_of(10)[4])
     assert row0 == 2
     assert col0 + mask.shape[1] == fcols - 2
 
@@ -386,3 +390,51 @@ def test_a_film_line_with_no_clear_place_retries_a_few_seconds_later():
 def test_no_film_lines_when_the_setting_is_off():
     sched = egg_schedule("off", easter_egg=False)
     assert all(sched.state(t) is None for t in range(0, 400, 5))
+
+
+def _size_cfg(clock_pt, text_pt):
+    return dict(
+        settings.DEFAULTS,
+        message="clock_fixed",
+        clock_layout="time_first",
+        easter_egg=True,
+        clock_font_size=clock_pt,
+        message_font_size=text_pt,
+    )
+
+
+def _on_screen_rows(spec, cfg, cols=190, rows=66):
+    """Letter height of the only item of `spec`, in main-grid rows."""
+    scale = rain_message.message_scale(cfg, rows)
+    c, got, _ = rain_message.message_layout(
+        spec, cols, rows, rain_message.text_style(cfg), (1920, 1080, 10, 16), scale
+    )
+    return got[0].shape[0] * c
+
+
+@pytest.mark.parametrize("clock_pt", [18, 36, 72])
+def test_clock_size_does_not_change_the_film_line_size(clock_pt):
+    line = (free("WAKE UP", (2, 2)),)
+    base = _on_screen_rows(line, _size_cfg(36, 36))
+    assert abs(_on_screen_rows(line, _size_cfg(clock_pt, 36)) - base) <= 1.0
+
+
+@pytest.mark.parametrize("text_pt", [18, 36, 72])
+def test_film_line_size_does_not_change_the_clock_size(text_pt):
+    clock = (("fixed", (("12:34", 10),), (2, 0)),)
+    base = _on_screen_rows(clock, _size_cfg(36, 36))
+    assert abs(_on_screen_rows(clock, _size_cfg(36, text_pt)) - base) <= 1.0
+
+
+def test_clock_size_moves_the_clock_alone():
+    clock = (("fixed", (("12:34", 10),), (2, 0)),)
+    small = _on_screen_rows(clock, _size_cfg(18, 36))
+    big = _on_screen_rows(clock, _size_cfg(72, 36))
+    assert small < _on_screen_rows(clock, _size_cfg(36, 36)) < big
+
+
+def test_clock_size_defaults_to_the_standard_size_and_is_clamped():
+    assert settings.clean(None)["clock_font_size"] == settings.MESSAGE_FONT_REF_PT
+    assert settings.clean({"clock_font_size": 500})["clock_font_size"] == 144.0
+    assert settings.clean({"clock_font_size": 1})["clock_font_size"] == 8.0
+    assert rain_message.text_style({"clock_font_size": 72})[4] == 2.0

@@ -95,6 +95,7 @@ PAGE_ROWS = {
         ("keep_clock", "switch"),
         ("clock_position", "grid"),
         ("clock_layout", "dropdown"),
+        ("clock_font_size", "slider"),
         ("clock_24h", "switch"),
         ("message_text", "text"),
         ("message_position", "dropdown"),
@@ -168,6 +169,7 @@ LABELS = {
     "keep_clock": "Keep clock on screen",
     "clock_position": "Clock position",
     "clock_layout": "Clock layout",
+    "clock_font_size": "Clock size",
     "clock_24h": "24-hour clock",
     "message_position": "Message position",
     "message_text": "Your text",
@@ -200,6 +202,8 @@ HELP = {
     "keep_clock": "Shows the time all the time instead of every 36 seconds.",
     "clock_position": "Where the clock stays on screen.",
     "clock_layout": "What the clock shows: day, date and time, stacked, or on fewer lines.",
+    "clock_font_size": "How big the clock letters are, in points. Text messages and film lines "
+    "use the letter size below.",
     "clock_24h": "13:45 rather than 1:45.",
     "message_position": "Where your text and the film lines form. Random picks a different "
     "part of the screen each time.",
@@ -243,6 +247,7 @@ DISABLED_HELP = {
         ("message_font",),
         "Only used when something is shown in the rain or Messages from the film is on.",
     ),
+    "clock_font_size": "Only used when the clock is shown.",
     "live_target": "Only used when React to is CPU or GPU.",
     "live_strength": "Only used when React to is CPU or GPU.",
     "upscaling": "Only used when drawing with the GPU.",
@@ -276,6 +281,7 @@ SLIDERS = {
     "speed": (2, "×", ("Slow", "Fast")),
     "density": (2, "×", ("Sparse", "Dense")),
     "glyph_scale": (2, "×", ("Small", "Large")),
+    "clock_font_size": (0, " pt", None),
     "live_strength": (2, "", None),
     "sharpness": (2, "", ("Sharper", "Softer")),
     "hdr_peak": (0, " nits", ("Dimmer", "Brighter")),
@@ -741,7 +747,7 @@ class Model:
         elif key == "clock_position":
             visible = self.message_segment() == "clock"
             enabled = g["message"] == "clock_fixed"
-        elif key == "clock_layout":
+        elif key in ("clock_layout", "clock_font_size"):
             visible = self.message_segment() == "clock"
             enabled = g["message"] in ("clock", "clock_fixed", "both")
         elif key == "clock_24h":
