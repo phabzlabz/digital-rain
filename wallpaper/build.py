@@ -33,7 +33,6 @@ from digital_rain import gl_renderer as gr  # noqa: E402
 SHADERS = {
     "fullscreen.vert": gr.FULLSCREEN_VS,
     "scene.frag": gr.SCENE_FS,
-    "scene_pic.frag": gr.SCENE_PIC_FS,
     "down.frag": gr.DOWN_FS,
     "blur.frag": gr.BLUR_FS,
     "final.frag": gr.FINAL_FS,
@@ -55,6 +54,25 @@ COPY = {
 }
 
 
+# Features v1 never uses, fixed to 0 so the compiler drops their code. ANGLE compiles the scene
+# shader through HLSL, and with the picture and message paths left in it took 22 s on a cold
+# start (3 s without). Each becomes a constant instead of a uniform; rain.js ignores the
+# uniform setting for it. Re-enable one here when the wallpaper gains that feature.
+OFF_FLAGS = ("u_img_on", "u_img_grid", "u_msg_on", "u_rev_pass")
+
+
+def specialise(name, source):
+    if name != "scene.frag":
+        return source
+    for flag in OFF_FLAGS:
+        source, n = re.subn(
+            rf"^\s*uniform\s+int\s+{flag}\s*;.*$", f"const int {flag} = 0;", source, flags=re.M
+        )
+        if n != 1:
+            raise ValueError(f"scene.frag has no 'uniform int {flag}' to fix to 0")
+    return source
+
+
 def to_es300(source):
     """GLSL 330 core -> GLSL ES 3.00. Only the header changes today; anything else the
     ES compiler rejects is found by the browser check and handled here, in one place."""
@@ -70,7 +88,7 @@ def build(out):
     os.makedirs(os.path.join(out, "shaders"))
     for name, source in SHADERS.items():
         with open(os.path.join(out, "shaders", name), "w", encoding="utf-8", newline="\n") as fh:
-            fh.write(to_es300(source))
+            fh.write(to_es300(specialise(name, source)))
     for src, dst in COPY.items():
         src, dst = os.path.join(ROOT, src), os.path.join(out, dst)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
@@ -92,7 +110,7 @@ def build(out):
         if os.path.exists(path):
             with open(path, encoding="utf-8") as fh:
                 presets[name] = json.load(fh)
-    shaders = {n: to_es300(s) for n, s in SHADERS.items()}
+    shaders = {n: to_es300(specialise(n, s)) for n, s in SHADERS.items()}
     # Atlases go in as data URIs: a page loaded from disk can taint a WebGL texture made from a
     # file:// image, which a data: URI never does.
     images = {}
@@ -113,7 +131,7 @@ def main():
     out = tempfile.mkdtemp(prefix="wallpaper-") if args.check else args.out
     build(out)
     placeholder = re.compile(r"^(?!\s*//).*%\(\w+\)[sdf]", re.M)  # comments may mention one
-    leftovers = [n for n in SHADERS if placeholder.search(to_es300(SHADERS[n]))]
+    leftovers = [n for n in SHADERS if placeholder.search(to_es300(specialise(n, SHADERS[n])))]
     if leftovers:
         sys.exit("unsubstituted placeholders in: " + ", ".join(leftovers))
     print("wallpaper build OK:", out)

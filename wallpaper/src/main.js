@@ -6,7 +6,9 @@
   const canvas = document.getElementById("c");
   const errBox = document.getElementById("err");
   const fail = (e) => {
-    errBox.textContent = String((e && e.message) || e);
+    errBox.dataset.err = "1";
+    errBox.style.color = "#f66";
+    errBox.textContent = String((e && e.stack) || (e && e.message) || e);
     console.error(e);
   };
 
@@ -44,6 +46,24 @@
   }
   window.addEventListener("resize", resize);
 
+  // Status text for the first 20 seconds (or always with ?debug), so a black wallpaper says why.
+  const debug = /[?&]debug/.test(location.search);
+  const status = (extra) => {
+    if (!debug && performance.now() - t0 > 20000) {
+      if (!errBox.dataset.err) errBox.textContent = "";
+      return;
+    }
+    const gl = rain && rain.gl;
+    const info = gl && gl.getExtension("WEBGL_debug_renderer_info");
+    errBox.style.color = errBox.dataset.err ? "#f66" : "#6f6";
+    if (errBox.dataset.err) return;
+    errBox.textContent =
+      "Digital Rain  frame " + (rain ? rain.frame : "-") + "  canvas " + canvas.width + "x" + canvas.height +
+      "  window " + window.innerWidth + "x" + window.innerHeight +
+      "\n" + (info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "no gl") +
+      "\nGL error " + (gl ? gl.getError() : "-") + "  look " + cfg.preset + (extra || "");
+  };
+
   function frame() {
     requestAnimationFrame(frame);
     try {
@@ -53,6 +73,7 @@
         dirty = false;
       }
       rain.render((performance.now() - t0) / 1000);
+      status();
     } catch (e) {
       fail(e);
     }
@@ -61,6 +82,7 @@
   try {
     resize();
     rain = window.rain = new Rain(canvas, cfg); // window.rain: for debugging in a browser
+    errBox.textContent = "Digital Rain: loading glyphs...";
     rain.ready.then(() => requestAnimationFrame(frame)).catch(fail);
   } catch (e) {
     fail(e);
