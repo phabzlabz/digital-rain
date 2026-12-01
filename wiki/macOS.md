@@ -58,7 +58,7 @@ After you replace the bundle by hand, run `killall legacyScreenSaver` so macOS l
 
 ## Settings and logs
 
-Settings are saved in ScreenSaverDefaults under `net.phabzlabs.digitalrain`, key `settings_json`. The saver still reads the old `~/Library/Application Support/DigitalRain/settings.json` when nothing was saved in ScreenSaverDefaults. The saver cannot write to that file, so only the options sheet saves settings.
+Settings are saved in ScreenSaverDefaults under `net.phabzlabz.digitalrain`, key `settings_json`. The saver still reads the old `~/Library/Application Support/DigitalRain/settings.json` when nothing was saved in ScreenSaverDefaults. The saver cannot write to that file, so only the options sheet saves settings.
 
 The saver runs inside the `legacyScreenSaver` sandbox, so its log is in that process's container and not in your own Library:
 

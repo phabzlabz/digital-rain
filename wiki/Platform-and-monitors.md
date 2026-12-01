@@ -76,7 +76,7 @@ macOS dismisses a saver on input by itself, so the view has no exit gate.
 | Window | One window over all monitors | One `NSOpenGLView` per display, each with its own renderer |
 | OpenGL | 3.3 core | A 3.2 core pixel format, served as 4.1 core |
 | Software fallback | Yes | No. A GL failure draws black and the process stays up. |
-| Settings storage | `%APPDATA%\DigitalRain\settings.json` | One JSON blob in `ScreenSaverDefaults` under `net.phabzlabs.digitalrain` |
+| Settings storage | `%APPDATA%\DigitalRain\settings.json` | One JSON blob in `ScreenSaverDefaults` under `net.phabzlabz.digitalrain` |
 | Settings window | Tk window with live preview | Options sheet from `digital_rain/mac/mac_options.py` |
 | Settings change signal | The dialog writes the file | A distributed notification (`CHANGED_NOTE`) reloads the views in other processes |
 | HDR | scRGB, 1.0 is 80 nits | Extended linear sRGB, headroom from the EDR limit |

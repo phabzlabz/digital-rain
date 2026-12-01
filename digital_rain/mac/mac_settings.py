@@ -15,9 +15,9 @@ import traceback
 
 from digital_rain import osapi, settings
 
-MODULE_NAME = "net.phabzlabs.digitalrain"  # the .saver's CFBundleIdentifier
+MODULE_NAME = "net.phabzlabz.digitalrain"  # the .saver's CFBundleIdentifier
 BLOB_KEY = "settings_json"
-CHANGED_NOTE = "net.phabzlabs.digitalrain.settingschanged"
+CHANGED_NOTE = "net.phabzlabz.digitalrain.settingschanged"
 
 
 def encode(cfg):
