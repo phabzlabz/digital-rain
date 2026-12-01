@@ -61,7 +61,7 @@
       "Digital Rain  frame " + (rain ? rain.frame : "-") + "  canvas " + canvas.width + "x" + canvas.height +
       "  window " + window.innerWidth + "x" + window.innerHeight +
       "\n" + (info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "no gl") +
-      "\nGL error " + (gl ? gl.getError() : "-") + "  look " + cfg.preset + (extra || "");
+      "\nGL error " + (gl ? gl.getError() : "-") + "  look " + cfg.preset + "  first frame " + window.firstFrameMs + " ms" + (extra || "");
   };
 
   function frame() {
@@ -73,6 +73,7 @@
         dirty = false;
       }
       rain.render((performance.now() - t0) / 1000);
+      if (!window.firstFrameMs) window.firstFrameMs = Math.round(performance.now());
       status();
     } catch (e) {
       fail(e);

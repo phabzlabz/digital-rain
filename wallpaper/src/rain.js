@@ -23,8 +23,8 @@ class Rain {
     this.run = (Math.random() * 0xffffffff) >>> 0 || 1;
     this.frame = 0;
     this.programs = {};
+    this.sceneCache = {};
     for (const [key, frag] of [
-      ["scene", "scene.frag"],
       ["down", "down.frag"],
       ["blur", "blur.frag"],
       ["final", "final.frag"],
@@ -93,6 +93,22 @@ class Rain {
       default: // INT, BOOL, samplers
         return arr ? gl.uniform1iv(u.loc, v) : gl.uniform1i(u.loc, v);
     }
+  }
+
+  // The scene shader with the settings that only change on a property edit fixed as constants.
+  // ANGLE compiles through HLSL, where the unused branches cost seconds: the film look alone
+  // compiles in about 0.6 s, the general shader in 2 to 3 s. Variants are cached by their
+  // constants; set() ignores a uniform that is now a constant.
+  sceneVariant(consts) {
+    const key = JSON.stringify(consts);
+    if (this.sceneCache[key]) return this.sceneCache[key];
+    let src = this.B.shaders["scene.frag"];
+    for (const [name, [type, value]] of Object.entries(consts)) {
+      const re = new RegExp(`^\\s*uniform\\s+${type}\\s+${name}\\s*;.*$`, "m");
+      if (!re.test(src)) throw new Error("scene.frag has no uniform " + type + " " + name);
+      src = src.replace(re, "const " + type + " " + name + " = " + value + ";");
+    }
+    return (this.sceneCache[key] = this.program(this.B.shaders["fullscreen.vert"], src, "scene"));
   }
 
   apply(prog, values) {
@@ -189,7 +205,7 @@ class Rain {
     const look = this.look;
     const cfg = this.cfg;
     const [W, H] = this.size;
-    const { scene, final } = this.programs;
+    const final = this.programs.final;
     const gl = this.gl;
 
     const resurrections = look.glyph_set !== "classic";
@@ -201,6 +217,15 @@ class Rain {
         : D.atlases.classic;
     const ainfo = D.atlases.classic;
 
+    const slicesOn = !!(cfg.depth && look.depth_slices);
+    const scene = (this.programs.scene = this.sceneVariant({
+      u_nmon: ["int", 1],
+      u_film: ["int", look.film ? 1 : 0],
+      u_set: ["int", resurrections ? 1 : stretched ? 2 : 0],
+      u_dirmode: ["int", { down: 0, sideways: 1, diagonal: 2 }[look.direction] || 0],
+      u_slices: ["float", slicesOn ? "1.0" : "0.0"],
+      u_glint: ["float", resurrections ? Number(look.glint_gain).toFixed(6) : "0.0"],
+    }));
     gl.useProgram(scene.p);
     const mons = new Float32Array(D.max_mon * 4);
     mons.set([0, 0, W, H]);
