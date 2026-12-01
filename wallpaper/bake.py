@@ -108,7 +108,7 @@ PROPERTIES = (
     ("preset", "Look", "combo", None),
     ("direction", "Direction", "combo", None),
     ("pulse", "1999 stammer", "bool", None),
-    ("color", "Colour (Custom look)", "combo", None),
+    ("color", "Colour", "combo", None),
     ("bloom", "Glow", "slider", 0.01),
     ("scanlines", "Scanlines", "slider", 0.01),
     ("interlace", "Interlace", "bool", None),
@@ -137,6 +137,14 @@ WALLPAPER_ONLY = {
         "editable": True,
     },
 }
+# The film looks fix these effects (dialog_model.FIXED_EFFECTS); only Custom unlocks them, so the
+# panel shows them only then. Otherwise they look like sliders that do nothing.
+CUSTOM_ONLY = ("color", "bloom", "scanlines", "interlace", "vignette", "flicker")
+MESSAGE_ONLY = {
+    "message_text": "message.value == 'text' || message.value == 'both'",
+    "clock_24h": "message.value != 'off' && message.value != 'text'",
+    "clock_position": "message.value == 'clock_fixed'",
+}
 LABELS = {
     "custom": "Custom",
     "clock_fixed": "Clock (always on)",
@@ -160,6 +168,10 @@ def project_json(defaults):
                 {"label": LABELS.get(v, v.replace("_", " ").capitalize()), "value": v}
                 for v in values
             ]
+        if key in CUSTOM_ONLY:
+            prop["condition"] = "preset.value == 'custom'"
+        elif key in MESSAGE_ONLY:
+            prop["condition"] = MESSAGE_ONLY[key]
         props[key] = prop
     for key, spec in WALLPAPER_ONLY.items():
         props[key] = {"order": len(props), **spec}
