@@ -1,0 +1,81 @@
+# Wallpaper Engine wallpaper
+
+A web (WebGL2) wallpaper for Wallpaper Engine that runs the same rain as the saver. It lives in this repository so the looks, shaders and glyph assets stay single-source.
+
+Status: v1 renders. All three film looks and Custom run in a browser (WebGL2) with the shaders unchanged apart from the header, at 1 to 3 ms a frame on an RTX 4080. Not yet done: a pixel comparison against the saver's golden frames, and a run inside the Wallpaper Engine editor.
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `build.py` | Assembles `dist/wallpaper/`: converts the shaders, bakes the atlases, writes `bundle.js` and `project.json`. |
+| `bake.py` | Rasterises the glyph atlases with the saver's own glyph code, exports the shared constants, and generates `project.json` from `settings.DEFAULTS`, `RANGES` and `ENUMS`. |
+| `index.html`, `src/main.js` | The page: Wallpaper Engine properties, canvas size, frame loop. `?preset=reloaded&speed=1.5` sets properties in a plain browser. |
+| `src/looks.js` | Hand port of `looks.resolve`, `settings.active_layers` and the time helpers. |
+| `src/egg.js` | Hand port of `easter_egg.py`: the typed film lines. |
+| `src/message.js` | Hand port of `rain_message.py`: the message and clock. |
+| `src/rain.js` | Hand port of the pass structure and uniform planning in `gl_renderer.py`. |
+
+`bundle.js` holds the shaders, presets, constants and atlases, so the page never needs `fetch()` on a local file.
+
+## Parity rule: a change to one is a change to the other
+
+The saver (Windows and Mac) and the wallpaper render the same rain. A change that affects how the rain looks or what a setting does must be applied to both, or the pull request must say why the wallpaper is exempt.
+
+| You change | Wallpaper effect |
+|---|---|
+| A shader in `assets/shaders/` | Picked up by `wallpaper/build.py`, which renders the templates and converts GLSL 330 to ES 3.00. Run `python wallpaper/build.py --check`, then load it in a browser. Syntax that ES 3.00 rejects is handled in `to_es300()`, not in the shader. |
+| A preset in `assets/presets/` | Copied as is. Nothing else to do. |
+| A glyph atlas or the film font | Copied as is. |
+| `SCENE_PARAMS` or the pass structure in `gl_renderer.py` | Mirror it in `wallpaper/src/` (the JS renderer). |
+| Uniform planning in `gl_renderer.py` (`_scene_plan`, `_final_plan`, `_frame_scene_uniforms`) or the look logic in `looks.py` | Mirror it in `wallpaper/src/`. This is the code that is duplicated by hand. |
+| A setting in `settings.DEFAULTS`, `RANGES` or `ENUMS` | Add, or deliberately omit, the matching property in `wallpaper/project.json` (table below). |
+| A look or a setting's behaviour in `README.md` or `wiki/` | Update the wallpaper column of the table below and the Workshop description. |
+
+Both renderers are checked against the same golden frames (`tools/checks/golden/`). A pixel change made on purpose needs new goldens for the saver and a matching browser capture for the wallpaper.
+
+## Settings
+
+Kept as Wallpaper Engine properties:
+
+`preset`, `direction`, `pulse`, `color`, `bloom`, `scanlines`, `interlace`, `vignette`, `flicker`, `speed`, `density`, `glyph_scale`, `trail_falloff`, `depth`. The list is `PROPERTIES` in `bake.py`, which generates `project.json`.
+
+Wallpaper-only (`WALLPAPER_ONLY` in `bake.py`): `render_scale` (0.5 to 1.0). The scene and bloom render at that fraction of the canvas and the final pass stretches them, so it trades sharpness for GPU time. Glyphs keep their on-screen size.
+
+Message and clock: `message`, `message_text`, `clock_24h`, `clock_position`. `src/message.js` ports `rain_message.py` (schedule, latch, change codes, mask layout) and draws the mask with a canvas font instead of pygame. Only the main grid is used: the saver's finer grid for sizes under 36 pt and the message font settings (`message_font`, `message_font_size`, bold, italic) are not ported, and the font is Courier New bold. With the message off, the shader's message path is compiled out; turning it on costs a longer first compile (about 5 s cold, then cached by the driver).
+
+`easter_egg` (typed film lines, only while the message is off): `src/egg.js` ports `easter_egg.py` and `_draw_egg`, drawn on a 2D canvas over the GL canvas instead of in the GL pass.
+
+Left out, with the reason:
+
+| Setting | Reason |
+|---|---|
+| `renderer` | A web page is always WebGL. |
+| `upscaling`, `sharpness` | Wallpaper Engine sets the render quality. |
+| `hdr`, `hdr_peak` | Chromium WebGL has no HDR output. |
+| `frame_cap` | Wallpaper Engine's FPS setting does this. |
+| `live_source`, `live_target`, `live_strength` | A web page can't read CPU or GPU load. |
+| `monitors` | Wallpaper Engine runs one instance per monitor with its own profile. |
+| `font_path` | A web page can't read an arbitrary file from disk. The film font is bundled. |
+| `image_*` (pictures) | Deferred. Folder scanning isn't available to a web page, and the depth model needs a bundled or `onnxruntime-web` route. |
+
+Keep this table and `project.json` in step with `digital_rain/settings.py`.
+
+## Performance
+
+- The scene shader is specialised at build time (`OFF_FLAGS`) and per look at load (`sceneVariant` in `rain.js`): unused feature flags and per-look values become constants. ANGLE's cold compile went from 22 s to under 1 s.
+- Looks with `step_fps` (film_1999, 24 fps) render the scene and bloom only when the step changes; the final pass (grain, flicker, scanlines) runs every frame. Slow drifts are stepped with it.
+- Wallpaper Engine's own FPS setting still applies on top.
+
+## Build
+
+```powershell
+python wallpaper/build.py            # writes dist/wallpaper/
+python wallpaper/build.py --check    # temp build, fails on unconverted shaders (CI)
+```
+
+Run it from the dev venv (`requirements/requirements-dev.txt`). To test in a browser, serve the folder (`python -m http.server --directory dist/wallpaper`); opening `index.html` straight from disk can be blocked by the browser. Then try it in the Wallpaper Engine editor. Publishing to the Workshop is manual, through Wallpaper Engine's editor.
+
+## Licences
+
+The film font and atlases are Rezmason's (`assets/rezmason/LICENSE`), copied into the package as `fonts/LICENSE-Rezmason.txt`. Credit them in the Workshop description. The Matrix imagery carries a trademark risk that the owner decides on before publishing.

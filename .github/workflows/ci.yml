@@ -37,6 +37,9 @@ jobs:
       - name: Windowless checks
         run: python tools/check.py --fast
 
+      - name: Wallpaper Engine build (shaders convert, no unfilled placeholders)
+        run: python wallpaper/build.py --check
+
       - name: Documentation site (fails on broken links)
         run: |
           python -m pip install -r requirements/requirements-docs.txt
