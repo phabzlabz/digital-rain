@@ -1,8 +1,9 @@
 name: Build and release
 
 # Publishing a release (GitHub's Releases page or `gh release create`) builds both
-# installers, DigitalRain-Setup.exe and DigitalRain.dmg, and attaches them to it with
-# SHA256SUMS.txt and build provenance attestations. Nothing else is attached.
+# installers, DigitalRain-Setup.exe and DigitalRain.dmg, and the Wallpaper Engine
+# package DigitalRain-Wallpaper.zip, and attaches them to it with SHA256SUMS.txt and
+# build provenance attestations. Nothing else is attached.
 # Starting it by hand builds them as artifacts only.
 on:
   release:
@@ -80,6 +81,22 @@ jobs:
           path: DigitalRain-Setup.exe
           if-no-files-found: error
 
+      # The Wallpaper Engine package (wallpaper/README.md): unzip into the projects folder.
+      # Uploading it to the Workshop stays manual.
+      - name: Build DigitalRain-Wallpaper.zip
+        env:
+          SDL_VIDEODRIVER: dummy
+        shell: pwsh
+        run: |
+          python wallpaper/build.py
+          Compress-Archive -Path dist/wallpaper/* -DestinationPath DigitalRain-Wallpaper.zip
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: DigitalRain-Wallpaper.zip
+          path: DigitalRain-Wallpaper.zip
+          if-no-files-found: error
+
   macos:
     # Apple Silicon runner: build_mac.sh checks the bundle has an arm64 slice.
     runs-on: macos-latest
@@ -130,8 +147,8 @@ jobs:
 
       - name: Checksums
         run: |
-          ls -l DigitalRain-Setup.exe DigitalRain.dmg
-          sha256sum DigitalRain-Setup.exe DigitalRain.dmg > SHA256SUMS.txt
+          ls -l DigitalRain-Setup.exe DigitalRain.dmg DigitalRain-Wallpaper.zip
+          sha256sum DigitalRain-Setup.exe DigitalRain.dmg DigitalRain-Wallpaper.zip > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Attest build provenance
@@ -140,13 +157,14 @@ jobs:
           subject-path: |
             DigitalRain-Setup.exe
             DigitalRain.dmg
+            DigitalRain-Wallpaper.zip
 
-      - name: Attach the installers and checksums to the release
+      - name: Attach the installers, wallpaper and checksums to the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.event.release.tag_name }}
-        run: gh release upload "$TAG" DigitalRain-Setup.exe DigitalRain.dmg SHA256SUMS.txt --clobber
+        run: gh release upload "$TAG" DigitalRain-Setup.exe DigitalRain.dmg DigitalRain-Wallpaper.zip SHA256SUMS.txt --clobber
 
       - name: Release notes, when the release has none
         if: github.event.release.body == '' || github.event.release.body == null

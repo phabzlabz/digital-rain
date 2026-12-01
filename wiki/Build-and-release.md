@@ -51,7 +51,7 @@ python matrix_saver.py /s
 
 ## Release workflow
 
-`.github/workflows/release.yml` runs when a release is published, from the Releases page or with `gh release create`. The tag must be `v` plus the version, for example `v1.0.0`. Starting the workflow by hand builds both installers as workflow artifacts without releasing them. Releases carry only `DigitalRain-Setup.exe`, `DigitalRain.dmg` and `SHA256SUMS.txt`. The workflow has read-only permissions by default and every third-party action is pinned to a commit. It has three jobs. On a Windows runner it:
+`.github/workflows/release.yml` runs when a release is published, from the Releases page or with `gh release create`. The tag must be `v` plus the version, for example `v1.0.0`. Starting the workflow by hand builds both installers and the wallpaper package as workflow artifacts without releasing them. Releases carry only `DigitalRain-Setup.exe`, `DigitalRain.dmg`, `DigitalRain-Wallpaper.zip` (the Wallpaper Engine package, built by `wallpaper/build.py` on the Windows runner; the Workshop upload stays manual) and `SHA256SUMS.txt`. The workflow has read-only permissions by default and every third-party action is pinned to a commit. It has three jobs. On a Windows runner it:
 
 1. Installs Python 3.14 and the check requirements.
 2. For a release, checks that the tag (minus the `v`) equals `ProductVersion` in `version_info.txt`, and fails if they differ. This prevents a release whose file properties show the wrong version.
@@ -66,7 +66,7 @@ On an Apple Silicon macOS runner, at the same time, it:
 2. Runs `tools/build/build_mac.sh`, which builds, signs ad hoc and checks `Digital Rain.saver`, then zips it to `MatrixRain-mac.zip` (local only) and builds `DigitalRain.dmg`, a compressed disk image holding the saver and an `Install.txt`.
 3. Uploads `DigitalRain.dmg` and the `mac-build-results` folder as workflow artifacts. The folder is kept even when the build fails.
 
-Once both builds pass, a third job downloads both installers, writes `SHA256SUMS.txt` over them, adds GitHub build provenance attestations (it alone has the `id-token` and `attestations` write permissions, plus `contents: write`) and uploads the two installers and the checksum file to the release, replacing any earlier copies. Anyone can check a download with `gh attestation verify <file> -R phabzlabz/digital-rain`. If the release was published with no notes, the job fills in GitHub's generated notes. If either build fails, the release stays up with no downloads. Fix the build, then delete and publish the release again.
+Once both builds pass, a third job downloads both installers and the wallpaper zip, writes `SHA256SUMS.txt` over them, adds GitHub build provenance attestations (it alone has the `id-token` and `attestations` write permissions, plus `contents: write`) and uploads the two installers, the wallpaper zip and the checksum file to the release, replacing any earlier copies. Anyone can check a download with `gh attestation verify <file> -R phabzlabz/digital-rain`. If the release was published with no notes, the job fills in GitHub's generated notes. If either build fails, the release stays up with no downloads. Fix the build, then delete and publish the release again.
 
 The workflow runs only the fast tier of the checks. The GPU tier needs a GPU, so run `python tools/check.py` locally before publishing a release. A separate workflow, `ci.yml`, runs lint, pytest and the fast checks on every push and pull request.
 
@@ -81,6 +81,6 @@ The version lives in `version_info.txt`, which is the one source. PyInstaller tu
 1. Edit `version_info.txt`: the `filevers` and `prodvers` tuples (four numbers, for example `(1, 1, 0, 0)`), and the `FileVersion` and `ProductVersion` strings (for example `'1.1.0'`). The release workflow checks only `ProductVersion`, so keep the other three in step by hand, and set the same version in `pyproject.toml`, which `tests/test_version.py` compares.
 2. Merge the change to `main`.
 3. Publish a release with the tag `v1.1.0` on `main`, from the Releases page or with `gh release create v1.1.0 --target main`. Leave the notes empty to get GitHub's generated notes, or write your own.
-4. Check that the workflow attached `DigitalRain-Setup.exe`, `DigitalRain.dmg` and `SHA256SUMS.txt` to the release.
+4. Check that the workflow attached `DigitalRain-Setup.exe`, `DigitalRain.dmg`, `DigitalRain-Wallpaper.zip` and `SHA256SUMS.txt` to the release.
 
 Settings files carry their own layout number, `version` in `settings.json` (see [[Settings-reference]]). It changes only when the file layout needs a migration.
