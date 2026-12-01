@@ -2,7 +2,7 @@
 
 A web (WebGL2) wallpaper for Wallpaper Engine that runs the same rain as the saver. It lives in this repository so the looks, shaders and glyph assets stay single-source.
 
-Status: v1 renders. All three film looks and Custom run in a browser (WebGL2) with the shaders unchanged apart from the header, at 1 to 3 ms a frame on an RTX 4080. Not yet done: the typed film lines (easter egg), a pixel comparison against the saver's golden frames, and a run inside the Wallpaper Engine editor.
+Status: v1 renders. All three film looks and Custom run in a browser (WebGL2) with the shaders unchanged apart from the header, at 1 to 3 ms a frame on an RTX 4080. Not yet done: a pixel comparison against the saver's golden frames, and a run inside the Wallpaper Engine editor.
 
 ## Layout
 
@@ -12,6 +12,7 @@ Status: v1 renders. All three film looks and Custom run in a browser (WebGL2) wi
 | `bake.py` | Rasterises the glyph atlases with the saver's own glyph code, exports the shared constants, and generates `project.json` from `settings.DEFAULTS`, `RANGES` and `ENUMS`. |
 | `index.html`, `src/main.js` | The page: Wallpaper Engine properties, canvas size, frame loop. `?preset=reloaded&speed=1.5` sets properties in a plain browser. |
 | `src/looks.js` | Hand port of `looks.resolve`, `settings.active_layers` and the time helpers. |
+| `src/egg.js` | Hand port of `easter_egg.py`: the typed film lines. |
 | `src/message.js` | Hand port of `rain_message.py`: the message and clock. |
 | `src/rain.js` | Hand port of the pass structure and uniform planning in `gl_renderer.py`. |
 
@@ -43,7 +44,7 @@ Wallpaper-only (`WALLPAPER_ONLY` in `bake.py`): `render_scale` (0.5 to 1.0). The
 
 Message and clock: `message`, `message_text`, `clock_24h`, `clock_position`. `src/message.js` ports `rain_message.py` (schedule, latch, change codes, mask layout) and draws the mask with a canvas font instead of pygame. Only the main grid is used: the saver's finer grid for sizes under 36 pt and the message font settings (`message_font`, `message_font_size`, bold, italic) are not ported, and the font is Courier New bold. With the message off, the shader's message path is compiled out; turning it on costs a longer first compile (about 5 s cold, then cached by the driver).
 
-Planned next: `easter_egg`.
+`easter_egg` (typed film lines, only while the message is off): `src/egg.js` ports `easter_egg.py` and `_draw_egg`, drawn on a 2D canvas over the GL canvas instead of in the GL pass.
 
 Left out, with the reason:
 

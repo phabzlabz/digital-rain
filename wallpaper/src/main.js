@@ -12,6 +12,7 @@
     console.error(e);
   };
 
+  const egg = (window.egg = new Egg.Overlay(document.getElementById("egg"))); // window.egg: for debugging
   const cfg = { ...window.RAIN_BUNDLE.data.defaults };
   let rain = null;
   let dirty = true;
@@ -72,7 +73,9 @@
         rain.configure(cfg);
         dirty = false;
       }
-      rain.render((performance.now() - t0) / 1000);
+      const t = (performance.now() - t0) / 1000;
+      rain.render(t);
+      egg.draw(t, rain.size, rain.dpi, rain.look, !!cfg.easter_egg && cfg.message === "off");
       if (!window.firstFrameMs) window.firstFrameMs = Math.round(performance.now());
       status();
     } catch (e) {

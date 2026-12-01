@@ -78,6 +78,7 @@ def constants(atlases):
         "optional_keys": list(looks.OPTIONAL_KEYS),
         "preset_names": list(settings.PRESET_NAMES),
         "atlases": atlases,
+        "phrases": list(settings.PHRASES),
         "defaults": {
             **{key: settings.DEFAULTS[key] for key, *_ in PROPERTIES},
             **{key: spec["value"] for key, spec in WALLPAPER_ONLY.items()},
@@ -122,6 +123,7 @@ PROPERTIES = (
     ("message_text", "Message text", "textinput", None),
     ("clock_24h", "24-hour clock", "bool", None),
     ("clock_position", "Fixed clock position", "combo", None),
+    ("easter_egg", "Messages from the film", "bool", None),
 )
 # Properties with no saver setting: the wallpaper has no render-quality control otherwise.
 WALLPAPER_ONLY = {
