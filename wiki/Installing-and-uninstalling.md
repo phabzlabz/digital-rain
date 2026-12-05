@@ -53,6 +53,7 @@ One borderless window covers the whole virtual desktop and each monitor draws it
 Notes for multi-monitor setups:
 
 * Plugging in or removing a display while the saver runs is picked up automatically.
+* The saver draws up to eight displays. On a desktop with more, it draws the first eight and logs that.
 * The frame rate cap is the lowest of the fastest connected display's refresh rate, the Frame rate limit on the Graphics page (default 60, range 15 to 240) and, on battery power, 30 FPS.
 * In the settings window, the Editing settings for picker gives one display its own film look, colour, fall speed, rain density or depth. The numbers in that list follow their own order, not the order in Windows Settings.
 * Pictures work only when no monitor overrides the look, colour, speed, density or depth.
@@ -70,7 +71,7 @@ Notes for multi-monitor setups:
 | Settings | `%APPDATA%\DigitalRain\settings.json` |
 | Cached picture maps | `%APPDATA%\DigitalRain\surfaces` |
 | A custom font | Chosen in the settings window, or placed in a `fonts` folder next to `DigitalRain.scr` |
-| Logs | None. On Windows the saver writes diagnostics to standard error and keeps no log file. |
+| Logs | `%APPDATA%\DigitalRain\logs\saver.log`. Past 500 KB the file is renamed to `saver.log.1`, replacing the older copy, and a new `saver.log` starts. |
 
 ## Troubleshooting
 
@@ -86,7 +87,7 @@ To test the CPU renderer on any machine, set Draw with to CPU on the Graphics pa
 
 ### The picker preview or the saver shows nothing
 
-Open Settings, set Draw with to CPU on the Graphics page and press Full screen. If the rain shows with CPU but not with Auto, update the graphics driver. The saver build has no console, so it prints no visible output.
+Open Settings, set Draw with to CPU on the Graphics page and press Full screen. If the rain shows with CPU but not with Auto, update the graphics driver. The saver build has no console, so it prints no visible output. It does write a log: open `%APPDATA%\DigitalRain\logs\saver.log`. A failed session, no monitors, a bad custom font and a picture it could not get depth for each leave a line there, and a session that fails ends the saver instead of leaving a frozen screen. When you report a problem, attach that file (and `saver.log.1`, if it exists).
 
 ### The saver exits on mouse movement
 

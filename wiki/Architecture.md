@@ -41,7 +41,7 @@ A hidden `--warm-up` run draws for one second and exits. Antivirus and Gatekeepe
 
 `Session` in `digital_rain/windows/rain_saver.py` owns the monitor list, the renderer and the loop. One call to `tick()` produces one frame:
 
-1. `FrameLimiter.wait` sleeps until the next frame is due, then spins for the last millisecond.
+1. `FrameLimiter.wait` sleeps until the next frame is due, then spins for the last millisecond. When vsync paces the buffer swap (GPU renderer, one monitor, cap at the display's refresh rate) it only sleeps.
 2. The frame time `dt` is measured and clamped to `MAX_FRAME_DT` (0.1 s), so a stall never makes the rain jump.
 3. `_handle_events` reads input and decides whether to exit.
 4. `_draw` calls `renderer.render(t, dt, frame)` and then `display.flip()`.

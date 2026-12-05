@@ -28,6 +28,8 @@ The session stores a monitor signature, built by `osapi.common.monitor_signature
 
 Previews, timed runs and `--split-sim` runs do not watch the monitors.
 
+The renderers draw at most `MAX_MONITORS` (8) displays. On a bigger desktop the saver draws the first eight and logs that it did. With no monitor at all, it logs that and exits.
+
 On macOS, `legacyScreenSaver` creates and destroys one view per display itself, so the saver has no hot-plug code. A size change on a view rebuilds that view's renderer.
 
 ## Single instance
@@ -54,7 +56,7 @@ On macOS a preview view draws at 30 fps (`PREVIEW_FPS`). On macOS 27 the host's 
 
 ## Frame cap and power source
 
-The session checks the power state every `POWER_CHECK_SECS` (5 seconds) and picks the frame cap. On battery the starting cap is `FPS_BATTERY` (30). On mains power it is the fastest display's refresh rate from `osapi.max_refresh_rate`, which accepts values from 24 to 500 and falls back to 60. The Windows saver then lowers the cap to the `frame_cap` setting, shown in the dialog as Frame rate limit. The setting runs from 15 to 240 fps and defaults to 60. The `--fps` developer flag lowers it further.
+The session checks the power state every `POWER_CHECK_SECS` (5 seconds) and picks the frame cap. On battery the starting cap is `BATTERY_FPS` (30). On mains power it is the fastest display's refresh rate from `osapi.max_refresh_rate`, which accepts values from 24 to 500 and falls back to 60. The Windows saver then lowers the cap to the `frame_cap` setting, shown in the dialog as Frame rate limit. The setting runs from 15 to 240 fps and defaults to 60. The `--fps` developer flag lowers it further.
 
 Windows reads `GetSystemPowerStatus` and refresh rates with `EnumDisplaySettings`. macOS reads the battery through psutil and the refresh rate from `maximumFramesPerSecond`, so a 120 Hz ProMotion display reports 120. The macOS view caps at 30 fps (`BATTERY_FPS`) on battery and ignores `frame_cap`.
 
@@ -81,7 +83,7 @@ macOS dismisses a saver on input by itself, so the view has no exit gate.
 | Settings change signal | The dialog writes the file | A distributed notification (`CHANGED_NOTE`) reloads the views in other processes |
 | HDR | scRGB, 1.0 is 80 nits | Extended linear sRGB, headroom from the EDR limit |
 | GPU load | Performance counters | Unavailable |
-| Logging | Standard error | syslog plus `saver.log` in the state folder |
+| Logging | Standard error plus `saver.log` in the state folder | syslog plus `saver.log` in the state folder |
 | Frame limit setting | `frame_cap` | Not applied |
 | Exit | `ExitGate` | Handled by macOS |
 

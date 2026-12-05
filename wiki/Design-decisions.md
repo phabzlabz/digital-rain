@@ -130,7 +130,7 @@ Reason. Commit #33 notes that pygame-ce rejects the attribute, so the float form
 
 Decision. The loop paces itself with `FrameLimiter` at the fastest display's refresh rate, lowered by the `frame_cap` setting and to 30 fps on battery.
 
-Reason. A comment records that vsync is ignored when the window spans several monitors, and 200 fps or more was measured. The limiter sleeps, then spins for the last millisecond.
+Reason. A comment records that vsync is ignored when the window spans several monitors, and 200 fps or more was measured. The limiter sleeps, then spins for the last millisecond, except when vsync itself paces the swap (GPU renderer, one monitor, cap at the display's refresh rate): then it sleeps the whole gap.
 
 ## Eight timer ticks per frame on macOS
 
