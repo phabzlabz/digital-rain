@@ -271,6 +271,11 @@ class DevRun:
         """The frame of the production loop, timed."""
         start = time.perf_counter()
         session.renderer.render(session.t, dt, session.frame)
+        # a GL render call only queues the work: wait for the GPU so the time is the whole frame
+        # (production frames never wait here)
+        gl = getattr(session.renderer, "ctx", None)
+        if gl is not None:
+            gl.finish()
         if session.frame >= PERF_WARMUP_FRAMES:
             self.render_ms.append((time.perf_counter() - start) * 1000)
         session.pygame.display.flip()
