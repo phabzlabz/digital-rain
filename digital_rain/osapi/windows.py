@@ -558,6 +558,9 @@ def log(msg):
 
 
 LATIN_FONT = r"C:\Windows\Fonts\courbd.ttf"  # Courier New Bold
+# pygame.font.SysFont name lists, used when the font files above are missing
+SYSFONT_LATIN = "couriernew,courier"
+SYSFONT_CJK = "msgothic,yugothic,meiryo"
 CJK_FONTS = [
     r"C:\Windows\Fonts\msgothic.ttc",
     r"C:\Windows\Fonts\YuGothM.ttc",

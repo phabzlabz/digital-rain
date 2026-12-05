@@ -956,3 +956,12 @@ def test_the_speed_up_follows_the_setting_and_one_means_none(folder_of_pictures)
     assert off.boost_factor(off.started_at + 2.0) == 1.0
     assert off.boost_density(off.started_at + 2.0) == 1.0
     off.close()
+
+
+def test_close_releases_a_texture_still_being_uploaded(folder_of_pictures):
+    layer = make_layer(folder_of_pictures)
+    texture = FakeTexture([])
+    layer.staged[0] = [object(), texture, False]
+    layer.close()
+    assert texture.released
+    assert not layer.staged

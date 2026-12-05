@@ -1555,6 +1555,10 @@ class ImageLayer:
         own)."""
         for pic in list(self.textures_by_pic):
             self._release(pic)
+        for entry in self.staged.values():  # pictures whose upload had begun
+            if entry[1] is not None:
+                entry[1].release()
+        self.staged.clear()
         self.jobs.clear()
         self.dead = True
         if self.worker is not None:

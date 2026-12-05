@@ -34,6 +34,8 @@ INTERFACE = (
     "state_dir",
     "LATIN_FONT",
     "CJK_FONTS",
+    "SYSFONT_LATIN",
+    "SYSFONT_CJK",
     "font_files",
     "log",
     "log_path",

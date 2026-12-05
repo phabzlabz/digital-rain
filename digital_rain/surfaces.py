@@ -16,6 +16,7 @@ once. Where neither network can run, `tools/dev/surface_cache.py` can fill the c
 Python; a picture with no cache entry is drawn by the older vanishing-point and depth-class path.
 """
 
+import contextlib
 import hashlib
 import os
 import threading
@@ -156,8 +157,13 @@ def _store(path, disparity):
     target = cache_path(path)
     # unique per process and thread: several views write the same picture at once
     temp = "%s.%d.%d.tmp.npz" % (target, os.getpid(), threading.get_ident())
-    np.savez_compressed(temp, disparity=disparity.astype(np.float16))
-    os.replace(temp, target)
+    try:
+        np.savez_compressed(temp, disparity=disparity.astype(np.float16))
+        os.replace(temp, target)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.remove(temp)
+        raise
 
 
 def model_path():

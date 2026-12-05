@@ -120,6 +120,9 @@ def _cjk_fonts():
 
 
 CJK_FONTS = _cjk_fonts() if sys.platform == "darwin" else []
+# pygame.font.SysFont name lists, used when the font files above are missing
+SYSFONT_LATIN = "couriernew,courier"
+SYSFONT_CJK = "hiraginosans,hiraginokakugothicpron,hiraginokakugothicpro,osaka"
 
 
 def make_dpi_aware():

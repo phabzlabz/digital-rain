@@ -10,7 +10,7 @@ import math
 
 import numpy as np
 
-from digital_rain import resources
+from digital_rain import osapi, resources
 from digital_rain.settings import (
     CELL_H,
     CELL_W,
@@ -56,7 +56,15 @@ def load_preset(name):
 
 
 # Film presets live in assets/presets (one JSON file each), shared by every build.
-PRESETS = {name: load_preset(name) for name in PRESET_NAMES if name != "custom"}
+def _load_bundled(name):
+    try:
+        return load_preset(name)
+    except Exception:
+        osapi.log(f"looks: bundled preset {name}.json is missing or corrupt")
+        raise
+
+
+PRESETS = {name: _load_bundled(name) for name in PRESET_NAMES if name != "custom"}
 
 # Keys that later looks added, and the values that skip their code paths.
 NEUTRAL = dict(
