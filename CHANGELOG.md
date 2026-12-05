@@ -2,6 +2,37 @@
 
 Notable changes to Digital Rain. Versions follow [semantic versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- A log file on Windows: `%APPDATA%\DigitalRain\logs\saver.log`. The saver had no console, so a failure left no trace. Past 500 KB the file is renamed to `saver.log.1` (one older copy is kept) and a new one starts. Messages that went to standard error now also go to the file.
+- The release workflow has a shared `checks` job (tag against `version_info.txt` and `pyproject.toml`, lint, tests, fast checks) that gates both builds, so a failing check stops the Windows installer and the Mac disk image alike.
+- Dependabot checks the pip requirements and the pinned GitHub Actions weekly.
+- Pillow is a run-time requirement (`requirements/requirements.txt` and `requirements/requirements-mac.txt`), so the built saver, not only a source checkout, can decode large JPEGs at reduced size.
+
+### Changed
+
+- The Wallpaper Engine properties panel is grouped like the saver's settings, with the saver's page names, labels and order.
+- Pictures decode once instead of twice, and the depth model's session is built once and kept, instead of being rebuilt for every picture. The lookups for a picture's surfaces are cached, and the cached depth maps are stored uncompressed.
+- The Mac saver keeps the compiled Core ML depth model in the cache folder, so a launch after the first skips the compile.
+- The message font, the message masks and the clock text are cached instead of being rebuilt every frame.
+- The renderer sets the FSR constants once, skips the bloom passes when a look has no bloom, and the scene shader fetches the grid reveal once per pixel.
+- The frame limiter sleeps through the whole gap, without spinning, when vsync paces the buffer swap (GPU renderer, one monitor, frame cap at the display's refresh rate).
+- Timed developer runs wait for the GPU, so the `render_median_ms` they report is the whole frame.
+- CI runs on pull requests and on pushes to `main` only, and a newer push cancels the run still going.
+
+### Fixed
+
+- Pressing Enter in the settings window presses the focused button or control instead of OK.
+- A number too big for a float in the settings file (or in a per-monitor override) no longer crashes loading. The value is ignored and the default stays.
+- A failure while the saver runs is logged with its traceback and ends the saver cleanly, instead of leaving an error or a stuck window.
+- With no monitor the saver logs it and exits. With more than eight, it draws the first eight and logs that.
+- A custom font that cannot be loaded is logged, and the failure is no longer remembered as if the font had loaded. When a bundled font file is missing, the saver falls back to a font list for the platform. A bundled preset that cannot be read is logged with its name.
+- The textures of pictures that were still uploading are freed when the saver closes.
+- The Mac saver releases its views and notification observers when macOS drops them, and logs a GL failure and an HDR mismatch instead of failing silently.
+- Several views or monitors writing the same cached depth map at once no longer share a temporary file, and on the Mac Core ML loads the model under a lock.
+
 ## 2.0.0
 
 ### Added
