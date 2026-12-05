@@ -93,14 +93,14 @@ PAGE_ROWS = {
     "message": [
         ("message", "segmented"),
         ("keep_clock", "switch"),
+        ("clock_over_pictures", "switch"),
         ("clock_position", "grid"),
         ("clock_layout", "dropdown"),
         ("clock_font_size", "slider"),
         ("clock_24h", "switch"),
-        ("clock_over_pictures", "switch"),
         ("message_text", "text"),
-        ("message_position", "dropdown"),
         ("message_font", "fontpick"),
+        ("message_position", "dropdown"),
         ("easter_egg", "switch"),
     ],
     "live": [
