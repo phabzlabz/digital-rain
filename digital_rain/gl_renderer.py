@@ -622,16 +622,9 @@ class GLRenderer:
         self.rev_fbo.use()
         ctx.viewport = (0, 0, cols, rows)
         scene.set("u_rev_pass", 1)
-        if self.split:
-            for i, lk in enumerate(self.looks):
-                ctx.scissor = (0, i * self.rev_rows, cols, self.rev_rows)
-                scene.apply(self.scene_plans[i])
-                self._frame_scene_uniforms(lk, t, rain_t)
-                self._fullscreen("scene")
-            ctx.scissor = None
-        else:
-            self._frame_scene_uniforms(self.look, t, rain_t)
-            self._fullscreen("scene")
+        # pictures are off when the monitors are split (see _build_image_layer): one look only
+        self._frame_scene_uniforms(self.look, t, rain_t)
+        self._fullscreen("scene")
         scene.set("u_rev_pass", 0)
         self.rev_tex.use(UNIT_REVEAL)
 
