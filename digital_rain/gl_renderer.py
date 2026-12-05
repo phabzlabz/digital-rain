@@ -842,6 +842,7 @@ class GLRenderer:
         self.msg_fine_boxes = np.zeros((MAX_MON, 4), "f4")
         self.msg_fine_cells = np.zeros((MAX_MON, 2), "f4")
         self.msg_rects = np.zeros((MAX_MON, 4), "f4")
+        self.msg_pcells = np.ones((MAX_MON, 2), "f4")
         offs = np.zeros(MAX_MON, "f4")
         masks = []
         row = 0
@@ -866,6 +867,7 @@ class GLRenderer:
                 mask.shape[1] * ccw,
                 mask.shape[0] * cch,
             )
+            self.msg_pcells[i] = (ccw, cch)
             if c < 1.0:
                 # the message's own finer grid: the shader draws it apart from the main rain cells
                 self.msg_fine_boxes[i] = (col0, row0, mask.shape[1], mask.shape[0])
@@ -911,6 +913,7 @@ class GLRenderer:
             s.set("u_msg_box", blob(boxes))
             s.set("u_msg_fbox", blob(self.msg_fine_boxes))
             s.set("u_msg_rect", blob(self.msg_rects))
+            s.set("u_msg_pcell", blob(self.msg_pcells))
             s.set("u_msg_fcell", blob(self.msg_fine_cells))
             s.set("u_msg_off", blob(offs))
         if self.msg_boxes is None:

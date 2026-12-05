@@ -10,7 +10,7 @@ Notable changes to Digital Rain. Versions follow [semantic versioning](https://s
 - The release workflow has a shared `checks` job (tag against `version_info.txt` and `pyproject.toml`, lint, tests, fast checks) that gates both builds, so a failing check stops the Windows installer and the Mac disk image alike.
 - Dependabot checks the pip requirements and the pinned GitHub Actions weekly.
 - Pillow is a run-time requirement (`requirements/requirements.txt` and `requirements/requirements-mac.txt`), so the built saver, not only a source checkout, can decode large JPEGs at reduced size.
-- Keep clock over pictures (Message and clock page, on by default): the always-up clock stays readable while a picture is up, instead of being drawn over by it. Pictures leave a box around the clock alone.
+- Keep clock over pictures (Message and clock page, on by default): the always-up clock stays readable while a picture is up, instead of being drawn over by it. The picture goes on behind and around the letters, which are not dimmed by it.
 
 ### Changed
 
