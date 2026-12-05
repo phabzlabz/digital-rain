@@ -1279,8 +1279,8 @@ def analyse(path, max_size, detail, cell_px, detect=False):
         # sky and open background stay dark: flat bright background, or infinity on the depth map
         # black on a fitted wall is a building in shadow, not space
         walls = np.isin(found.labels, (surfaces.WALL_LEFT, surfaces.WALL_RIGHT))
-        space = surfaces._resize(space_mask(lum), h, w) * ~walls
-        flat = surfaces._resize(background / 255.0, h, w)
+        space = surfaces.resize(space_mask(lum), h, w) * ~walls
+        flat = surfaces.resize(background / 255.0, h, w)
         lo, hi = tune.grid_flat_far_lo, tune.grid_flat_far_hi
         if hi > lo:
             flat = flat * np.clip((hi - found.depth) / (hi - lo), 0.0, 1.0)
@@ -1291,7 +1291,7 @@ def analyse(path, max_size, detail, cell_px, detect=False):
             flat = flat * (1.0 - near)
         open_area = np.maximum(np.maximum(flat, space), surfaces.sky_mask(found))
         # grown up to the subject's edge, or a strip of false ground is left round it (and outlined)
-        open_area = surfaces.grow_open(open_area, surfaces._resize(np.clip(lum, 0.0, 1.0), h, w))
+        open_area = surfaces.grow_open(open_area, surfaces.resize(np.clip(lum, 0.0, 1.0), h, w))
         # open area is at infinity whatever the depth network made of it (it reads black space as
         # ground)
         found = found._replace(depth=found.depth * (1.0 - open_area))
@@ -1307,8 +1307,8 @@ def analyse(path, max_size, detail, cell_px, detect=False):
         if tune.grid_tone_res > max(h, w):
             found = surfaces.refine(found, tune.grid_tone_res)
             h, w = found.labels.shape
-            open_area = surfaces._resize(open_area, h, w)
-            near = None if near is None else surfaces._resize(near, h, w)
+            open_area = surfaces.resize(open_area, h, w)
+            near = None if near is None else surfaces.resize(near, h, w)
         if tune.grid_own > 0.0:
             ctone = surfaces.own_light_tone(
                 lum,

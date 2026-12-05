@@ -8,6 +8,7 @@ without pyobjc Core ML or the model, available() is False and the caller falls b
 """
 
 import os
+import threading
 
 import numpy as np
 
@@ -18,6 +19,7 @@ INPUT_SIZE = (518, 392)  # the model's fixed input, width and height
 ENV = "DIGITALRAIN_COREML_MODEL"
 
 _model = None
+_load_lock = threading.Lock()  # several views load the model at once
 
 
 def model_path():
@@ -43,6 +45,11 @@ def available():
 
 
 def _load():
+    with _load_lock:
+        return _load_locked()
+
+
+def _load_locked():
     global _model
     if _model is not None:
         return _model
@@ -94,7 +101,7 @@ def predict(rgb):
     from digital_rain import surfaces  # the shared resampler
 
     width, height = INPUT_SIZE
-    small = surfaces._resize(rgb.astype(np.float32), height, width)
+    small = surfaces.resize(rgb.astype(np.float32), height, width)
     bgra = np.empty((height, width, 4), np.uint8)
     bgra[..., 0] = np.clip(small[..., 2], 0, 255)
     bgra[..., 1] = np.clip(small[..., 1], 0, 255)

@@ -18,6 +18,7 @@ Python; a picture with no cache entry is drawn by the older vanishing-point and 
 
 import hashlib
 import os
+import threading
 from typing import NamedTuple
 
 import numpy as np
@@ -153,7 +154,8 @@ def _load_cached(path):
 def _store(path, disparity):
     os.makedirs(cache_dir(), exist_ok=True)
     target = cache_path(path)
-    temp = target + ".tmp.npz"
+    # unique per process and thread: several views write the same picture at once
+    temp = "%s.%d.%d.tmp.npz" % (target, os.getpid(), threading.get_ident())
     np.savez_compressed(temp, disparity=disparity.astype(np.float16))
     os.replace(temp, target)
 
@@ -169,7 +171,7 @@ def model_path():
     return None
 
 
-def _resize(plane, height, width):
+def resize(plane, height, width):
     """Resize a 2-D or 3-D float array (bilinear; area average first when shrinking by 2x or
     more, so thin lines do not alias)."""
     plane = np.asarray(plane, np.float32)
@@ -203,12 +205,12 @@ def estimate_disparity(rgb, model):
     session = onnxruntime.InferenceSession(
         model, options, providers=["CPUExecutionProvider"]
     )
-    x = _resize(rgb.astype(np.float32) / 255.0, MODEL_SIZE, MODEL_SIZE)
+    x = resize(rgb.astype(np.float32) / 255.0, MODEL_SIZE, MODEL_SIZE)
     x = ((x - MEAN) / STD).transpose(2, 0, 1)[None].astype(np.float32)
     out = session.run(None, {session.get_inputs()[0].name: x})[0][0]
     height, width = rgb.shape[:2]
     scale = DISPARITY_SIZE / max(height, width)
-    return _resize(out, max(8, round(height * scale)), max(8, round(width * scale)))
+    return resize(out, max(8, round(height * scale)), max(8, round(width * scale)))
 
 
 def lookup(path, pad=None):
@@ -272,7 +274,7 @@ def _estimate(rgb, backend):
         out = depth_coreml.predict(rgb)
         height, width = rgb.shape[:2]
         scale = DISPARITY_SIZE / max(height, width)
-        return _resize(out, max(8, round(height * scale)), max(8, round(width * scale)))
+        return resize(out, max(8, round(height * scale)), max(8, round(width * scale)))
     return estimate_disparity(rgb, model_path())
 
 
@@ -486,7 +488,7 @@ def detect(disparity, seed=0):
     disparity = np.asarray(disparity, np.float32)
     height, width = disparity.shape
     rng = np.random.default_rng(seed)
-    grid = _resize(disparity, PLANE_GRID, PLANE_GRID)
+    grid = resize(disparity, PLANE_GRID, PLANE_GRID)
     low, high = float(grid.min()), float(grid.max())
     scale = max(high - low, 1e-6)
     grid = (grid - low) / scale
@@ -713,7 +715,7 @@ def refine(detected, long_side):
     nh, nw = max(1, round(h * long_side / max(h, w))), max(1, round(w * long_side / max(h, w)))
     ys = np.minimum((np.arange(nh) * h) // nh, h - 1)
     xs = np.minimum((np.arange(nw) * w) // nw, w - 1)
-    depth = None if detected.depth is None else _resize(detected.depth, nh, nw)
+    depth = None if detected.depth is None else resize(detected.depth, nh, nw)
     return detected._replace(labels=detected.labels[ys][:, xs], depth=depth)
 
 
@@ -767,7 +769,7 @@ def own_light_tone(
     `near_contrast`, which the glyphs' own flicker would otherwise drown; what is right behind
     them is dimmed to `behind`, so a person darker than the wall behind them still stands out."""
     h, w = shape
-    small = _resize(np.clip(lum, 0.0, 1.0), h, w)
+    small = resize(np.clip(lum, 0.0, 1.0), h, w)
     subject = 1.0 - grow_open(open_mask, small)
     shade = _blur2(small * subject, max(h, w) * blur)
     lo, hi = np.percentile(shade[subject > 0.5] if (subject > 0.5).any() else shade, (2, 98))
@@ -813,7 +815,7 @@ def coarse_tone(lum, shape, blur=0.01, open_mask=None):
     (a dark photo still gets full light-against-shade contrast). `open_mask` (0..1, at `shape`) is
     open background such as sky: it counts as dark, so the sky carries no glyphs."""
     h, w = shape
-    small = _resize(np.clip(lum, 0.0, 1.0) * 255.0, h, w)
+    small = resize(np.clip(lum, 0.0, 1.0) * 255.0, h, w)
     if open_mask is not None:
         small = small * (1.0 - np.clip(open_mask, 0.0, 1.0))
     sigma = max(h, w) * blur
