@@ -20,6 +20,7 @@ import contextlib
 import hashlib
 import os
 import threading
+from collections import OrderedDict
 from typing import NamedTuple
 
 import numpy as np
@@ -158,7 +159,7 @@ def _store(path, disparity):
     # unique per process and thread: several views write the same picture at once
     temp = "%s.%d.%d.tmp.npz" % (target, os.getpid(), threading.get_ident())
     try:
-        np.savez_compressed(temp, disparity=disparity.astype(np.float16))
+        np.savez(temp, disparity=disparity.astype(np.float16))
         os.replace(temp, target)
     except BaseException:
         with contextlib.suppress(OSError):
@@ -200,17 +201,33 @@ def resize(plane, height, width):
     return top * (1 - fy) + bottom * fy
 
 
+_session = None
+_session_key = None
+_session_lock = threading.Lock()
+
+
+def _get_session(model):
+    """One onnxruntime session per model file, kept for the process: building it reloads the
+    27 MB model, which cost about as much as the inference itself for every picture."""
+    global _session, _session_key
+    import onnxruntime  # in requirements.txt; absent on macOS, which uses Core ML
+
+    with _session_lock:
+        if _session is None or _session_key != model:
+            options = onnxruntime.SessionOptions()
+            options.intra_op_num_threads = NETWORK_THREADS  # never compete with the render loop
+            options.inter_op_num_threads = 1
+            _session = onnxruntime.InferenceSession(
+                model, options, providers=["CPUExecutionProvider"]
+            )
+            _session_key = model
+        return _session
+
+
 def estimate_disparity(rgb, model):
     """Relative disparity (larger is nearer) of an RGB uint8 picture, at DISPARITY_SIZE on the
     long side. Needs onnxruntime; raises ImportError without it."""
-    import onnxruntime  # in requirements/requirements.txt; absent on macOS, which uses Core ML
-
-    options = onnxruntime.SessionOptions()
-    options.intra_op_num_threads = NETWORK_THREADS  # never compete with the render loop
-    options.inter_op_num_threads = 1
-    session = onnxruntime.InferenceSession(
-        model, options, providers=["CPUExecutionProvider"]
-    )
+    session = _get_session(model)
     x = resize(rgb.astype(np.float32) / 255.0, MODEL_SIZE, MODEL_SIZE)
     x = ((x - MEAN) / STD).transpose(2, 0, 1)[None].astype(np.float32)
     out = session.run(None, {session.get_inputs()[0].name: x})[0][0]
@@ -219,15 +236,37 @@ def estimate_disparity(rgb, model):
     return resize(out, max(8, round(height * scale)), max(8, round(width * scale)))
 
 
+_LOOKUP_KEEP = 8
+_lookups = OrderedDict()
+_lookups_lock = threading.Lock()
+
+
 def lookup(path, pad=None):
     """The detected surfaces of a picture from its cached disparity map, or None when there is
     none (yet). Never runs the network: the picture is then drawn by the older path rather than
     waiting. `pad` (plane, fill) -> plane widens the map the way the picture was widened; the
-    added sides have disparity 0, infinitely far, so they are open background."""
+    added sides have disparity 0, infinitely far, so they are open background.
+
+    The last few results are kept, keyed by path, modification time and padding, so showing a
+    picture again skips the five detect runs."""
+    try:
+        info = os.stat(path)
+    except OSError:
+        return None
+    key = (os.path.abspath(path), info.st_size, info.st_mtime_ns, pad)
+    with _lookups_lock:
+        if key in _lookups:
+            _lookups.move_to_end(key)
+            return _lookups[key]
     disparity = _load_cached(path)
     if disparity is None:
         return None
-    return detect_stable(disparity if pad is None else pad(disparity, 0.0))
+    found = detect_stable(disparity if pad is None else pad(disparity, 0.0))
+    with _lookups_lock:
+        _lookups[key] = found
+        while len(_lookups) > _LOOKUP_KEEP:
+            _lookups.popitem(last=False)
+    return found
 
 
 # the plane fit is random (RANSAC): on a borderline picture one draw fixes the vanishing point and
