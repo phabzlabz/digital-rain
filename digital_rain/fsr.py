@@ -250,6 +250,13 @@ class FSR:
         # (texture, framebuffer) for the EASU result, rebuilt when the output size changes
         self._mid = None
         self._mid_size = None
+        # uniform handles, and the values that never change, set once
+        self._easu_u = {k: self.easu[k] for k in ("u_src", "u_inSize", "u_outSize")}
+        self._rcas_u = {k: self.rcas[k] for k in ("u_src", "u_sharp")}
+        self._easu_u["u_src"].value = 0
+        self._rcas_u["u_src"].value = 0
+        self._easu_sizes = None
+        self._sharp = None
 
     def release(self):
         """Free the programs and the intermediate target."""
@@ -283,9 +290,11 @@ class FSR:
         mid_fbo.use()
         ctx.viewport = (0, 0, dst_size[0], dst_size[1])
         src_tex.use(0)
-        self.easu["u_src"].value = 0
-        self.easu["u_inSize"].value = (float(src_size[0]), float(src_size[1]))
-        self.easu["u_outSize"].value = (float(dst_size[0]), float(dst_size[1]))
+        sizes = (tuple(src_size), tuple(dst_size))
+        if sizes != self._easu_sizes:
+            self._easu_u["u_inSize"].value = (float(src_size[0]), float(src_size[1]))
+            self._easu_u["u_outSize"].value = (float(dst_size[0]), float(dst_size[1]))
+            self._easu_sizes = sizes
         self.vao_easu.render(moderngl.TRIANGLES, vertices=3)
         return mid_tex
 
@@ -295,8 +304,9 @@ class FSR:
         dst_fbo.use()
         self.ctx.viewport = (0, 0, dst_size[0], dst_size[1])
         mid_tex.use(0)
-        self.rcas["u_src"].value = 0
-        self.rcas["u_sharp"].value = float(2.0 ** (-sharpness))
+        if sharpness != self._sharp:
+            self._rcas_u["u_sharp"].value = float(2.0 ** (-sharpness))
+            self._sharp = sharpness
 
     def sharpen(self):
         self.vao_rcas.render(moderngl.TRIANGLES, vertices=3)
