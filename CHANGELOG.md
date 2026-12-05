@@ -22,6 +22,7 @@ Notable changes to Digital Rain. Versions follow [semantic versioning](https://s
 - The frame limiter sleeps through the whole gap, without spinning, when vsync paces the buffer swap (GPU renderer, one monitor, frame cap at the display's refresh rate).
 - Timed developer runs wait for the GPU, so the `render_median_ms` they report is the whole frame.
 - CI runs on pull requests and on pushes to `main` only, and a newer push cancels the run still going.
+- Settings pages reordered: fall direction and stutter moved to Motion and layout, the font moved to Look, and the Graphics and Pictures pages follow a tidier order.
 - The rain speed-up while a picture arrives and leaves (`image_rush`) now also works over the rain (classic picture mode). It only worked in the rain mode before, so the setting did nothing in the classic mode.
 - The wallpaper's glyph size follows the display scaling, as the saver's does, instead of growing with the screen height. On a 3440 x 1440 screen the glyphs were a third larger than the saver's.
 
