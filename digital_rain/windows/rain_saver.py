@@ -173,7 +173,9 @@ class FrameLimiter:
     def __init__(self):
         self.next = time.perf_counter()
 
-    def wait(self, fps):
+    def wait(self, fps, spin=True):
+        """Block until the next frame is due. With spin False (the swap is paced by vsync) it
+        sleeps the whole gap instead of spinning through the last millisecond."""
         step = 1.0 / fps
         self.next += step
         now = time.perf_counter()
@@ -182,6 +184,9 @@ class FrameLimiter:
         while True:
             left = self.next - time.perf_counter()
             if left <= 0:
+                break
+            if not spin:
+                time.sleep(left)
                 break
             if left > SPIN_WINDOW_SECS:
                 time.sleep(left - SLEEP_MARGIN_SECS)
@@ -404,6 +409,15 @@ class Session:
         self.t = 0.0
         self.running = True
 
+    def _vsync_paced(self):
+        """True when the buffer swap itself waits for the display (GL, one monitor, a cap at the
+        display's refresh rate), so the limiter need not spin to hit the frame time."""
+        return (
+            self.renderer.name == "gpu"
+            and len(self.mons) == 1
+            and self.fps_cap >= self.ac_fps - 0.5
+        )
+
     def _pick_fps_cap(self):
         cap = FPS_BATTERY if osapi.on_battery() else self.ac_fps
         cap = min(cap, float(self.cfg["frame_cap"]))
@@ -428,7 +442,7 @@ class Session:
 
     def tick(self):
         """One frame: pace, read input, draw, then the periodic checks."""
-        self.limiter.wait(self.fps_cap)
+        self.limiter.wait(self.fps_cap, spin=not self._vsync_paced())
         now = time.perf_counter()
         self.t = now - self.start
         dt = min(now - self.last, MAX_FRAME_DT)
