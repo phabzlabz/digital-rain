@@ -35,13 +35,22 @@ Both renderers are checked against the same golden frames (`tools/checks/golden/
 
 ## Settings
 
-Kept as Wallpaper Engine properties:
+The panel follows the saver's settings dialog: the same pages as header rows, the same order inside each page, and the saver's labels (`dialog_model.PAGES`, `PAGE_ROWS`, `LABELS`; `bake.py` reads them, and `tests/test_wallpaper_project.py` fails if they drift). Wallpaper Engine has no real sections, so each page header is a label-only text property (`group_look` and so on). Pages with no wallpaper counterpart, React to computer load and Pictures, are omitted (table below).
 
-`preset`, `direction`, `pulse`, `color`, `bloom`, `scanlines`, `interlace`, `vignette`, `flicker`, `grain_ink`, `speed`, `density`, `glyph_scale`, `trail_falloff`, `depth`. The list is `PROPERTIES` in `bake.py`, which generates `project.json`.
+| Panel group | Properties, in panel order |
+|---|---|
+| Look | `preset` (Film look), `direction`, `pulse` (Stutter), `color`, `bloom`, `scanlines`, `vignette`, `flicker`, `grain_ink`, `trail_falloff` (Trail length), `interlace`. The film looks fix the effects, so `color` to `interlace` show only for Custom. |
+| Motion and layout | `speed`, `density`, `glyph_scale` (Character size), `depth` |
+| Message and clock | `message` (Show in the rain), `clock_position`, `clock_layout`, `clock_font_size`, `clock_24h`, `message_text` (Your text), `message_position`, `message_font` (Letter font), `message_bold`, `message_italic`, `message_font_size`, `easter_egg` |
+| Graphics | `render_scale` (wallpaper-only) |
+
+Wording that differs from the saver, because the saver has no label for it: the font picker's bold, italic and size become their own rows here (Bold letters, Italic letters, Letter size). They are `LABEL_OVERRIDES` in `bake.py`. The saver's Keep clock on screen switch is the `clock_fixed` choice of Show in the rain here.
+
+The list is `CONTROLS` and `PANEL` in `bake.py`, which generates `project.json`.
 
 Wallpaper-only (`WALLPAPER_ONLY` in `bake.py`): `render_scale` (0.5 to 1.0). The scene and bloom render at that fraction of the canvas and the final pass stretches them, so it trades sharpness for GPU time. Glyphs keep their on-screen size.
 
-Message and clock: `message`, `message_text`, `clock_24h`, `clock_position`, `clock_layout`, `clock_font_size`, `message_position`, `message_font`, `message_font_size`, `message_bold`, `message_italic`. `src/message.js` ports `rain_message.py` (schedule, latch, change codes, mask layout) and draws the mask with a canvas font instead of pygame. The font settings (`message_font`, `message_font_size`, `message_bold`, `message_italic`) and the finer grid for sizes under 36 pt are ported; the family is looked up by name among the installed fonts and falls back to Courier New. With the message off, the shader's message path is compiled out; turning it on costs a longer first compile (about 5 s cold, then cached by the driver).
+Message and clock: `src/message.js` ports `rain_message.py` (schedule, latch, change codes, mask layout) and draws the mask with a canvas font instead of pygame. The font settings (`message_font`, `message_font_size`, `message_bold`, `message_italic`) and the finer grid for sizes under 36 pt are ported; the family is looked up by name among the installed fonts and falls back to Courier New. With the message off, the shader's message path is compiled out; turning it on costs a longer first compile (about 5 s cold, then cached by the driver).
 
 `easter_egg` (the film lines): formed by the rain like any message, through the same shader path, so they need no overlay canvas. `src/message.js` holds the schedule (`Schedule.state(t, fit)`), the place search (`compose`) and the clock layouts, mirroring `rain_message.py`. A line takes a segment clear of the fixed clock (`message_position`, random by default) and waits `EGG_RETRY` seconds when none fits.
 
