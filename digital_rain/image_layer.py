@@ -1631,7 +1631,7 @@ class ImageLayer:
         following = self._pic(self.number + 1)
         self._want(following)
         if following in self.staged or (following in self.jobs and self.jobs[following].done()):
-            self._ready(following)   # one upload step per frame while the current picture shows
+            self._ready(following)  # one upload step per frame while the current picture shows
         if self.gap > 0.0 and self.end < 0.0 and t >= self.started_at + self.period:
             # the rain takes the picture away, then rests until the next one
             self.end = t + rain_offset
@@ -1639,7 +1639,11 @@ class ImageLayer:
         mode = 2 if len(self.starts) == 2 else 1
         previous = self.starts[1] if mode == 2 else 0.0
         self.last_state = ImageState(
-            mode, self.number % 2, self.starts[0], previous, self.end,
+            mode,
+            self.number % 2,
+            self.starts[0],
+            previous,
+            self.end,
             self.previous_end if mode == 2 else -1.0,
         )
         return self.last_state
