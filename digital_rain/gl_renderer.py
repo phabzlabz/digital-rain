@@ -417,6 +417,8 @@ class GLRenderer:
         if self.fsr:
             self.uniforms["post"].apply(self.post_plans[0])
         self.bloom_on = any(float(look["bloom"]) > 0 for look in self.looks)
+        # the pyramid is only worth filling when a pyramid look has bloom (weights scale by it)
+        self.pyr_bloom_on = any(look["pyramid"] and float(look["bloom"]) > 0 for look in self.looks)
 
     def _mon_arrays(self):
         """Monitor rectangles and dpi at render resolution (glyphs keep their on-screen size
@@ -772,6 +774,7 @@ class GLRenderer:
             "u_grain": float(look["grain"]),
             "u_toe": float(look["toe"]),
             "u_pyr_on": 1 if (look["pyramid"] and self.pyr is not None) else 0,
+            "u_pyr_taps": 1 if bloom > 0 else 0,
             "u_wr": tuple(bloom * float(w) for w in look["glow_r"]),
             "u_wg": tuple(bloom * float(w) for w in look["glow_g"]),
             "u_lcore": float(look["lead_core"]),
@@ -1059,7 +1062,7 @@ class GLRenderer:
     def _bloom(self):
         """The bloom pyramid, and the older two-level blur for looks that use it."""
         ctx = self.ctx
-        if self.pyr is not None:
+        if self.pyr is not None and self.pyr_bloom_on:
             ctx.disable(moderngl.BLEND)
             self._pyramid()
         if not (self.bloom_on and self.legacy_bloom):

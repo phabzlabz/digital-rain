@@ -25,6 +25,7 @@ uniform sampler2D u_pyr4;
 uniform vec4 u_wr;         // pyramid weights on brightness (R)
 uniform vec4 u_wg;         // pyramid weights on the leader flag (G)
 uniform int u_pyr_on;
+uniform int u_pyr_taps;   // 0: bloom is off, the pyramid is not filled and not read
 uniform float u_lcore;     // leader core widening
 uniform float u_lglow;     // share of the leader halo painted as cursor-coloured light (0: off)
 uniform float u_lcap;      // cap on the leader halo light (0: off)
@@ -50,8 +51,11 @@ void main() {
         // Bloom pyramid and halation summed into brightness, then the palette; the leader
         // core is the cursor colour itself.
         vec3 s = texture(u_scene, uv).rgb;
-        vec3 p1 = texture(u_pyr1, uv).rgb, p2 = texture(u_pyr2, uv).rgb;
-        vec3 p3 = texture(u_pyr3, uv).rgb, p4 = texture(u_pyr4, uv).rgb;
+        vec3 p1 = vec3(0.0), p2 = vec3(0.0), p3 = vec3(0.0), p4 = vec3(0.0);
+        if (u_pyr_taps == 1) {
+            p1 = texture(u_pyr1, uv).rgb; p2 = texture(u_pyr2, uv).rgb;
+            p3 = texture(u_pyr3, uv).rgb; p4 = texture(u_pyr4, uv).rgb;
+        }
         float x = s.r + dot(u_wr, vec4(p1.r, p2.r, p3.r, p4.r))
                       + dot(u_wg, vec4(p1.g, p2.g, p3.g, p4.g))
                       - hash12(gl_FragCoord.xy + u_seed) * u_grain;
