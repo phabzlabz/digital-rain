@@ -11,6 +11,7 @@ import surfaces
 def test_concurrent_stores_leave_one_intact_file_and_no_temp(tmp_path, monkeypatch):
     monkeypatch.setenv(surfaces.CACHE_ENV, str(tmp_path / "cache"))
     picture = str(tmp_path / "a.jpg")
+    open(picture, "wb").close()
     disparity = np.linspace(0, 1, 64, dtype=np.float32).reshape(8, 8)
     errors = []
 
