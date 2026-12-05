@@ -832,7 +832,7 @@ class Model:
             title="Custom effects · shared by all monitors",
             strong="",
             customise=False,
-            note="Only Colour can differ per monitor. "
+            note="Only Colour in this box can differ per monitor. "
             "Changes to the other effects apply everywhere.",
         )
 

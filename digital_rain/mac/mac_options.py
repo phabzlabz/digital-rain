@@ -27,11 +27,11 @@ TAB_TOP = 50  # tab view height above its page (tab strip and insets)
 # The footer status line, between Reset and Cancel: (x, y, width, height).
 STATUS_FRAME = (16 + 158, 6, WIN_W - 2 * 16 - 370, FOOTER_H - 10)
 MARGIN = 16
-LABEL_W = 190  # row labels: the longest (Upscaling (AMD FSR 1.0)) on one line
+LABEL_W = 190  # row labels: the longest, Upscaling, on one line
 ROW_GAP = 10
 
 # Tab titles on the Mac: one word each, because the native tab strip gives each
-# of the 8 tabs an equal share of the sheet width and truncates longer titles.
+# of the 6 tabs an equal share of the sheet width and truncates longer titles.
 # Keyed by page; a page missing here uses dialog_model.PAGE_TITLES.
 MAC_TAB_TITLES = {
     "look": "Look",
