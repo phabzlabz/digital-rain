@@ -8,8 +8,8 @@ Digital Rain is a free screensaver that recreates the falling code of The Matrix
 
 | Download | For |
 |---|---|
-| [`DigitalRain-Setup.exe`](https://github.com/phabzlabz/digital-rain/releases/latest/download/DigitalRain-Setup.exe) | Windows 10 and 11 |
-| [`DigitalRain.dmg`](https://github.com/phabzlabz/digital-rain/releases/latest/download/DigitalRain.dmg) | macOS 12 or later, signed ad hoc and not notarised |
+| [`DigitalRain-Setup.exe`](https://github.com/phabzlabz/digital-rain/releases/latest/download/DigitalRain-Setup.exe) | Windows 10 and 11 (about 55 MB) |
+| [`DigitalRain.dmg`](https://github.com/phabzlabz/digital-rain/releases/latest/download/DigitalRain.dmg) | macOS 12 or later (about 104 MB), signed ad hoc and not notarised |
 
 > [!NOTE]
 > The installer isn't code-signed and the Mac saver isn't notarised, so Windows or macOS may ask you to allow them. [Install](#install) says how.
@@ -68,7 +68,7 @@ gh attestation verify DigitalRain-Setup.exe -R phabzlabz/digital-rain
 
 </details>
 
-Updating, uninstalling, multiple monitors and troubleshooting are covered in [Installing and uninstalling](https://phabzlabz.github.io/digital-rain/installing-and-uninstalling.html).
+If the saver misbehaves on Windows, it writes a log to `%APPDATA%\DigitalRain\logs\saver.log`. Updating, uninstalling, multiple monitors and troubleshooting are covered in [Installing and uninstalling](https://phabzlabz.github.io/digital-rain/installing-and-uninstalling.html).
 
 ## Build from source
 
