@@ -116,14 +116,12 @@ IDLE_FPS = 4  # tick rate of a superseded full-screen view
 SCREEN_CHECK_SECS = 0.25  # how often a view re-reads its window's screen
 IDLE_RELEASE_SECS = 30.0  # a view superseded this long frees its renderer
 GEOMETRY_LOG_LIMIT = 6  # window and frame-size lines logged per view
-BATTERY_FPS = 30
 # The animation timer ticks this many times per frame and a tick draws only once a frame's time
 # has passed since the last drawn frame. flushBuffer waits for the GPU, so a frame that runs past
 # its slot made a plain 1/fps timer skip a whole tick: the saver settled at half the frame rate
 # with the GPU idle a third of the time, too idle to clock up. With finer ticks the next frame
 # starts at once after a slow one.
 TIMER_SUBSTEPS = 8
-POWER_CHECK_SECS = 5.0
 HEARTBEAT_SECS = 10.0
 STOP_NOTE = "com.apple.screensaver.willstop"
 NOTES = (STOP_NOTE, "com.apple.screensaver.didstart", "com.apple.screensaver.didstop")
@@ -184,7 +182,7 @@ def _environment_report():
     osapi.log(
         f"mac_saver: latin font {glyphs.LATIN_FONT} "
         f"exists={os.path.exists(glyphs.LATIN_FONT)}; "
-        f"cjk fonts found: {[p for p in glyphs.JP_FONTS if os.path.exists(p)][:2]}"
+        f"cjk fonts found: {[p for p in osapi.CJK_FONTS if os.path.exists(p)][:2]}"
     )
     mons = osapi.list_monitors()
     osapi.log(
@@ -345,13 +343,33 @@ class _Saver:
         self.geom_logs = 0
         self.reload = False  # settings changed: reload them on the next frame
         self.color_done = False  # apply_srgb has run (once per view, with a window)
-        _all_savers.append(self)
-        if not preview:
-            _full_views.append(self)
+        self.registered = False
+        self.register()
         try:
             self._make_gl_view()
         except Exception:  # a view that cannot get a GL surface stays black
             self._fail("GL view")
+
+    def register(self):
+        """Put this view on the process-wide lists (idempotent)."""
+        if not self.registered:
+            self.registered = True
+            _all_savers.append(self)
+            if not self.preview:
+                _full_views.append(self)
+
+    def unregister(self):
+        """Take this view off the process-wide lists and free its renderer, once macOS has
+        removed it: the lists would otherwise keep every view ever made alive."""
+        self.stopped = True
+        self._close_renderer()
+        if self.registered:
+            self.registered = False
+            if self in _all_savers:
+                _all_savers.remove(self)
+            if self in _full_views:
+                _full_views.remove(self)
+            osapi.log(f"mac_saver: {self.tag()}: released ({len(_all_savers)} views left)")
 
     def tag(self):
         return f"view {self.idx}{' (preview)' if self.preview else ''}"
@@ -371,9 +389,11 @@ class _Saver:
         )
         pf = None
         self.hdr = None
+        hdr_setting = "n/a (preview)"
         if not self.preview:  # EDR: float16 surface, extended linear sRGB (1.0 = SDR white)
             try:
-                if load_settings_source()[0]["hdr"] == "auto":
+                hdr_setting = load_settings_source()[0]["hdr"]
+                if hdr_setting == "auto":
                     self.hdr = osapi.hdr_info(self.view)
             except Exception:
                 osapi.log(f"mac_saver: {self.tag()}: hdr check failed\n" + traceback.format_exc())
@@ -411,6 +431,11 @@ class _Saver:
         gv.setAutoresizingMask_(NSViewWidthSizable | NSViewHeightSizable)
         self.view.addSubview_(gv)
         self.glview = gv
+        if hdr_setting == "auto" and not self.hdr:
+            osapi.log(
+                f"mac_saver: {self.tag()}: settings hdr=auto but the surface is SDR "
+                "(the display reports no HDR, or the float pixel format or EDR layer failed)"
+            )
         try:  # the ScreenSaverView timer paces frames; never block on vsync
             gv.openGLContext().setValues_forParameter_([0], SWAP_INTERVAL_PARAM)
         except Exception as exc:
@@ -497,7 +522,16 @@ class _Saver:
 
         pygame.font.init()
         t0 = time.perf_counter()
-        self.renderer = GLRenderer([mon], self.cfg, (0, 0), (pw, ph), hdr=self.hdr)
+        try:
+            self.renderer = GLRenderer([mon], self.cfg, (0, 0), (pw, ph), hdr=self.hdr)
+        except Exception:
+            # No software fallback on the Mac: SoftRenderer draws into a pygame surface and
+            # nothing here could show that surface in the view.
+            osapi.log(
+                f"mac_saver: {self.tag()}: GLRenderer FAILED, no software fallback on the Mac; "
+                "the view stays black\n" + traceback.format_exc()
+            )
+            raise
         self.size = (pw, ph)
         info = self.renderer.ctx.info
         osapi.log(
@@ -532,13 +566,13 @@ class _Saver:
 
     def _pick_fps(self, force=False):
         now = time.perf_counter()
-        if not force and now - self.last_pow < POWER_CHECK_SECS:
+        if not force and now - self.last_pow < osapi.POWER_CHECK_SECS:
             return
         self.last_pow = now
         if self.preview:
             fps = PREVIEW_FPS
         else:
-            fps = BATTERY_FPS if osapi.on_battery() else osapi.max_refresh_rate()
+            fps = osapi.BATTERY_FPS if osapi.on_battery() else osapi.max_refresh_rate()
         if fps != self.fps:
             self.fps = fps
             self.view.setAnimationTimeInterval_(1.0 / (fps * TIMER_SUBSTEPS))
@@ -692,7 +726,7 @@ class _Saver:
         now = time.perf_counter()
         if self.t0 is None:
             self.t0 = self.last = now
-        t, dt, self.last = now - self.t0, min(now - self.last, 0.1), now
+        t, dt, self.last = now - self.t0, min(now - self.last, osapi.MAX_FRAME_DT), now
         self.renderer.render(t, dt, self.frame)
         if self.shot_path:
             path, self.shot_path = self.shot_path, None
@@ -776,11 +810,39 @@ class DigitalRainView(ScreenSaverView):
             f"mac_saver: {self.mr.tag()}: init frame "
             f"{frame.size.width:.0f}x{frame.size.height:.0f} pt"
         )
-        self.setAnimationTimeInterval_(1.0 / (PREVIEW_FPS if is_preview else 60))
+        self.setAnimationTimeInterval_(1.0 / (PREVIEW_FPS if is_preview else osapi.MAX_FPS))
+        self.observing = False
+        self._observe()
+        return self
+
+    def _observe(self):
+        if self.observing:
+            return
+        self.observing = True
         center = NSDistributedNotificationCenter.defaultCenter()
         for name in NOTES + (mac_settings.CHANGED_NOTE,):
             center.addObserver_selector_name_object_(self, "digitalRainNotified:", name, None)
-        return self
+
+    def _release(self):
+        """Drop the notification observers and the saver's process-wide list entries."""
+        if getattr(self, "observing", False):
+            self.observing = False
+            NSDistributedNotificationCenter.defaultCenter().removeObserver_(self)
+        mr = getattr(self, "mr", None)
+        if mr is not None:
+            try:
+                mr.unregister()
+            except Exception:
+                osapi.log("mac_saver: release FAILED
+" + traceback.format_exc())
+
+    def removeFromSuperview(self):
+        objc.super(DigitalRainView, self).removeFromSuperview()
+        self._release()
+
+    def dealloc(self):
+        self._release()
+        objc.super(DigitalRainView, self).dealloc()
 
     def startAnimation(self):
         objc.super(DigitalRainView, self).startAnimation()
@@ -794,6 +856,9 @@ class DigitalRainView(ScreenSaverView):
         objc.super(DigitalRainView, self).viewDidMoveToWindow()
         mr = getattr(self, "mr", None)
         if mr is not None:  # None during initWithFrame:isPreview:, before _Saver exists
+            if self.window() is not None:  # back in a window after a removeFromSuperview
+                self._observe()
+                mr.register()
             mr.moved_to_window()
 
     def setFrameSize_(self, size):

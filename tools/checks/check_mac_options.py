@@ -866,6 +866,13 @@ def check_saver_hooks():
         saver.cfg is None and saver.renderer is None and renderer.closed == 1 and not saver.reload,
         "saver: request_reload then tick did not reload",
     )
+    expect(saver in mac_saver._all_savers, "saver: not on the process-wide list")
+    saver.unregister()
+    expect(
+        saver not in mac_saver._all_savers and saver not in mac_saver._full_views,
+        "saver: unregister left it on the process-wide lists",
+    )
+    saver.unregister()  # twice is fine
     saver.stopped = True
     saver.request_reload()
     saver.tick()
