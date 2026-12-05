@@ -31,7 +31,7 @@ from digital_rain.settings import (
     monitor_cfg,
 )
 
-MAX_MON = 8
+MAX_MON = osapi.MAX_MONITORS
 MSG_HOLD = 0.95  # brightness a letter cell holds once the first stream lands on it
 # pale cursor tint of a latched letter (the leader channel; the film presets amplify it)
 MSG_WHITE = 0.3

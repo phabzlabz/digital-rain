@@ -17,7 +17,15 @@ anything the saver itself writes goes under state_dir() (its container).
 
 import sys
 
-from digital_rain.osapi.common import monitor_signature, virtual_bounds  # noqa: F401
+from digital_rain.osapi.common import (  # noqa: F401
+    BATTERY_FPS,
+    MAX_FPS,
+    MAX_FRAME_DT,
+    MAX_MONITORS,
+    POWER_CHECK_SECS,
+    monitor_signature,
+    virtual_bounds,
+)
 
 # Every platform module defines all of these (tools/check.py checks it).
 INTERFACE = (

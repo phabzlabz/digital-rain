@@ -1,6 +1,7 @@
 """Windows side of osapi: thin ctypes wrappers around the Win32 bits a
 screensaver needs. Import `osapi`, not this module."""
 
+import contextlib
 import ctypes
 import os
 import sys
@@ -540,10 +541,8 @@ def log(msg):
     """One diagnostic line to stderr and the log file. Never raises. The .scr has no
     console, so the file is the only trace it leaves."""
     text = str(msg)
-    try:
+    with contextlib.suppress(Exception):
         print(text, file=sys.stderr)
-    except Exception:
-        pass
     try:
         path = log_path()
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -553,8 +552,7 @@ def log(msg):
         except OSError:
             pass
         with open(path, "a", encoding="utf-8") as fh:
-            fh.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} [pid {os.getpid()}] {text}
-")
+            fh.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} [pid {os.getpid()}] {text}\n")
     except Exception:
         pass
 
