@@ -4,6 +4,7 @@ screensaver needs. Import `osapi`, not this module."""
 import ctypes
 import os
 import sys
+import time
 from ctypes import wintypes
 
 from digital_rain.osapi.common import APP_NAME, clamp_dpi, dedupe_ids, valid_refresh_rate
@@ -528,14 +529,34 @@ def state_dir():
     return os.path.join(_appdata(), APP_NAME)
 
 
-def log(msg):
-    """Diagnostics go to stderr on Windows (the Mac saver also needs syslog and a file)."""
-    print(msg, file=sys.stderr)
+_LOG_MAX_BYTES = 500_000  # past this size the file moves to saver.log.1 (one old copy kept)
 
 
 def log_path():
-    """None: Windows keeps no log file."""
-    return None
+    return os.path.join(state_dir(), "logs", "saver.log")
+
+
+def log(msg):
+    """One diagnostic line to stderr and the log file. Never raises. The .scr has no
+    console, so the file is the only trace it leaves."""
+    text = str(msg)
+    try:
+        print(text, file=sys.stderr)
+    except Exception:
+        pass
+    try:
+        path = log_path()
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        try:
+            if os.path.getsize(path) > _LOG_MAX_BYTES:
+                os.replace(path, path + ".1")
+        except OSError:
+            pass
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} [pid {os.getpid()}] {text}
+")
+    except Exception:
+        pass
 
 
 LATIN_FONT = r"C:\Windows\Fonts\courbd.ttf"  # Courier New Bold

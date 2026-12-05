@@ -17,7 +17,7 @@ import moderngl
 import numpy as np
 import pygame
 
-from digital_rain import glyphs, image_layer, live_load, looks, rain_message
+from digital_rain import glyphs, image_layer, live_load, looks, osapi, rain_message
 from digital_rain.fsr import FSR
 from digital_rain.resources import shader
 from digital_rain.settings import (
@@ -323,7 +323,7 @@ class GLRenderer:
             self.images = image_layer.ImageLayer(self.ctx, folder, cfg=self.cfg)
         # a bad image folder must never stop the saver
         except (OSError, ValueError) as exc:
-            print("image layer off:", exc)
+            osapi.log(f"image layer off: {exc}")
             return
         # the depth field keeps its far glyphs at least detail_min_px thick on the smallest
         # rain cell
@@ -652,7 +652,7 @@ class GLRenderer:
         try:
             state = self.images.update(t, rain_off)
         except Exception as exc:  # a bad picture must never stop the saver
-            print("image layer off:", exc)
+            osapi.log(f"image layer off: {exc}")
             self.images.close()
             self.images = None
             scene.set("u_img_on", 0)

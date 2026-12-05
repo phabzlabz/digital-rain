@@ -27,7 +27,7 @@ import moderngl
 import numpy as np
 import pygame
 
-from digital_rain import resources, surfaces
+from digital_rain import osapi, resources, surfaces
 
 IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
 # Limits of the walk through subfolders (image_subfolders): the listing runs before the first
@@ -1310,7 +1310,7 @@ def _detect_surfaces(path, pad=False):
     try:
         return surfaces.lookup(path, pad_sides if pad else None)
     except Exception as exc:
-        print("image layer: no surfaces for %s (%s)" % (os.path.basename(path), exc))
+        osapi.log("image layer: no surfaces for %s (%s)" % (os.path.basename(path), exc))
         return None
 
 
@@ -1509,7 +1509,7 @@ class ImageLayer:
                     surfaces.fill_cache(self.files[pic], self._load_for_depth)
                 except Exception as exc:  # one bad picture must not stop the rest
                     name = os.path.basename(self.files[pic])
-                    print("image layer: no depth for %s (%s)" % (name, exc))
+                    osapi.log("image layer: no depth for %s (%s)" % (name, exc))
                 self.depth_done.add(pic)
         finally:
             # nothing more is coming: no preparation waits any longer
@@ -1658,12 +1658,12 @@ class ImageLayer:
         """Picture `pic` cannot be used: skip it from now on. The layer is dead when none is
         left."""
         self.bad.add(pic)
-        print("image layer: skipping %s (%s)" % (os.path.basename(self.files[pic]), exc))
+        osapi.log("image layer: skipping %s (%s)" % (os.path.basename(self.files[pic]), exc))
         # the pictures already shown stay; the rest of the order is planned again
         self.order = self.order[: self.number + 1]
         if len(self.bad) >= len(self.files):
             self.dead = True
-            print("image layer off: no usable pictures")
+            osapi.log("image layer off: no usable pictures")
 
     def _pic(self, number):
         """Picture index of image `number`: in sequence, or shuffled a round at a time (no

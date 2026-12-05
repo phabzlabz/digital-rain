@@ -209,8 +209,12 @@ def _is_number(val):
 
 
 def _clamp(key, val):
+    """val limited to RANGES[key]; _REJECT for a number too big for a float."""
     lo, hi = RANGES[key]
-    return min(hi, max(lo, float(val)))
+    try:
+        return min(hi, max(lo, float(val)))
+    except OverflowError:
+        return _REJECT
 
 
 def clean_monitors(raw):
@@ -234,7 +238,9 @@ def clean_monitors(raw):
         for key in ("speed", "density"):
             val = ent.get(key)
             if _is_number(val):
-                new[key] = _clamp(key, val)
+                num = _clamp(key, val)
+                if num is not _REJECT:
+                    new[key] = num
         val = ent.get("depth")
         if isinstance(val, bool):
             new["depth"] = val

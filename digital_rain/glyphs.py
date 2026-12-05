@@ -119,7 +119,7 @@ def resurrection_set(square=False):
                 _res_decode(os.path.join(folder, RES_GLINT_ATLAS)),
             )
         except (OSError, ValueError, pygame.error) as exc:
-            print(f"resurrections atlas unavailable ({exc}); using the classic glyph set")
+            osapi.log(f"resurrections atlas unavailable ({exc}); using the classic glyph set")
             _RES_CACHE["tiles"] = None
     tiles = _RES_CACHE["tiles"]
     if tiles is None:
