@@ -70,22 +70,23 @@ PAGE_TITLES = {
 # Look and Message and clock were worded first; the other pages copy their style.
 PAGE_DESCRIPTIONS = {
     "look": "How the rain looks on {scope}. Pick a preset, or Custom to tune every effect.",
-    "motion": "How fast and how thickly the rain falls, and how big the characters are.",
+    "motion": "Which way the rain falls, how fast and how thickly, and how big the characters are.",
     "message": "Spell out the time or your own text in the rain.",
     "live": "The harder the computer works, the faster or thicker the rain.",
-    "rendering": "How the rain is drawn: graphics card, HDR, upscaling and font.",
+    "rendering": "How the rain is drawn: graphics card, frame rate, upscaling and HDR.",
     "images": "Pictures from a folder of yours, formed by the rain one after another.",
 }
 # Rows of each page: (key, control).
 PAGE_ROWS = {
     "look": [
         ("preset", "cards"),
-        ("direction", "segmented"),
-        ("pulse", "switch"),
         ("effects", "box"),
+        ("font_path", "font"),
     ],
     "motion": [
+        ("direction", "segmented"),
         ("speed", "slider"),
+        ("pulse", "switch"),
         ("density", "slider"),
         ("glyph_scale", "slider"),
         ("depth", "switch"),
@@ -110,21 +111,20 @@ PAGE_ROWS = {
     ],
     "rendering": [
         ("renderer", "segmented"),
-        ("hdr", "segmented"),
-        ("hdr_peak", "slider"),
         ("frame_cap", "slider"),
         ("upscaling", "dropdown"),
         ("sharpness", "slider"),
-        ("font_path", "font"),
+        ("hdr", "segmented"),
+        ("hdr_peak", "slider"),
     ],
     "images": [
         ("image_dir", "folder"),
         ("image_subfolders", "switch"),
-        ("image_mode", "segmented"),
         ("image_order", "segmented"),
+        ("image_mode", "segmented"),
+        ("image_detail", "slider"),
         ("image_period", "slider"),
         ("image_gap", "slider"),
-        ("image_detail", "slider"),
         ("image_rush", "slider"),
     ],
 }
