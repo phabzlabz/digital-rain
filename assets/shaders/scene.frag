@@ -1399,6 +1399,8 @@ void main() {
     }
     vec2 p = vec2(gl_FragCoord.x, u_res.y - gl_FragCoord.y);
     vec3 c = vec3(0.0);
+    bool have_gv = false;   // grid mode: this pixel's reveal, fetched once and reused below
+    vec2 px_gv = vec2(0.0);
     for (int m = 0; m < u_nmon; m++) {
         vec4 r = u_mon[m];
         if (p.x >= r.x && p.x < r.x + r.z && p.y >= r.y && p.y < r.y + r.w) {
@@ -1408,6 +1410,8 @@ void main() {
             if (u_img_on != 0 && u_img_grid == 1 && u_film == 1 && u_dirmode == 0) {
                 vec2 gv = image_reveal_a(mp, r.zw, u_dpi[m], m, g_mig_age);
                 g_mig_rv = gv;
+                px_gv = gv;
+                have_gv = true;
                 g_mig_by = g_rev_byhead;
                 gk = mix(1.0, u_img_gback, min(gv.x + gv.y, 1.0));
             }
@@ -1449,7 +1453,7 @@ void main() {
                 else c += ml;
             }
             if (u_img_on != 0 && u_img_grid == 1 && u_film == 1 && u_dirmode == 0 && u_img_gpart.x > 0.0) {
-                vec2 pgv = image_reveal(mp, r.zw, u_dpi[m], m);
+                vec2 pgv = have_gv ? px_gv : image_reveal(mp, r.zw, u_dpi[m], m);
                 float pb = pgv.x + pgv.y > 0.0 ? grid_particles(mp, u_dpi[m], r.zw, pgv.x > 0.0) : 0.0;
                 c.r = c.r + pb - c.r * pb;
                 c.g = max(c.g, 0.6 * pb);
@@ -1469,7 +1473,7 @@ void main() {
         for (int m = 0; m < u_nmon; m++) {
             vec4 r = u_mon[m];
             if (p.x >= r.x && p.x < r.x + r.z && p.y >= r.y && p.y < r.y + r.w) {
-                vec2 iv = image_reveal(p - r.xy, r.zw, u_dpi[m], m);
+                vec2 iv = have_gv ? px_gv : image_reveal(p - r.xy, r.zw, u_dpi[m], m);
                 o_col = vec4(c.rg, iv);
                 return;
             }
