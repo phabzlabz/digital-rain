@@ -1,5 +1,6 @@
 """Glyph set and font loading shared by both renderers."""
 
+import functools
 import glob
 import os
 import statistics
@@ -331,6 +332,7 @@ def font_file(family, bold=False, italic=False):
     return None
 
 
+@functools.lru_cache(maxsize=16)
 def text_font(size, family="", bold=True, italic=False):
     """The message font at `size` px, for the rain message, the clock and the typed
     on-screen messages: the family chosen in the OS font picker, else (empty or not
