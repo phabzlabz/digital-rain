@@ -10,6 +10,7 @@ Notable changes to Digital Rain. Versions follow [semantic versioning](https://s
 - The release workflow has a shared `checks` job (tag against `version_info.txt` and `pyproject.toml`, lint, tests, fast checks) that gates both builds, so a failing check stops the Windows installer and the Mac disk image alike.
 - Dependabot checks the pip requirements and the pinned GitHub Actions weekly.
 - Pillow is a run-time requirement (`requirements/requirements.txt` and `requirements/requirements-mac.txt`), so the built saver, not only a source checkout, can decode large JPEGs at reduced size.
+- Keep clock over pictures (Message and clock page, on by default): the always-up clock stays readable while a picture is up, instead of being drawn over by it. Pictures leave a box around the clock alone.
 
 ### Changed
 
@@ -21,6 +22,8 @@ Notable changes to Digital Rain. Versions follow [semantic versioning](https://s
 - The frame limiter sleeps through the whole gap, without spinning, when vsync paces the buffer swap (GPU renderer, one monitor, frame cap at the display's refresh rate).
 - Timed developer runs wait for the GPU, so the `render_median_ms` they report is the whole frame.
 - CI runs on pull requests and on pushes to `main` only, and a newer push cancels the run still going.
+- The rain speed-up while a picture arrives and leaves (`image_rush`) now also works over the rain (classic picture mode). It only worked in the rain mode before, so the setting did nothing in the classic mode.
+- The wallpaper's glyph size follows the display scaling, as the saver's does, instead of growing with the screen height. On a 3440 x 1440 screen the glyphs were a third larger than the saver's.
 
 ### Fixed
 
@@ -32,6 +35,7 @@ Notable changes to Digital Rain. Versions follow [semantic versioning](https://s
 - The textures of pictures that were still uploading are freed when the saver closes.
 - The Mac saver releases its views and notification observers when macOS drops them, and logs a GL failure and an HDR mismatch instead of failing silently.
 - Several views or monitors writing the same cached depth map at once no longer share a temporary file, and on the Mac Core ML loads the model under a lock.
+- The full-screen saver window is sized to the whole screen while it is still hidden, so the bottom strip of the screen, where the taskbar sits, is drawn from the first frame.
 
 ## 2.0.0
 

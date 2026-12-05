@@ -30,6 +30,8 @@ uniform vec4 u_cycle;                  // glyph period, sequential, sync fractio
 uniform float u_ptime;                 // pulse clock (on the rain clock)
 uniform float u_rain_time;             // elapsed time warped by the live speed factor
 uniform float u_live_density;          // live density factor (1 = all rain)
+uniform vec4 u_msg_rect[%(MAX_MON)d];
+uniform int u_msg_keep;                // 1: the always-up clock stays clear of pictures
 uniform int u_msg_on;                  // rain message active this frame
 uniform vec2 u_msg_t;                  // reveal_start, hide_start
 uniform int u_msg_n;                   // message cycle index (jitter seed)
@@ -1307,6 +1309,16 @@ float grid_particles(vec2 mp, float dpi, vec2 ms, bool useA) {
 // Cells light from a reveal front that steps one fine cell at a time (the main grid's reveal timing, a
 // jitter per fine lane) and go out with the deletion front. The always-up clock after a minute change
 // keeps the cells that stay, lights the new ones as the front reaches them and drops the old ones then.
+// The always-up clock's pixel rectangle, 12 px wider all round: pictures leave it alone
+// while the clock is kept over them (u_msg_keep).
+bool clock_zone(vec2 mp, vec2 ms, int mi) {
+    if (u_msg_keep == 0 || u_msg_on != 1) return false;
+    vec4 r = u_msg_rect[mi];
+    if (r.z <= 0.0) return false;
+    return mp.x >= r.x - 12.0 && mp.x < r.x + r.z + 12.0
+        && mp.y >= r.y - 12.0 && mp.y < r.y + r.w + 12.0;
+}
+
 vec3 msg_fine(vec2 mp, vec2 ms, int mi) {
     vec4 box = u_msg_fbox[mi];
     vec2 cell = u_msg_fcell[mi];
@@ -1407,7 +1419,8 @@ void main() {
             vec2 mp = p - r.xy;
             // grid mode: the depth layers' rain steps back where the picture is revealed
             float gk = 1.0;
-            if (u_img_on != 0 && u_img_grid == 1 && u_film == 1 && u_dirmode == 0) {
+            bool czone = u_img_on != 0 && clock_zone(mp, r.zw, m);
+            if (!czone && u_img_on != 0 && u_img_grid == 1 && u_film == 1 && u_dirmode == 0) {
                 vec2 gv = image_reveal_a(mp, r.zw, u_dpi[m], m, g_mig_age);
                 g_mig_rv = gv;
                 px_gv = gv;
@@ -1416,7 +1429,7 @@ void main() {
                 gk = mix(1.0, u_img_gback, min(gv.x + gv.y, 1.0));
             }
             if (STAGE == 2) {   // the grid picture passes alone, screened onto the rain by the blend
-                if (u_img_on != 0 && u_img_grid == 1 && u_img_gscale.y < 1.0 && u_film == 1 && u_dirmode == 0) {
+                if (!czone && u_img_on != 0 && u_img_grid == 1 && u_img_gscale.y < 1.0 && u_film == 1 && u_dirmode == 0) {
                     if (u_img_gdepth > 0.5) {   // one picture pass per depth class, each at its own cell size
                         {
                             vec3 l = min(layer_color(u_rip_lay, mp, r.zw, u_dpi[m], m, u_img_gs1, -2), vec3(1.0));
@@ -1452,13 +1465,13 @@ void main() {
                 if (u_film == 1) c = c + ml - c * ml;
                 else c += ml;
             }
-            if (u_img_on != 0 && u_img_grid == 1 && u_film == 1 && u_dirmode == 0 && u_img_gpart.x > 0.0) {
+            if (!czone && u_img_on != 0 && u_img_grid == 1 && u_film == 1 && u_dirmode == 0 && u_img_gpart.x > 0.0) {
                 vec2 pgv = have_gv ? px_gv : image_reveal(mp, r.zw, u_dpi[m], m);
                 float pb = pgv.x + pgv.y > 0.0 ? grid_particles(mp, u_dpi[m], r.zw, pgv.x > 0.0) : 0.0;
                 c.r = c.r + pb - c.r * pb;
                 c.g = max(c.g, 0.6 * pb);
             }
-            if (u_img_on != 0 && u_img_grid == 0 && u_film == 1 && u_dirmode == 0) {
+            if (!czone && u_img_on != 0 && u_img_grid == 0 && u_film == 1 && u_dirmode == 0) {
                 vec2 ig = img_glyphs(mp, r.zw, u_dpi[m], m);
                 // the rain's own big glyphs and heads step back where the image is revealed (brightness only)
                 float keep = mix(1.0, u_img_rain, ig.y);
@@ -1473,7 +1486,7 @@ void main() {
         for (int m = 0; m < u_nmon; m++) {
             vec4 r = u_mon[m];
             if (p.x >= r.x && p.x < r.x + r.z && p.y >= r.y && p.y < r.y + r.w) {
-                vec2 iv = have_gv ? px_gv : image_reveal(p - r.xy, r.zw, u_dpi[m], m);
+                vec2 iv = clock_zone(p - r.xy, r.zw, m) ? vec2(0.0) : (have_gv ? px_gv : image_reveal(p - r.xy, r.zw, u_dpi[m], m));
                 o_col = vec4(c.rg, iv);
                 return;
             }

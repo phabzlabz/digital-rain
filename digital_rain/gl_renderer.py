@@ -459,6 +459,7 @@ class GLRenderer:
         s.set("u_rev", UNIT_REVEAL)
         s.set("u_rev_pass", 0)
         s.set("u_msg_on", 0)
+        s.set("u_msg_keep", int(self._keep_clock_over_pictures()))
         # letter cells latch on their own lane's heads; picture glyphs scale by the hold level
         s.set("u_msg_new", 1)
         s.set("u_msg_hold", MSG_HOLD)
@@ -840,6 +841,7 @@ class GLRenderer:
         boxes = np.zeros((MAX_MON, 4), "f4")
         self.msg_fine_boxes = np.zeros((MAX_MON, 4), "f4")
         self.msg_fine_cells = np.zeros((MAX_MON, 2), "f4")
+        self.msg_rects = np.zeros((MAX_MON, 4), "f4")
         offs = np.zeros(MAX_MON, "f4")
         masks = []
         row = 0
@@ -855,6 +857,15 @@ class GLRenderer:
                 continue
             codes, col0, row0 = got
             mask = np.choose(codes, [0, 96, 192, 255]).astype(np.uint8)
+            # the message's pixel rectangle on the monitor, for keeping pictures off it
+            ccw, cch = rain_message.fine_cell((cw, ch), c) if c < 1.0 else (cw, ch)
+            padx = (px[0] - (px[0] // ccw) * ccw) // 2 if c < 1.0 else (px[0] - cols * cw) // 2
+            self.msg_rects[i] = (
+                padx + col0 * ccw,
+                row0 * cch,
+                mask.shape[1] * ccw,
+                mask.shape[0] * cch,
+            )
             if c < 1.0:
                 # the message's own finer grid: the shader draws it apart from the main rain cells
                 self.msg_fine_boxes[i] = (col0, row0, mask.shape[1], mask.shape[0])
@@ -877,6 +888,12 @@ class GLRenderer:
         tex.repeat_x = tex.repeat_y = False
         return boxes, offs, tex
 
+    def _keep_clock_over_pictures(self):
+        """The always-up clock stays clear of pictures (the clock_over_pictures setting)."""
+        return self.cfg["message"] == "clock_fixed" and bool(
+            self.cfg.get("clock_over_pictures", True)
+        )
+
     def _message_uniforms(self, t):
         """Set the per-frame rain message uniforms; True while a message is shown."""
         s = self.uniforms["scene"]
@@ -893,6 +910,7 @@ class GLRenderer:
             self.msg_boxes = boxes if tex is not None else None
             s.set("u_msg_box", blob(boxes))
             s.set("u_msg_fbox", blob(self.msg_fine_boxes))
+            s.set("u_msg_rect", blob(self.msg_rects))
             s.set("u_msg_fcell", blob(self.msg_fine_cells))
             s.set("u_msg_off", blob(offs))
         if self.msg_boxes is None:

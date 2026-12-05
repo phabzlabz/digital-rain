@@ -97,6 +97,7 @@ PAGE_ROWS = {
         ("clock_layout", "dropdown"),
         ("clock_font_size", "slider"),
         ("clock_24h", "switch"),
+        ("clock_over_pictures", "switch"),
         ("message_text", "text"),
         ("message_position", "dropdown"),
         ("message_font", "fontpick"),
@@ -171,6 +172,7 @@ LABELS = {
     "clock_layout": "Clock layout",
     "clock_font_size": "Clock size",
     "clock_24h": "24-hour clock",
+    "clock_over_pictures": "Keep clock over pictures",
     "message_position": "Message position",
     "message_text": "Your text",
     "message_font": "Letter font",
@@ -205,6 +207,7 @@ HELP = {
     "clock_font_size": "How big the clock letters are, in points. Text messages and film lines "
     "use the letter size below.",
     "clock_24h": "13:45 rather than 1:45.",
+    "clock_over_pictures": "Pictures leave the clock's area alone, so the time stays readable.",
     "message_position": "Where your text and the film lines form. Random picks a different "
     "part of the screen each time.",
     "message_text": "Up to 24 characters. Characters the rain has no shape for are skipped.",
@@ -234,12 +237,13 @@ HELP = {
     "image_detail": "Higher draws a picture with smaller characters, for finer detail: distant "
     "parts in the classic mode, every part of it in the rain mode.",
     "image_rush": "How much faster the rain falls while a picture arrives and while it leaves, so "
-    "it is there and gone quickly. 1 keeps the normal speed. Only the rain mode uses it.",
+    "it is there and gone quickly. 1 keeps the normal speed.",
 }
 DISABLED_HELP = {
     "clock_position": "Only used when Keep clock on screen is on.",
     "clock_layout": "Only used when the clock is shown.",
     "clock_24h": "Only used when the clock is shown.",
+    "clock_over_pictures": "Only used when Keep clock on screen is on.",
     "message_position": "Only used when something is shown in the rain or Messages from the "
     "film is on.",
     "message_text": "Only used for Your text or Both.",
@@ -744,7 +748,7 @@ class Model:
         visible = True
         if key in SHARED_EFFECTS:
             enabled = not self.locked()
-        elif key == "clock_position":
+        elif key == "clock_over_pictures" or key == "clock_position":
             visible = self.message_segment() == "clock"
             enabled = g["message"] == "clock_fixed"
         elif key in ("clock_layout", "clock_font_size"):

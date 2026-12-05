@@ -389,11 +389,11 @@ def test_boost_speeds_the_rain_while_a_grid_picture_arrives_and_eases_out(folder
     layer.close()
 
 
-def test_boost_is_off_in_the_classic_mode(folder_of_pictures):
+def test_boost_applies_in_the_classic_mode_too(folder_of_pictures):
     layer = make_layer(folder_of_pictures)
     layer.update(il.TUNING.start + 0.1, 0.0)
-    assert layer.boost_factor(layer.started_at + 2.0) == 1.0
-    assert layer.boost_density(layer.started_at + 2.0) == 1.0
+    assert layer.boost_factor(layer.started_at + 2.0) == pytest.approx(layer.rush)
+    assert layer.boost_factor(layer.started_at + il.TUNING.boost_time + 0.1) == 1.0
     layer.close()
 
 

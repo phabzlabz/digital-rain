@@ -140,6 +140,8 @@ DEFAULTS = {
     "live_strength": 0.6,  # 0..1 how far the load moves speed and density
     "message": "off",  # off | clock | text | both: a message formed in the rain
     "message_text": PHRASES[0],  # custom message text (cleaned, 24 characters at most)
+    # the always-up clock stays clear of pictures instead of being drawn over by them
+    "clock_over_pictures": True,
     "clock_position": "top_right",  # segment of the 3 x 3 screen grid for message clock_fixed
     # where text messages and film lines form: random | centre | one of CLOCK_POSITIONS
     "message_position": "random",

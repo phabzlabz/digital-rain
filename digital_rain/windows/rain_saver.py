@@ -393,6 +393,10 @@ class Session:
                 self.embedded = True
         elif self._full_screen():
             self.pygame.mouse.set_visible(False)  # shown by _show_after_first_frame
+            # Full size now, while hidden: a hidden window is created inside the work
+            # area (no taskbar strip), and the GL surface must grow before the first
+            # frame or the bottom strip is never drawn.
+            osapi.set_topmost(self.hwnd, vx, vy, vw, vh, show=False)
 
     def _full_screen(self):
         """The real saver window: not a preview, simulated or hidden check run."""

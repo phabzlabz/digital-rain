@@ -1444,7 +1444,7 @@ class ImageLayer:
         self.shuffle = cfg.get("image_order", "sequence") == "shuffle"
         # 0 keeps the default glyph sizes, 1 the finest (smaller far glyphs, thinner floor)
         self.detail = detail_of(cfg)
-        # how many times faster the rain runs while a grid picture arrives and leaves
+        # how many times faster the rain runs while a picture arrives and leaves
         if "DIGITALRAIN_IMAGE_BOOST" in os.environ:
             self.rush = TUNING.boost
         else:
@@ -1744,7 +1744,7 @@ class ImageLayer:
 
     def boost_factor(self, t):
         """Rain speed multiplier at real time `t`: TUNING.boost while a picture arrives or leaves
-        (grid mode), easing in over 0.4 s and out over the last second of TUNING.boost_time."""
+        (both modes), easing in over 0.4 s and out over the last second of TUNING.boost_time."""
         return 1.0 + (self.rush - 1.0) * self._boost_envelope(t)
 
     def boost_density(self, t):
@@ -1755,7 +1755,7 @@ class ImageLayer:
         """0 to 1: how far into a transition boost `t` is (1 for most of boost_time, eased at both
         ends), for a picture arriving or leaving."""
         tune = TUNING
-        if not self.detect or self.number < 0 or tune.boost_time <= 0.0:
+        if self.number < 0 or tune.boost_time <= 0.0:
             return 0.0
         env = 0.0
         for t0 in (self.started_at, self.ended_at if self.end >= 0.0 else -1e9):

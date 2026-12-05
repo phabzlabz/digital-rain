@@ -190,9 +190,10 @@ class Rain {
     const RH = Math.max(2, Math.round(H * k));
     this.k = k;
     this.rsize = [RW, RH];
-    // Glyphs keep the physical size they have on a 1080-line display; larger displays scale up
-    // (the saver uses the Windows scaling for this).
-    this.dpi = Math.max(1, H / 1080);
+    // Glyph size follows the display scaling, as in the saver (the Windows scale there): 1 on an
+    // unscaled display of any resolution. It no longer grows with the height, which made the
+    // glyphs a third larger than the saver's on a 3440 x 1440 screen.
+    this.dpi = Math.max(1, Number(window.devicePixelRatio) || 1);
 
     this.freeTargets();
     this.sceneT = this.target(RW, RH);
