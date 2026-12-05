@@ -1,4 +1,4 @@
-from osapi import common
+from digital_rain.osapi import common
 
 
 def mon(x, y, w, h, dpi=1.0, id="A"):

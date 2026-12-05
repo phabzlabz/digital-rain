@@ -5,7 +5,7 @@ import threading
 
 import numpy as np
 
-import surfaces
+from digital_rain import surfaces
 
 
 def test_concurrent_stores_leave_one_intact_file_and_no_temp(tmp_path, monkeypatch):

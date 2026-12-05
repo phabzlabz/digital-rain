@@ -2,8 +2,7 @@
 
 import pygame
 
-import glyphs
-import osapi
+from digital_rain import glyphs, osapi
 
 
 def test_font_list_failure_is_not_cached(monkeypatch):

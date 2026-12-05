@@ -7,9 +7,9 @@ import types
 import numpy as np
 import pytest
 
-import depth_coreml
-import image_layer as il
-import surfaces
+from digital_rain import image_layer as il
+from digital_rain import surfaces
+from digital_rain.mac import depth_coreml
 
 
 def test_onnx_session_is_built_once(monkeypatch):
@@ -63,7 +63,9 @@ def test_old_compressed_maps_still_load(tmp_path, monkeypatch):
 
 def test_a_picture_is_decoded_once_for_every_size(tmp_path, monkeypatch):
     calls = []
-    monkeypatch.setattr(il, "load_rgb", lambda path, size: calls.append(size) or np.zeros((200, 300, 3), np.uint8))
+    monkeypatch.setattr(
+        il, "load_rgb", lambda path, size: calls.append(size) or np.zeros((200, 300, 3), np.uint8)
+    )
     il._decoded.clear()
     picture = tmp_path / "a.png"
     picture.write_bytes(b"x")
@@ -75,7 +77,9 @@ def test_a_picture_is_decoded_once_for_every_size(tmp_path, monkeypatch):
 
 def test_worker_runs_jobs_in_order_on_one_thread():
     worker = il._Worker()
-    futures = [worker.submit(lambda n: (n, __import__("threading").get_ident()), n) for n in range(3)]
+    futures = [
+        worker.submit(lambda n: (n, __import__("threading").get_ident()), n) for n in range(3)
+    ]
     results = [f.result(5) for f in futures]
     assert [r[0] for r in results] == [0, 1, 2]
     assert len({r[1] for r in results}) == 1

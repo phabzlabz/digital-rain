@@ -833,8 +833,7 @@ class DigitalRainView(ScreenSaverView):
             try:
                 mr.unregister()
             except Exception:
-                osapi.log("mac_saver: release FAILED
-" + traceback.format_exc())
+                osapi.log("mac_saver: release FAILED\n" + traceback.format_exc())
 
     def removeFromSuperview(self):
         objc.super(DigitalRainView, self).removeFromSuperview()

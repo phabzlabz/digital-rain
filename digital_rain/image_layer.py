@@ -1314,7 +1314,6 @@ def _detect_surfaces(path, pad=False):
         return None
 
 
-
 def analyse(path, max_size, detail, cell_px, detect=False):
     """Decode and analyse one picture on the CPU. The texture packs luminance (R), open
     background (G), surface tone (B) and dark open background (A). With `detect` (grid mode) the
@@ -1822,4 +1821,3 @@ class ImageLayer:
         """(surface label texture 0, texture 1), by channel like textures()."""
         a, b = self._channel_pictures()
         return self.labels_by_pic[a], self.labels_by_pic[b]
-

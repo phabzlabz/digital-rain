@@ -4,7 +4,7 @@ import tkinter as tk
 
 import pytest
 
-import dialog_widgets as dw
+from digital_rain.windows import dialog_widgets as dw
 
 
 @pytest.fixture

@@ -149,7 +149,7 @@ def _load_cached(path):
     try:
         with np.load(found) as data:
             return data["disparity"].astype(np.float32)
-    except (OSError, ValueError, KeyError):
+    except OSError, ValueError, KeyError:
         return None
 
 
@@ -210,7 +210,7 @@ def _get_session(model):
     """One onnxruntime session per model file, kept for the process: building it reloads the
     27 MB model, which cost about as much as the inference itself for every picture."""
     global _session, _session_key
-    import onnxruntime  # in requirements.txt; absent on macOS, which uses Core ML
+    import onnxruntime  # in requirements/requirements.txt; absent on macOS, which uses Core ML
 
     with _session_lock:
         if _session is None or _session_key != model:
@@ -336,7 +336,7 @@ def fill_cache(path, load_rgb):
         rgb = load_rgb(path, 1024)
         disparity = _estimate(rgb, backend)
         _store(path, disparity)
-    except (ImportError, OSError):  # no runtime, a failed model, or a read-only or sandboxed folder
+    except ImportError, OSError:  # no runtime, a failed model, or a read-only or sandboxed folder
         return False
     return True
 
@@ -552,9 +552,7 @@ def detect(disparity, seed=0):
         u = (np.arange(width) + 0.5) / width
         v = (np.arange(height) + 0.5) / height
         full = (disparity - low) / scale
-        residual = np.stack(
-            [full - (p.a * u[None, :] + p.b * v[:, None] + p.c) for p in planes]
-        )
+        residual = np.stack([full - (p.a * u[None, :] + p.b * v[:, None] + p.c) for p in planes])
         best = np.abs(residual).argmin(0)
         on_surface = np.abs(np.take_along_axis(residual, best[None], 0)[0]) < (
             LABEL_TOLERANCE * PLANE_TOLERANCE
@@ -572,8 +570,6 @@ def detect(disparity, seed=0):
         labels = np.where((labels == FRONT) & (depth >= SKY_DISPARITY[0]), side[None, :], labels)
         return Detected(labels, planes, gravity, depth, CAMERA_UP)
     return Detected(labels, planes, _vanishing(planes), depth)
-
-
 
 
 def sky_mask(detected):
@@ -653,9 +649,11 @@ def confident_box(detected):
         return False
     if detected.vanishing is not None and detected.vanishing[2] > ESTIMATE_CONFIDENCE:
         return True
-    return min(left, right) >= CORRIDOR_WALL_SHARE and min(
-        _main_slope(detected, WALL_LEFT), _main_slope(detected, WALL_RIGHT)
-    ) >= CORRIDOR_MIN_SLOPE
+    return (
+        min(left, right) >= CORRIDOR_WALL_SHARE
+        and min(_main_slope(detected, WALL_LEFT), _main_slope(detected, WALL_RIGHT))
+        >= CORRIDOR_MIN_SLOPE
+    )
 
 
 def label_texels(detected, tone=None, rain=None):

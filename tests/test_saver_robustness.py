@@ -1,12 +1,11 @@
-"""matrix_saver: no monitors, too many monitors, a failing session; the Windows log file."""
+"""rain_saver: no monitors, too many monitors, a failing session; the Windows log file."""
 
 import os
 
 import pytest
 
-import matrix_saver
-import osapi
-import settings
+from digital_rain import osapi, settings
+from digital_rain.windows import rain_saver
 
 
 def _mon(i):
@@ -17,7 +16,7 @@ def test_more_monitors_than_the_renderers_draw_are_cut_and_logged(monkeypatch):
     logged = []
     monkeypatch.setattr(osapi, "log", logged.append)
     real = [_mon(i) for i in range(osapi.MAX_MONITORS + 2)]
-    mons = matrix_saver.layout_monitors(real, matrix_saver.SessionOptions())
+    mons = rain_saver.layout_monitors(real, rain_saver.SessionOptions())
     assert len(mons) == osapi.MAX_MONITORS
     assert osapi.virtual_bounds(mons)[2] == osapi.MAX_MONITORS * 100
     assert logged and "monitors found" in logged[0]
@@ -27,7 +26,7 @@ def test_no_monitors_ends_the_session_cleanly(monkeypatch):
     logged = []
     monkeypatch.setattr(osapi, "log", logged.append)
     monkeypatch.setattr(osapi, "list_monitors", lambda: [])
-    result = matrix_saver.run_session(settings.clean(None), matrix_saver.SessionOptions())
+    result = rain_saver.run_session(settings.clean(None), rain_saver.SessionOptions())
     assert result == "quit"
     assert any("NoMonitorsError" in line for line in logged)
 
@@ -46,7 +45,7 @@ def test_close_quits_the_display_even_if_the_renderer_fails():
     class Pygame:
         display = Display()
 
-    session = matrix_saver.Session.__new__(matrix_saver.Session)
+    session = rain_saver.Session.__new__(rain_saver.Session)
     session.shown, session.renderer, session.pygame = False, Renderer(), Pygame()
     with pytest.raises(RuntimeError):
         session.close()
