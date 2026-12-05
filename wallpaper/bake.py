@@ -11,8 +11,8 @@ import os
 import numpy as np
 import pygame
 
+from digital_rain import dialog_model, glyphs, looks, settings
 from digital_rain import gl_renderer as gr
-from digital_rain import glyphs, looks, settings
 
 
 def _sheet_info(count):
@@ -102,41 +102,83 @@ def bake(out_dir):
     return data
 
 
-# (settings key, label, kind, step). Order is the order in Wallpaper Engine's panel. Keys not
-# listed here are deliberately left out of the wallpaper (wallpaper/README.md).
-PROPERTIES = (
-    ("preset", "Look", "combo", None),
-    ("direction", "Direction", "combo", None),
-    ("pulse", "1999 stammer", "bool", None),
-    ("color", "Colour", "combo", None),
-    ("bloom", "Glow", "slider", 0.01),
-    ("scanlines", "Scanlines", "slider", 0.01),
-    ("interlace", "Interlace", "bool", None),
-    ("vignette", "Vignette", "slider", 0.01),
-    ("flicker", "Flicker", "slider", 0.005),
-    ("grain_ink", "Film grain", "slider", 0.005),
-    ("speed", "Fall speed", "slider", 0.05),
-    ("density", "Rain density", "slider", 0.05),
-    ("glyph_scale", "Glyph size", "slider", 0.05),
-    ("trail_falloff", "Trail fade", "slider", 0.05),
-    ("depth", "Three depth layers", "bool", None),
-    ("message", "Message in the rain", "combo", None),
-    ("message_text", "Message text", "textinput", None),
-    ("clock_24h", "24-hour clock", "bool", None),
-    ("clock_position", "Fixed clock position", "combo", None),
-    ("clock_layout", "Clock layout", "combo", None),
-    ("clock_font_size", "Clock size (36 is standard)", "slider", 1),
-    ("message_position", "Message position", "combo", None),
-    ("message_font", "Message font (installed family name)", "textinput", None),
-    ("message_font_size", "Message size (36 is standard)", "slider", 1),
-    ("message_bold", "Bold message", "bool", None),
-    ("message_italic", "Italic message", "bool", None),
-    ("easter_egg", "Messages from the film", "bool", None),
+# Panel pages kept from the saver's dialog (dialog_model.PAGES). React to computer load and
+# Pictures have no wallpaper counterpart (wallpaper/README.md). Graphics holds the wallpaper-only
+# render_scale, since the saver's Graphics page is otherwise all omitted settings.
+PANEL_PAGES = ("look", "motion", "message", "rendering")
+# Control kind and slider step of each kept key. Everything else about a row, its page, its
+# position and its label, comes from dialog_model so the two panels cannot drift apart.
+CONTROLS = {
+    "preset": ("combo", None),
+    "direction": ("combo", None),
+    "pulse": ("bool", None),
+    "color": ("combo", None),
+    "bloom": ("slider", 0.01),
+    "scanlines": ("slider", 0.01),
+    "vignette": ("slider", 0.01),
+    "flicker": ("slider", 0.005),
+    "grain_ink": ("slider", 0.005),
+    "trail_falloff": ("slider", 0.05),
+    "interlace": ("bool", None),
+    "speed": ("slider", 0.05),
+    "density": ("slider", 0.05),
+    "glyph_scale": ("slider", 0.05),
+    "depth": ("bool", None),
+    "message": ("combo", None),
+    "clock_position": ("combo", None),
+    "clock_layout": ("combo", None),
+    "clock_font_size": ("slider", 1),
+    "clock_24h": ("bool", None),
+    "message_text": ("textinput", None),
+    "message_position": ("combo", None),
+    "message_font": ("textinput", None),
+    "message_bold": ("bool", None),
+    "message_italic": ("bool", None),
+    "message_font_size": ("slider", 1),
+    "easter_egg": ("bool", None),
+}
+# Wording that differs from dialog_model.LABELS, and why. The saver's font picker holds bold,
+# italic and size inside one dialog, so those three have no saver label; Wallpaper Engine has
+# no picker, so each is its own row and says what it is for.
+LABEL_OVERRIDES = {
+    "message_bold": "Bold letters",
+    "message_italic": "Italic letters",
+    "message_font_size": "Letter size (36 is standard)",
+}
+
+
+def page_keys(page):
+    """The kept setting keys of one saver page, in the saver's row order."""
+    keys = []
+    for key, kind in dialog_model.PAGE_ROWS[page]:
+        if kind == "box":
+            keys.extend(dialog_model.BOX_KEYS)
+        elif kind == "fontpick":
+            keys.extend(dialog_model.FONT_KEYS)
+        else:
+            keys.append(key)
+    return [k for k in keys if k in CONTROLS]
+
+
+def label_for(key):
+    return LABEL_OVERRIDES.get(key) or dialog_model.LABELS[key]
+
+
+# Panel order: ("group", page) header rows and ("prop", key) rows. Wallpaper Engine has no real
+# sections, so a header is a label-only text property.
+PANEL = []
+for _page in PANEL_PAGES:
+    PANEL.append(("group", _page))
+    PANEL.extend(("prop", k) for k in page_keys(_page))
+    if _page == "rendering":
+        PANEL.append(("prop", "render_scale"))
+PROPERTIES = tuple(
+    (k, label_for(k), *CONTROLS[k]) for kind, k in PANEL if kind == "prop" and k in CONTROLS
 )
 # Properties with no saver setting: the wallpaper has no render-quality control otherwise.
 WALLPAPER_ONLY = {
     "render_scale": {
-        "text": "Render scale (lower is faster, softer)",
+        "text": "Render scale (lower is faster, softer)",  # saver has no such setting
         "type": "slider",
         "value": 1.0,
         "min": 0.5,
@@ -183,12 +225,25 @@ def project_json(defaults):
     """The Wallpaper Engine project file, generated from settings.DEFAULTS, RANGES and ENUMS
     so the property ranges and defaults can't drift from the saver's."""
     props = {}
-    for order, (key, label, kind, step) in enumerate(PROPERTIES):
-        prop = {"order": order, "text": label, "type": kind, "value": defaults[key]}
-        if kind == "slider":
+    specs = {k: (label, kind, step) for k, label, kind, step in PROPERTIES}
+    for kind, key in PANEL:
+        order = len(props)
+        if kind == "group":
+            props[f"group_{key}"] = {
+                "order": order,
+                "text": f"<h3>{dialog_model.PAGE_TITLES[key]}</h3>",
+                "type": "text",
+            }
+            continue
+        if key in WALLPAPER_ONLY:
+            props[key] = {"order": order, **WALLPAPER_ONLY[key]}
+            continue
+        label, ptype, step = specs[key]
+        prop = {"order": order, "text": label, "type": ptype, "value": defaults[key]}
+        if ptype == "slider":
             lo, hi = settings.RANGES[key]
             prop.update(min=lo, max=hi, step=step, editable=True)
-        elif kind == "combo":
+        elif ptype == "combo":
             values = settings.PRESET_NAMES if key == "preset" else settings.ENUMS[key]
             prop["options"] = [
                 {"label": LABELS.get(v, v.replace("_", " ").capitalize()), "value": v}
@@ -199,8 +254,6 @@ def project_json(defaults):
         elif key in MESSAGE_ONLY:
             prop["condition"] = MESSAGE_ONLY[key]
         props[key] = prop
-    for key, spec in WALLPAPER_ONLY.items():
-        props[key] = {"order": len(props), **spec}
     return {
         "file": "index.html",
         "title": "Digital Rain",
