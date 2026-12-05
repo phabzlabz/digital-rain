@@ -10,10 +10,12 @@ Every tunable can be overridden with a DIGITALRAIN_IMAGE_<NAME> environment vari
 ImageTuning and ENV_NAMES).
 """
 
+import collections
 import concurrent.futures
 import dataclasses
 import math
 import os
+import queue
 import random
 import stat
 import struct
@@ -1140,6 +1142,11 @@ def _jpeg_size(stream):
         stream.seek(struct.unpack(">H", marker[2:4])[0] - 2, 1)
 
 
+# a picture whose header gives no size is only decoded below this many bytes: about the file size
+# at which max_pixels worth of pixels would be reached by a typical compressed picture
+UNKNOWN_SIZE_MAX_BYTES = 40_000_000
+
+
 def load_rgb(path, max_size):
     """Decode a picture no bigger than max_size on its long side -> uint8 array (h, w, 3).
 
@@ -1177,8 +1184,12 @@ def _upright(picture):
 def _load_rgb_with_pygame(path, max_size):
     """load_rgb without PIL."""
     size = _image_size(path)
-    if size is not None and size[0] * size[1] > TUNING.max_pixels:
-        raise ValueError("picture too large (%dx%d)" % size)
+    if size is not None:
+        if size[0] * size[1] > TUNING.max_pixels:
+            raise ValueError("picture too large (%dx%d)" % size)
+    elif os.path.getsize(path) > UNKNOWN_SIZE_MAX_BYTES:
+        # no readable header, so no pixel count: bound the work by the file size instead
+        raise ValueError("picture of unknown size too large to decode")
     surface = pygame.image.load(path)
     width, height = surface.get_size()
     if max(width, height) > max_size:
@@ -1190,24 +1201,82 @@ def _load_rgb_with_pygame(path, max_size):
     return np.frombuffer(pygame.image.tobytes(surface, "RGB"), np.uint8).reshape(height, width, 3)
 
 
-def _submit(function, *args):
-    """Run function(*args) on a daemon thread -> Future. A daemon thread never keeps the process
-    alive: a worker stuck in a huge decode must not hold the saver open on exit."""
-    future = concurrent.futures.Future()
+# The last decoded pictures, so one picture is decoded once: the depth network wants it small and
+# the analysis large, and a second monitor shows the same folder. Key (path, size, mtime) ->
+# (the max_size it was decoded for, rgb). Each entry is up to 4096 px on the long side (~38 MB).
+_DECODED_KEEP = 2
+_decoded = collections.OrderedDict()
+_decoded_lock = threading.Lock()
 
-    def work():
-        try:
-            future.set_result(function(*args))
-        except BaseException as exc:  # MemoryError included: a failed picture, not a dead thread
-            future.set_exception(exc)
 
-    threading.Thread(target=work, daemon=True, name="image-prepare").start()
-    return future
+def downscale_rgb(rgb, max_size):
+    """`rgb` shrunk to at most max_size on its long side (box filter through PIL); unchanged
+    when it is small enough or PIL is missing."""
+    height, width = rgb.shape[:2]
+    if max(height, width) <= max_size:
+        return rgb
+    try:
+        from PIL import Image
+    except ImportError:
+        return rgb
+    scale = max_size / max(height, width)
+    size = (max(1, round(width * scale)), max(1, round(height * scale)))
+    return np.asarray(Image.fromarray(rgb).resize(size, Image.BOX), np.uint8)
+
+
+def load_rgb_shared(path, max_size):
+    """load_rgb through a small cache of decoded pictures: a later request of the same picture at
+    this size or smaller is served from the earlier decode."""
+    try:
+        info = os.stat(path)
+    except OSError:
+        return load_rgb(path, max_size)  # raises the real error
+    key = (os.path.abspath(path), info.st_size, info.st_mtime_ns)
+    with _decoded_lock:
+        hit = _decoded.get(key)
+        if hit is not None and hit[0] >= max_size:
+            _decoded.move_to_end(key)
+            return downscale_rgb(hit[1], max_size)
+    rgb = load_rgb(path, max_size)
+    with _decoded_lock:
+        _decoded[key] = (max_size, rgb)
+        _decoded.move_to_end(key)
+        while len(_decoded) > _DECODED_KEEP:
+            _decoded.popitem(last=False)
+    return rgb
+
+
+class _Worker:
+    """One persistent daemon thread running submitted jobs in order. A daemon thread never keeps
+    the process alive: a worker stuck in a huge decode must not hold the saver open on exit."""
+
+    def __init__(self):
+        self.jobs = queue.SimpleQueue()
+        threading.Thread(target=self._run, daemon=True, name="image-prepare").start()
+
+    def _run(self):
+        while True:
+            job = self.jobs.get()
+            if job is None:
+                return
+            future, function, args = job
+            try:
+                future.set_result(function(*args))
+            except BaseException as exc:  # MemoryError too: a failed picture, not a dead thread
+                future.set_exception(exc)
+
+    def submit(self, function, *args):
+        future = concurrent.futures.Future()
+        self.jobs.put((future, function, args))
+        return future
+
+    def stop(self):
+        self.jobs.put(None)
 
 
 def _load_luminance(path, max_size):
     """Decode a picture to a float luminance array 0..1, stretched to full range."""
-    rgb = load_rgb(path, max_size)
+    rgb = load_rgb_shared(path, max_size)
     lum = rgb @ np.array(LUMA_WEIGHTS, np.float32)
     low, high = np.percentile(lum, STRETCH_PERCENTILES)
     return np.clip((lum - low) / max(high - low, 1.0), 0.0, 1.0)
@@ -1390,6 +1459,7 @@ class ImageLayer:
         self.sync = os.environ.get("DIGITALRAIN_IMAGE_SYNC", "0") == "1"
         # picture index -> future of its prepared data (at most one still running)
         self.jobs = {}
+        self.worker = None  # one persistent preparation thread, started with the first job
         # picture -> [prepared image, texture or None, mipmaps built]: upload in steps
         self.staged = {}
         # picture indexes that failed to load: never shown again
@@ -1432,17 +1502,11 @@ class ImageLayer:
         the next ones to be shown."""
         try:
             while not self.dead:
-                start = max(self.number, 0)
-                order = [self._pic_for_warm(start + k) for k in range(len(self.files))]
-                waiting = self.depth_next
-                if waiting is not None:
-                    order.insert(0, waiting)
-                todo = [pic for pic in order if pic not in self.depth_done]
-                if not todo:
+                pic = self._next_for_warm()
+                if pic is None:
                     return
-                pic = todo[0]
                 try:
-                    surfaces.fill_cache(self.files[pic], load_rgb)
+                    surfaces.fill_cache(self.files[pic], self._load_for_depth)
                 except Exception as exc:  # one bad picture must not stop the rest
                     name = os.path.basename(self.files[pic])
                     print("image layer: no depth for %s (%s)" % (name, exc))
@@ -1450,6 +1514,24 @@ class ImageLayer:
         finally:
             # nothing more is coming: no preparation waits any longer
             self.warming = False
+
+    def _next_for_warm(self):
+        """The picture the depth network does next, or None when it has done them all: the one a
+        preparation waits for, else the first undone one from the current picture on."""
+        waiting = self.depth_next
+        if waiting is not None and waiting not in self.depth_done:
+            return waiting
+        start = max(self.number, 0)
+        for k in range(len(self.files)):
+            pic = self._pic_for_warm(start + k)
+            if pic not in self.depth_done:
+                return pic
+        return None
+
+    def _load_for_depth(self, path, size):
+        """The picture for the depth network: decoded once at the layer's size (the analysis
+        reuses it from the decode cache) and shrunk to what the network needs."""
+        return downscale_rgb(load_rgb_shared(path, self.max_size), size)
 
     def _depth_pending(self, pic):
         """True while picture `pic` should wait for its depth map: the network is running, has
@@ -1475,6 +1557,9 @@ class ImageLayer:
             self._release(pic)
         self.jobs.clear()
         self.dead = True
+        if self.worker is not None:
+            self.worker.stop()
+            self.worker = None
 
     def _release(self, pic):
         self.textures_by_pic.pop(pic).release()
@@ -1507,7 +1592,9 @@ class ImageLayer:
                 future.set_exception(exc)
             self.jobs[pic] = future
         else:
-            self.jobs[pic] = _submit(self._prepare, pic)
+            if self.worker is None:
+                self.worker = _Worker()
+            self.jobs[pic] = self.worker.submit(self._prepare, pic)
 
     def _ready(self, pic):
         """True once picture `pic` is on the GPU. Uploads it here, on the main thread, when its
@@ -1527,14 +1614,15 @@ class ImageLayer:
         except Exception as exc:  # corrupt, unreadable or too large: drop this picture only
             self._fail(pic, exc)
             return None
-        self.staged[pic] = [image, None, False]
+        self.staged[pic] = [image, None, False, None]
         # synchronous layers (tests, frame checks) finish the upload at once
         return self._ready(pic)
 
     def _upload_step(self, pic):
         """One step of the upload of a prepared picture, so no single frame carries all of it (the
-        texture upload and mipmaps alone cost 30 to 60 ms on a large picture). True once done."""
-        image, texture, mips = self.staged[pic]
+        texture upload and mipmaps alone cost 30 to 60 ms on a large picture): the picture
+        texture, its mipmaps, the depth field, then the label map. True once done."""
+        image, texture, mips, field_texture = self.staged[pic]
         if texture is None:
             # row 0 is the top, as the shaders sample (top-left origin)
             texture = self.ctx.texture((image.width, image.height), 4, image.texels)
@@ -1548,9 +1636,12 @@ class ImageLayer:
             self.staged[pic][2] = True
             return False
         field = image.field
-        field_texture = self.ctx.texture((field.width, field.height), 3, field.data, dtype="f4")
-        field_texture.filter = (moderngl.LINEAR, moderngl.LINEAR)
-        field_texture.repeat_x = field_texture.repeat_y = False
+        if field_texture is None:
+            field_texture = self.ctx.texture((field.width, field.height), 3, field.data, dtype="f4")
+            field_texture.filter = (moderngl.LINEAR, moderngl.LINEAR)
+            field_texture.repeat_x = field_texture.repeat_y = False
+            self.staged[pic][3] = field_texture
+            return False
         label = image.labels
         label_texture = self.ctx.texture((label.width, label.height), label.components, label.data)
         label_texture.filter = (moderngl.NEAREST, moderngl.NEAREST)
