@@ -82,6 +82,7 @@ The files in `tests/` cover logic that needs no window or GPU.
 | `test_looks.py` | Preset resolution, the 24 frames per second clock, palette and pulse maths. |
 | `test_dialog_model.py` | The settings window's editing, overrides, reset and round trip contract. |
 | `test_dialog_preview_args.py` | The preview child process's command line and developer flags. |
+| `test_strip_watch.py` | When a preview child decides its strip has settled at another size. |
 | `test_saver_args.py` | The Windows screensaver switches and the developer flags. |
 | `test_exit_gate.py` | When mouse movement ends the saver, against a reference rule. |
 | `test_rain_message.py` | Masks, the message schedule, the letter front and the head latch. |
