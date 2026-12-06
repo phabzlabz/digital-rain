@@ -388,9 +388,7 @@ def embed_in_parent(child, parent, w, h):
 
 def set_topmost(hwnd, x, y, w, h, show=True):
     """Place the window topmost at the given rectangle; show=False leaves it hidden."""
-    user32.SetWindowPos(
-        hwnd, HWND_TOPMOST, x, y, w, h, SWP_SHOWWINDOW if show else SWP_NOACTIVATE
-    )
+    user32.SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h, SWP_SHOWWINDOW if show else SWP_NOACTIVATE)
 
 
 def hide_window(hwnd):

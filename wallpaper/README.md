@@ -39,9 +39,9 @@ The panel follows the saver's settings dialog: the same pages as header rows, th
 
 | Panel group | Properties, in panel order |
 |---|---|
-| Look | `preset` (Film look), `direction`, `pulse` (Stutter), `color`, `bloom`, `scanlines`, `vignette`, `flicker`, `grain_ink`, `trail_falloff` (Trail length), `interlace`. The film looks fix the effects, so `color` to `interlace` show only for Custom. |
-| Motion and layout | `speed`, `density`, `glyph_scale` (Character size), `depth` |
-| Message and clock | `message` (Show in the rain), `clock_position`, `clock_layout`, `clock_font_size`, `clock_24h`, `message_text` (Your text), `message_position`, `message_font` (Letter font), `message_bold`, `message_italic`, `message_font_size`, `easter_egg` |
+| Look | `preset` (Film look), `color`, `bloom`, `scanlines`, `vignette`, `flicker`, `grain_ink`, `trail_falloff` (Trail length), `interlace`. The film looks fix the effects, so `color` to `interlace` show only for Custom. |
+| Motion and layout | `direction`, `speed`, `pulse` (Stutter), `density`, `glyph_scale` (Character size), `depth` |
+| Message and clock | `message` (Show in the rain), `clock_position`, `clock_layout`, `clock_font_size`, `clock_24h`, `message_text` (Your text), `message_font` (Letter font), `message_bold`, `message_italic`, `message_font_size`, `message_position`, `easter_egg` |
 | Graphics | `render_scale` (wallpaper-only) |
 
 Wording that differs from the saver, because the saver has no label for it: the font picker's bold, italic and size become their own rows here (Bold letters, Italic letters, Letter size). They are `LABEL_OVERRIDES` in `bake.py`. The saver's Keep clock on screen switch is the `clock_fixed` choice of Show in the rain here.
