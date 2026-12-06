@@ -965,3 +965,41 @@ def test_close_releases_a_texture_still_being_uploaded(folder_of_pictures):
     layer.close()
     assert texture.released
     assert not layer.staged
+
+
+def test_fan_regions_keep_a_small_floor_on_a_guessed_point_and_drop_walls():
+    from digital_rain import surfaces
+
+    labels = np.full((40, 60), surfaces.FRONT, np.uint8)
+    labels[36:] = surfaces.FLOOR  # a sliver of floor: no picture-wide share needed
+    labels[:, :10] = surfaces.WALL_LEFT
+    guessed = (0.5, 0.4, surfaces.ESTIMATE_CONFIDENCE)
+    found, any_region = surfaces.fan_regions(_box(labels, guessed))
+    assert any_region
+    assert (found.labels[36:, 10:] == surfaces.FLOOR).all()
+    assert (found.labels[:, :10] == surfaces.FRONT).all()  # a guessed point says nothing of walls
+
+
+def test_fan_regions_keep_walls_when_lines_fix_the_point_and_drop_wrong_side_labels():
+    from digital_rain import surfaces
+
+    labels = np.full((40, 60), surfaces.FRONT, np.uint8)
+    labels[:, :10] = surfaces.WALL_LEFT
+    labels[:, 50:] = surfaces.WALL_LEFT  # right of the point: wrong side
+    labels[5:8, 20:30] = surfaces.FLOOR  # above the point (row 0.4 * 40 = 16)
+    found, any_region = surfaces.fan_regions(_box(labels, (0.5, 0.4, 0.9)))
+    assert any_region
+    assert (found.labels[:, :10] == surfaces.WALL_LEFT).all()
+    assert (found.labels[:, 50:] == surfaces.FRONT).all()
+    assert (found.labels[5:8, 20:30] == surfaces.FRONT).all()
+
+
+def test_fan_regions_leave_a_picture_with_no_structure_alone():
+    from digital_rain import surfaces
+
+    labels = np.full((40, 60), surfaces.FRONT, np.uint8)
+    found, any_region = surfaces.fan_regions(_box(labels, (0.5, 0.5, surfaces.ESTIMATE_CONFIDENCE)))
+    assert not any_region
+    assert (found.labels == surfaces.FRONT).all()
+    _, none = surfaces.fan_regions(_box(labels, None))
+    assert not none

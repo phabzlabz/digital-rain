@@ -559,7 +559,7 @@ bool g_radial = false;
 // a wide floor (a road, a hall) reaches past them, and a wall can reach below them. Set with g_radial.
 int g_pkind = -1;
 
-void img_persp(vec2 mp, vec2 ms, vec2 vpm, vec2 cn, vec2 back, float minpx, vec2 cw, vec2 cf, out vec2 g, out vec2 cc, out vec2 csz, out int reg) {
+void img_persp0(vec2 mp, vec2 ms, vec2 vpm, vec2 cn, vec2 back, float minpx, vec2 cw, vec2 cf, out vec2 g, out vec2 cc, out vec2 csz, out int reg) {
     float R = u_img_persp.y * ms.x;
     vec2 d = mp - vpm;
     float sx = d.x < 0.0 ? max(vpm.x, 1.0) : max(ms.x - vpm.x, 1.0);
@@ -603,6 +603,15 @@ void img_persp(vec2 mp, vec2 ms, vec2 vpm, vec2 cn, vec2 back, float minpx, vec2
         cc = vpm + vec2(gc.x * cnx * Dc / R, Dc);
         csz = vec2(cnx * Dc / R, cn.y * Dc * Dc / (R * R));
     }
+}
+
+// A ceiling label above the vanishing point is the floor mirrored: its glyphs run toward the point
+// and shrink with the distance from it, upright (the flip is of the cell row, not of the glyph).
+void img_persp(vec2 mp, vec2 ms, vec2 vpm, vec2 cn, vec2 back, float minpx, vec2 cw, vec2 cf, out vec2 g, out vec2 cc, out vec2 csz, out int reg) {
+    bool cl = !g_radial && g_pkind == 4 && mp.y < vpm.y;
+    if (cl) { mp.y = 2.0 * vpm.y - mp.y; g_pkind = 3; }
+    img_persp0(mp, ms, vpm, cn, back, minpx, cw, cf, g, cc, csz, reg);
+    if (cl) { g.y = -g.y; cc.y = 2.0 * vpm.y - cc.y; g_pkind = 4; }
 }
 
 vec3 layer_color(int L, vec2 mp, vec2 ms, float dpi, int mi, vec2 csm, int dcl) {

@@ -162,6 +162,10 @@ class ImageTuning:
     # grid mode: streams on side walls run down the faces (0: rain falls under gravity, level
     # camera) or along the perspective lines toward the far end (1)
     grid_wall_dir: float = 0.0
+    # grid mode: floor and ceiling regions fan toward the vanishing point whatever share of the
+    # picture they cover (surfaces.fan_regions); 0: only a picture that is mostly a perspective box
+    # (surfaces.confident_box)
+    grid_fan_regions: float = 1.0
     # grid mode: the subject shaded by its own light (surfaces.own_light_tone) instead of the
     # stretched coarse tone: switch, dim body floor, shade curve, highlight points, rim on the edge
     # of open background
@@ -1395,10 +1399,13 @@ def analyse(path, max_size, detail, cell_px, detect=False):
             )
         else:
             ctone = surfaces.coarse_tone(lum, (h, w), open_mask=open_area)
-        confident = surfaces.confident_box(found)
-        if confident:
-            # a wall or floor patch on the wrong side of the vanishing point would fan the wrong way
-            found = surfaces.on_side(found)
+        if tune.grid_fan_regions > 0.0:
+            found, confident = surfaces.fan_regions(found)
+        else:
+            confident = surfaces.confident_box(found)
+            if confident:
+                # a wall or floor patch on the wrong side of the vanishing point would fan the wrong way
+                found = surfaces.on_side(found)
         rain = surfaces.rain_mask(found, tune.grid_drip)
         labels = PreparedLabels(w, h, surfaces.label_texels(found, ctone, rain).tobytes())
         if found.vanishing is not None:

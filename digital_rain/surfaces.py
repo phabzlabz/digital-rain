@@ -656,6 +656,30 @@ def confident_box(detected):
     )
 
 
+def fan_regions(detected):
+    """Per-region fans, for any picture: the labels that may be drawn in perspective, as a Detected
+    whose labels are frontal everywhere else (the flat passes draw those, as for a picture
+    with no structure), and whether any region is left.
+
+    A floor or ceiling region fans toward the vanishing point, however small a share of the
+    picture it covers: the point comes from the plane meeting lines when they fix one, else
+    from the horizon estimate (vanishing, see _vanishing). A wall fans only when the meeting
+    lines fix the point (a guessed point says nothing of where a wall recedes). Each label is
+    kept only on its own side of the point (_off_side: a floor above it, a left wall right of
+    it are not part of this recession). No picture-wide gate: a picture with no plane fit has
+    no such label and stays as it is. The camera looking up is left as it is."""
+    if detected.vanishing is None:
+        return detected, False
+    if detected.camera == CAMERA_UP:
+        return detected, bool((detected.labels != FRONT).any())
+    labels = np.where(_off_side(detected), FRONT, detected.labels)
+    keep = (labels == FLOOR) | (labels == CEILING)
+    if detected.vanishing[2] > ESTIMATE_CONFIDENCE:
+        keep |= (labels == WALL_LEFT) | (labels == WALL_RIGHT)
+    labels = np.where(keep, labels, FRONT).astype(detected.labels.dtype)
+    return detected._replace(labels=labels), bool(keep.any())
+
+
 def label_texels(detected, tone=None, rain=None):
     """(h, w, 4) uint8 texels for the label texture: R the kind of surface (kind * CODE_STEP),
     G the disparity (0 far, 255 near), which sets the glyph size of cells off every plane, B the
