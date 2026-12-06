@@ -705,6 +705,9 @@ def main():
     if not require_python():
         return 1
     gate.run(check_versions)
+    # Like the real settings window: a DPI-aware host, so its strips read the same size as
+    # the preview children (which are always DPI-aware) do.
+    osapi.make_dpi_aware()
     with RunRoot("digitalrain_launch_") as run:
         for fn in (
             check_dialog_round_trip,
