@@ -976,7 +976,7 @@ def test_fan_regions_keep_a_small_floor_on_a_guessed_point_and_drop_walls():
     guessed = (0.5, 0.4, surfaces.ESTIMATE_CONFIDENCE)
     found, any_region = surfaces.fan_regions(_box(labels, guessed))
     assert any_region
-    assert (found.labels[36:, 10:] == surfaces.FLOOR).all()
+    assert (found.labels[36:, 20:40] == surfaces.FLOOR).all()
     assert (found.labels[:, :10] == surfaces.FRONT).all()  # a guessed point says nothing of walls
 
 
@@ -1003,3 +1003,41 @@ def test_fan_regions_leave_a_picture_with_no_structure_alone():
     assert (found.labels == surfaces.FRONT).all()
     _, none = surfaces.fan_regions(_box(labels, None))
     assert not none
+
+
+def test_fan_regions_drop_a_ceiling_that_is_not_one_plane():
+    from digital_rain import surfaces
+
+    labels = np.full((40, 60), surfaces.FRONT, np.uint8)
+    labels[:14] = surfaces.CEILING
+    guessed = (0.5, 0.5, surfaces.ESTIMATE_CONFIDENCE)
+    rows = np.linspace(0.0, 1.0, 40, dtype=np.float32)[:, None]
+    ramp = np.broadcast_to(1.0 - rows, labels.shape).copy()  # one plane: depth rises up the picture
+    bowl = np.broadcast_to(np.cos(np.linspace(-3.0, 3.0, 60, dtype=np.float32))[None, :] * 0.5 + 0.5, labels.shape).copy()
+    flat = _box(labels, guessed)._replace(depth=ramp)
+    curved = _box(labels, guessed)._replace(depth=bowl)
+    assert surfaces._one_plane(flat, labels == surfaces.CEILING)
+    assert not surfaces._one_plane(curved, labels == surfaces.CEILING)
+    found, _ = surfaces.fan_regions(curved._replace(flat_ceiling=False))
+    assert (found.labels == surfaces.FRONT).all()
+
+
+def test_fan_regions_drop_slivers_thinner_than_a_cell():
+    from digital_rain import surfaces
+
+    labels = np.full((40, 60), surfaces.FRONT, np.uint8)
+    labels[30:] = surfaces.FLOOR
+    labels[20, 5:40] = surfaces.FLOOR  # a one-row streak above the floor
+    found, _ = surfaces.fan_regions(_box(labels, (0.5, 0.4, surfaces.ESTIMATE_CONFIDENCE)))
+    assert (found.labels[20] == surfaces.FRONT).all()
+    assert (found.labels[30:, 20:40] == surfaces.FLOOR).all()
+
+
+def test_fan_regions_drop_floor_out_in_the_shallow_rays():
+    from digital_rain import surfaces
+
+    labels = np.full((40, 60), surfaces.FRONT, np.uint8)
+    labels[20:] = surfaces.FLOOR
+    found, _ = surfaces.fan_regions(_box(labels, (0.5, 0.4, surfaces.ESTIMATE_CONFIDENCE)))
+    assert (found.labels[22:, 28:32] == surfaces.FLOOR).all()  # under the point
+    assert (found.labels[20:24, :6] == surfaces.FRONT).all()  # far to the side, just below it
