@@ -11,4 +11,4 @@ pyobjc-core==13.0
 pyobjc-framework-Cocoa==13.0
 pyobjc-framework-ScreenSaver==13.0
 pyobjc-framework-CoreML==13.0
-pyobjc-framework-Quartz==13.0
+pyobjc-framework-Quartz==13.1
