@@ -226,7 +226,6 @@ def wait_for(condition, deadline_s, poll_s=0.02):
     return value
 
 
-
 @contextlib.contextmanager
 def scratch(prefix="digitalrain_check_"):
     """A private temp folder for an in-process check, removed afterwards."""
