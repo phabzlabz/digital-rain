@@ -13,7 +13,7 @@ py -3.14 -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements/requirements-dev.txt
 ```
 
-`requirements/requirements-dev.txt` includes `requirements/requirements.txt` (pygame-ce, numpy, moderngl, glcontext and psutil, all pinned) and adds Pillow, ruff and pytest. The Mac-only requirements are in `requirements/requirements-mac.txt` and `requirements/requirements-mac-build.txt` ([[macOS]]).
+`requirements/requirements-dev.txt` includes `requirements/requirements.txt` (pygame-ce, numpy, moderngl, glcontext, psutil, onnxruntime and Pillow, with their dependencies, all pinned) and adds ruff and pytest. The Mac-only requirements are in `requirements/requirements-mac.txt` and `requirements/requirements-mac-build.txt` ([[macOS]]).
 
 Run the saver from source:
 
@@ -65,7 +65,7 @@ pytest
 python tools/check.py --fast
 ```
 
-CI runs exactly these on every push and pull request, with `SDL_VIDEODRIVER=dummy` so no window opens. If your change touches rendering, shaders, the settings window or a film look, also run the GPU gate, `python tools/check.py`, on a machine with a GPU. It takes longer, and the machine must be otherwise idle. [[Checks-and-tests]] describes every tier and what it protects.
+CI runs exactly these on every pull request and every push to `main`, with `SDL_VIDEODRIVER=dummy` so no window opens. If your change touches rendering, shaders, the settings window or a film look, also run the GPU gate, `python tools/check.py`, on a machine with a GPU. It takes longer, and the machine must be otherwise idle. [[Checks-and-tests]] describes every tier and what it protects.
 
 If you change a look on purpose, record the golden frames again. Follow `tools/checks/golden/README.txt` and say so in the pull request.
 

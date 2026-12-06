@@ -1,6 +1,6 @@
 # Mac options sheet: manual test
 
-None of this has been run on a Mac: the build machine is Windows, and the AppKit side was only checked against fakes (tools/checks/check_mac_options.py). This test settles what the fakes cannot: that the controls look right and take input, that ScreenSaverDefaults saves inside the legacyScreenSaver sandbox, and how macOS picks up new settings.
+The saver has been opened on a Mac, but this checklist has not been worked through there. The gate checks the AppKit side against fakes (tools/checks/check_mac_options.py), and the build machine is Windows. This test settles what the fakes cannot: that the controls look right and take input, that ScreenSaverDefaults saves inside the legacyScreenSaver sandbox, and how macOS picks up new settings.
 
 ## 1. Build and install
 
@@ -17,7 +17,7 @@ python tools/dev/mac_host.py --options
 ```
 
 1. The options sheet opens in an ordinary window.
-2. Click through all 6 tabs (Look, Motion, Message, Live, Render, Images) and change a value on each.
+2. Click through all 6 tabs (Look, Motion, Message, Live, Graphics, Pictures) and change a value on each.
 3. Press Save. The terminal prints `options: source=...` and the blob.
 4. Run `defaults -currentHost read net.phabzlabz.digitalrain` and check `settings_json` is there.
 5. Rerun with `python tools/dev/mac_host.py --seconds 5` and check the saver log line `settings source=defaults`. This host run is not sandboxed, so its log is the real-home `saver.log`, not the container log in section 8.
@@ -30,9 +30,9 @@ python tools/dev/mac_host.py --options
 
 ## 3b. Tab titles and wrapped text
 
-1. In System Settings, open Options. All 7 tab titles show in full, with no "...": Look, Motion, Message, Input, Live, Render, Images.
+1. In System Settings, open Options. All 6 tab titles show in full, with no "...": Look, Motion, Message, Live, Graphics, Pictures.
 2. Open the Live tab. The help under Source reads to the end ("...the rain stays normal.") on two lines, nothing is cut off, and there is no large empty area under Strength: the sheet gets shorter on the Live tab and taller again on Look.
-3. Check the notes on every other tab the same way (Input, Live and Render have an extra Mac note under the description; Render has the font help and Images the folder help). Report any line that is cut off, and any tab whose sheet height jumps oddly.
+3. Check the notes on every other tab the same way (Live and Graphics have an extra Mac note under the description; Look has the font help and Pictures the folder help). Report any line that is cut off, and any tab whose sheet height jumps oddly.
 
 ## 3c. Colours against the PC
 

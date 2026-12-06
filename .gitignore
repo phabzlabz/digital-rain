@@ -27,3 +27,6 @@ assets/reference/
 
 # documentation site built by tools/build/build_docs.py, never committed
 _site/
+
+# session hand-over notes
+HANDOVER-*.md

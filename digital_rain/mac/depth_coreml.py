@@ -1,13 +1,17 @@
 """Depth estimation through Core ML (macOS only): Apple's Depth Anything V2 Small, in process.
 
 The model is a folder: DepthAnythingV2SmallF16.mlmodelc (compiled at build time, see
-tools/build/build_mac.sh) or the .mlpackage next to it (compiled on first use into a temporary
-folder). Loading takes several seconds the first time (the Neural Engine compiles it), a
-prediction about 25 ms, so use it from a background thread only. Everything imports lazily:
-without pyobjc Core ML or the model, available() is False and the caller falls back.
+tools/build/build_mac.sh) or the .mlpackage next to it (compiled on first use, and the compiled copy
+is kept in surfaces.cache_dir() for the next launches). Loading takes several seconds the first
+time (the Neural Engine compiles it), a prediction about 25 ms, so use it from a background
+thread only. Everything imports lazily: without pyobjc Core ML or the model, available() is False
+and the caller falls back.
 """
 
+import hashlib
 import os
+import shutil
+import threading
 
 import numpy as np
 
@@ -18,6 +22,7 @@ INPUT_SIZE = (518, 392)  # the model's fixed input, width and height
 ENV = "DIGITALRAIN_COREML_MODEL"
 
 _model = None
+_load_lock = threading.Lock()  # several views load the model at once
 
 
 def model_path():
@@ -42,7 +47,67 @@ def available():
     return True
 
 
+def _package_stamp(path):
+    """A short key of a .mlpackage's contents (size and mtime of every file), so an updated model
+    is compiled again and an unchanged one is not."""
+    parts = []
+    for folder, _dirs, names in sorted(os.walk(path)):
+        for name in sorted(names):
+            info = os.stat(os.path.join(folder, name))
+            parts.append("%s|%d|%d" % (name, info.st_size, info.st_mtime_ns))
+    return hashlib.sha1("\n".join(parts).encode()).hexdigest()[:12]
+
+
+def _compiled_cache(path):
+    """Where the compiled copy of the .mlpackage `path` is kept, or None without a usable folder."""
+    from digital_rain import surfaces
+
+    try:
+        return os.path.join(surfaces.cache_dir(), "depth-%s.mlmodelc" % _package_stamp(path))
+    except OSError:
+        return None
+
+
+def _open(core_ml, url):
+    config = core_ml.MLModelConfiguration.alloc().init()
+    config.setComputeUnits_(core_ml.MLComputeUnitsAll)
+    return core_ml.MLModel.modelWithContentsOfURL_configuration_error_(url, config, None)
+
+
+def _compile(core_ml, ns_url, path):
+    """The model for a .mlpackage: the compiled copy kept in the cache folder when it loads,
+    else compile (about 8 s) and keep the result for the next launch. A missing, unwritable or
+    stale cache only costs the compile again."""
+    cached = _compiled_cache(path)
+    if cached is not None and os.path.isdir(cached):
+        model, _error = _open(core_ml, ns_url.fileURLWithPath_(cached))
+        if model is not None:
+            return model
+        shutil.rmtree(cached, ignore_errors=True)  # damaged or from another Core ML: rebuild
+    url, error = core_ml.MLModel.compileModelAtURL_error_(ns_url.fileURLWithPath_(path), None)
+    if url is None:
+        raise OSError("Core ML could not compile the depth model: %s" % error)
+    if cached is not None:
+        temp = cached + ".tmp"
+        try:
+            shutil.rmtree(temp, ignore_errors=True)
+            os.makedirs(os.path.dirname(cached), exist_ok=True)
+            shutil.copytree(url.path(), temp)
+            os.replace(temp, cached)
+        except OSError:  # read-only or sandboxed folder: run from the temporary compile
+            shutil.rmtree(temp, ignore_errors=True)
+    model, error = _open(core_ml, url)
+    if model is None:
+        raise OSError("Core ML could not load the depth model: %s" % error)
+    return model
+
+
 def _load():
+    with _load_lock:
+        return _load_locked()
+
+
+def _load_locked():
     global _model
     if _model is not None:
         return _model
@@ -50,14 +115,10 @@ def _load():
     from Foundation import NSURL
 
     path = model_path()
-    url = NSURL.fileURLWithPath_(path)
     if path.endswith(".mlpackage"):
-        url, error = CoreML.MLModel.compileModelAtURL_error_(url, None)
-        if url is None:
-            raise OSError("Core ML could not compile the depth model: %s" % error)
-    config = CoreML.MLModelConfiguration.alloc().init()
-    config.setComputeUnits_(CoreML.MLComputeUnitsAll)
-    model, error = CoreML.MLModel.modelWithContentsOfURL_configuration_error_(url, config, None)
+        _model = _compile(CoreML, NSURL, path)
+        return _model
+    model, error = _open(CoreML, NSURL.fileURLWithPath_(path))
     if model is None:
         raise OSError("Core ML could not load the depth model: %s" % error)
     _model = model
@@ -94,7 +155,7 @@ def predict(rgb):
     from digital_rain import surfaces  # the shared resampler
 
     width, height = INPUT_SIZE
-    small = surfaces._resize(rgb.astype(np.float32), height, width)
+    small = surfaces.resize(rgb.astype(np.float32), height, width)
     bgra = np.empty((height, width, 4), np.uint8)
     bgra[..., 0] = np.clip(small[..., 2], 0, 255)
     bgra[..., 1] = np.clip(small[..., 1], 0, 255)

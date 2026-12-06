@@ -9,7 +9,6 @@ render loop.
 
 import contextlib
 import math
-import sys
 import threading
 
 from digital_rain import osapi
@@ -65,7 +64,7 @@ class LoadSampler:
     def _fail(self, reason):
         self._ready = False
         self._value = None
-        print(f"live load unavailable ({reason}); rain stays normal", file=sys.stderr)
+        osapi.log(f"live load unavailable ({reason}); rain stays normal")
 
     def _loop(self, sample):
         sample()  # priming sample, discarded

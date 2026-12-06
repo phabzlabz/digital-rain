@@ -584,6 +584,8 @@ class Pill(Control):
         self.configure(cursor="hand2")
         self.bind("<Button-1>", self._click)
         self.bind("<space>", lambda e: self._fire())
+        for key in ("<Return>", "<KP_Enter>"):
+            self.bind(key, lambda e: (self._fire(), "break")[1])
 
     def set(self, kind):
         if kind != self.kind:
@@ -647,6 +649,8 @@ class Button(Control):
         self.configure(cursor="hand2")
         self.bind("<Button-1>", self._click)
         self.bind("<space>", lambda e: self.invoke())
+        for key in ("<Return>", "<KP_Enter>"):
+            self.bind(key, lambda e: (self.invoke(), "break")[1])
 
     def _click(self, _e):
         self.click_focus()
@@ -1104,6 +1108,8 @@ class Dropdown(Control):
         self.configure(cursor="hand2")
         self.bind("<Button-1>", lambda e: (self.click_focus(), self.open()))
         self.bind("<space>", lambda e: self.open())
+        for key in ("<Return>", "<KP_Enter>"):
+            self.bind(key, lambda e: (self.open(), "break")[1])
         self.bind("<Alt-Down>", lambda e: self.open())
 
     def set(self, value, options=None):
@@ -1380,6 +1386,8 @@ class NavItem(Control):
         self.configure(cursor="hand2")
         self.bind("<Button-1>", lambda e: (self.click_focus(), self._fire()))
         self.bind("<space>", lambda e: self._fire())
+        for key in ("<Return>", "<KP_Enter>"):
+            self.bind(key, lambda e: (self._fire(), "break")[1])
 
     def _fire(self):
         if self.command:

@@ -6,6 +6,7 @@ leader cell, and a second invisible front removes the cells again, like the
 film's invisible deletion strings. Shared by both renderers; no GL code here.
 """
 
+import functools
 import random
 import time
 
@@ -47,12 +48,17 @@ def display_text(s):
     return "".join(out)
 
 
-def clock_text(clock_24h):
-    tm = time.localtime()
+@functools.lru_cache(maxsize=4)
+def _clock_string(clock_24h, hour, minute):
     if clock_24h:
-        return time.strftime("%H:%M", tm)
-    h = tm.tm_hour % 12 or 12
-    return f"{h}:{tm.tm_min:02d}"
+        return f"{hour:02d}:{minute:02d}"
+    return f"{hour % 12 or 12}:{minute:02d}"
+
+
+def clock_text(clock_24h):
+    """The time as shown, formatted once per minute."""
+    tm = time.localtime()
+    return _clock_string(bool(clock_24h), tm.tm_hour, tm.tm_min)
 
 
 DAYS = ("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")
@@ -165,7 +171,25 @@ def anchor_of(position):
     return i % 3, i // 3
 
 
+_MASKS = {}
+MASK_CACHE_SIZE = 8
+
+
 def message_mask(text, cols, rows, anchor=None, style=None, split=True):
+    """_message_mask, remembered for the last few calls (the layout and its font
+    rendering are the slowest part of a message change). The masks are read-only."""
+    key = (text, cols, rows, anchor, style, split)
+    if key not in _MASKS:
+        got = _message_mask(text, cols, rows, anchor, style, split)
+        if got is not None:
+            got[0].flags.writeable = False
+        if len(_MASKS) >= MASK_CACHE_SIZE:
+            _MASKS.pop(next(iter(_MASKS)))
+        _MASKS[key] = got
+    return _MASKS[key]
+
+
+def _message_mask(text, cols, rows, anchor=None, style=None, split=True):
     """-> (mask (R, msg_cols) bool, col0, row0) or None when it does not fit.
 
     anchor (ax, ay), each 0..2, puts a single-line message in that segment of the

@@ -50,7 +50,7 @@ The wallpaper is not installed by `DigitalRain-Setup.exe`, because Wallpaper Eng
 
 1. Get `DigitalRain-Wallpaper.zip` from a [release](https://github.com/phabzlabz/digital-rain/releases/latest), or build it with `python wallpaper/build.py`.
 2. Unzip it (or copy `dist/wallpaper`) into Wallpaper Engine's projects folder, normally `steamapps\common\wallpaper_engine\projects\myprojects\DigitalRain`, then pick it in Wallpaper Engine. Or open the folder from the Wallpaper Engine editor.
-3. Adjust the properties in the panel. Properties that do not apply are hidden, for example the film-fixed effects until the look is Custom.
+3. Adjust the properties in the panel. They are grouped like the saver's settings window: Look, Motion and layout, Message and clock, then Graphics (the wallpaper-only Render scale), with the saver's labels and order. React to computer load and Pictures have no wallpaper counterpart and are left out. Properties that do not apply are hidden, for example the film-fixed effects until the look is Custom.
 
 ## Publishing to the Workshop
 

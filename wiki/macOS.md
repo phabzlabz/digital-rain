@@ -10,7 +10,7 @@ The repository records this about testing:
 
 * On 16 November 2026 the 1.0.0 dmg was built with Python 3.14 on macOS 27.2 and Apple Silicon, and tested by hand. The build checks passed, and install, Preview, the options sheet and depth on grid-mode pictures worked. The bundle's signature stayed valid after the saver had run.
 * The fast gate checks the options sheet on Windows against fake AppKit (`tools/checks/check_mac_options.py`). The fakes test the project's calls against the project's own reading of the API. No real AppKit runs in the gate.
-* `design/mac-options-test.md` is a manual test for a Mac. Its opening says nobody had run the sheet on a Mac when it was written. It lists what the fakes cannot settle. Do the controls look right and take input? Does ScreenSaverDefaults save inside the sandbox? How does macOS pick up new settings?
+* `design/mac-options-test.md` is a manual test for a Mac. It has not been worked through end to end. It lists what the fakes cannot settle. Do the controls look right and take input? Does ScreenSaverDefaults save inside the sandbox? How does macOS pick up new settings?
 * The release workflow builds the Mac saver on a macOS runner. Nothing notarises it.
 
 ## Open points
@@ -38,7 +38,7 @@ The script:
 3. Runs `python setup_mac.py py2app`.
 4. Signs the bundle ad hoc with `codesign -s -`.
 5. Checks the bundle: the Info.plist, the bundled `assets/`, the math, moderngl and glcontext binaries and the signature. It also checks that `dialog_model`, `mac_settings` and `mac_options` are present and no Tk dialog module is.
-6. Writes `dist/Digital Rain.saver` and `DigitalRain-mac.zip` (local only), then `DigitalRain.dmg` with `hdiutil create` (compressed UDZO, volume name Digital Rain). The image holds the saver and an `Install.txt` that says to double-click the saver and, if macOS blocks it, to click Open Anyway in System Settings, Privacy & Security, or run `xattr -dr com.apple.quarantine "Digital Rain.saver"` first. The build output and `checks.txt` go to `mac-build-results/`. The disk image step has not been run on a Mac yet.
+6. Writes `dist/Digital Rain.saver` and `DigitalRain-mac.zip` (local only), then `DigitalRain.dmg` with `hdiutil create` (compressed UDZO, volume name Digital Rain). The image holds the saver and an `Install.txt` that says to double-click the saver and, if macOS blocks it, to click Open Anyway in System Settings, Privacy & Security, or run `xattr -dr com.apple.quarantine "Digital Rain.saver"` first. The build output and `checks.txt` go to `mac-build-results/`. The release workflow runs this on a macOS runner.
 
 With `--install` the script also copies the bundle to `~/Library/Screen Savers` and warms it up. The warm-up loads the installed bundle and the renderer's libraries once. macOS then runs its first-load checks on the new files at that point, not at the first screensaver start. `--reuse-venv` keeps the existing venv. The version number comes from `version_info.txt`, the same file the Windows build uses ([[Build-and-release]]).
 
@@ -74,6 +74,6 @@ log show --last 10m --predicate 'process BEGINSWITH "legacyScreenSaver"'
 
 ## Mac-only parts
 
-Pictures in the rain use depth. The Mac build estimates it in process with Apple's Core ML conversion of Depth Anything V2 Small (`digital_rain/mac/depth_coreml.py`, model in `assets/models`). Loading takes several seconds the first time, so the work runs on a background thread. On a first run a picture waits up to 10 seconds for its map, as on Windows. Without the model or pyobjc Core ML, the code falls back. The Windows build runs the same model as ONNX ([[Settings-reference]]). The model's licence is in [[Licensing-and-credits]].
+Pictures in the rain use depth. The Mac build estimates it in process with Apple's Core ML conversion of Depth Anything V2 Small (`digital_rain/mac/depth_coreml.py`, model in `assets/models`). Loading takes several seconds the first time, so the work runs on a background thread. When the model ships as a `.mlpackage`, the compiled copy is kept in the cache folder, so later launches skip the compile. The bundle ships it already compiled. On a first run a picture waits up to 10 seconds for its map, as on Windows. Without the model or pyobjc Core ML, the code falls back. The Windows build runs the same model as ONNX ([[Settings-reference]]). The model's licence is in [[Licensing-and-credits]].
 
 HDR on the Mac assumes SDR white is 100 nits. The HDR peak setting cannot exceed the headroom that the screen reports for extended dynamic range.

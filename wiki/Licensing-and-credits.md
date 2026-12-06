@@ -25,6 +25,8 @@ Digital Rain began as a fork of madkoding's matrix-screensaver (https://github.c
 | pygame-ce and SDL2 | Window, input and CPU drawing | LGPL-2.1 for pygame-ce, zlib for SDL2 |
 | NumPy | Array maths | BSD-3-Clause |
 | psutil | CPU and battery readings | BSD-3-Clause |
+| Pillow | Decoding large pictures at reduced size | MIT-CMU (HPND) |
+| PyObjC | macOS only: the bridge to AppKit, ScreenSaver and Core ML | MIT |
 | moderngl and glcontext | OpenGL access | MIT |
 | Tcl/Tk | The settings window | Tcl/Tk licence (BSD-style) |
 | PyInstaller bootloader | Starts the bundled program | GPL-2.0-or-later with a bootloader exception |

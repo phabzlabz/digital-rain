@@ -254,3 +254,12 @@ def test_message_font_size_is_clamped_and_defaults_to_the_reference_size():
 
     assert rain_message.text_style({"message_font_size": 72})[0] == 2.0
     assert rain_message.text_style({})[0] == 1.0
+
+
+def test_huge_integer_is_rejected_not_a_crash():
+    huge = 10**400
+    cfg = settings.clean({"speed": huge, "monitors": {"m": {"speed": huge, "preset": "reloaded"}}})
+    assert cfg["speed"] == settings.DEFAULTS["speed"]
+    assert "speed" not in cfg["monitors"]["m"]
+    write_raw('{"speed": ' + "9" * 400 + "}")
+    assert settings.load()["speed"] == settings.DEFAULTS["speed"]

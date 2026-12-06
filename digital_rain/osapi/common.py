@@ -2,6 +2,13 @@
 
 APP_NAME = "DigitalRain"  # folder name for settings and state on every platform
 
+# Frame pacing shared by the Windows and Mac savers.
+MAX_FRAME_DT = 0.1  # a longer gap between frames (a stall, a drag) is clamped to this
+BATTERY_FPS = 30  # frame cap on battery power
+POWER_CHECK_SECS = 5.0  # how often the battery state is re-read
+MAX_FPS = 60  # the Mac saver's frame cap (Windows follows the fastest display's refresh rate)
+MAX_MONITORS = 8  # monitors the renderers draw; the rest of a bigger desktop is not drawn
+
 
 def monitor_signature(mons):
     return tuple(

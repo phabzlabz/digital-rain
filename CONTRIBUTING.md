@@ -14,7 +14,7 @@ py -3.14 -m venv .venv
 .venv\Scripts\python.exe rain_saver.py /s
 ```
 
-Every requirement is pinned. `requirements/requirements.txt` is what the saver needs at run time, `requirements/requirements-dev.txt` adds ruff, pytest and Pillow, and `requirements/requirements-build.txt` adds PyInstaller for `build.ps1`.
+Every requirement is pinned. `requirements/requirements.txt` is what the saver needs at run time (Pillow included), `requirements/requirements-dev.txt` adds ruff and pytest, and `requirements/requirements-build.txt` adds PyInstaller for `build.ps1`.
 
 ## Where things are
 
@@ -35,7 +35,7 @@ pytest
 $env:SDL_VIDEODRIVER = "dummy"; python tools/check.py --fast
 ```
 
-CI runs exactly these on every push and pull request. None of them needs a GPU. If you touch rendering, shaders, the settings window or a look, also run `python tools/check.py` on an idle machine with a GPU, and say in the pull request whether you did.
+CI runs exactly these on every pull request and every push to `main`. None of them needs a GPU. If you touch rendering, shaders, the settings window or a look, also run `python tools/check.py` on an idle machine with a GPU, and say in the pull request whether you did.
 
 ## Common changes
 

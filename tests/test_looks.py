@@ -242,3 +242,12 @@ def test_soft_grain_masks_only_for_custom_looks_with_grain():
     assert (w, h) == (64 + soft_renderer.GRAIN_PAD, 48 + soft_renderer.GRAIN_PAD)
     arr = pygame.surfarray.array3d(masks[0])
     assert arr.max() == 255 and arr.min() < 255
+
+
+def test_a_corrupt_bundled_preset_logs_its_name(monkeypatch):
+    logged = []
+    monkeypatch.setattr(looks.osapi, "log", logged.append)
+    monkeypatch.setattr(looks, "load_preset", lambda name: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        looks._load_bundled("film_1999")
+    assert "film_1999.json" in logged[0]

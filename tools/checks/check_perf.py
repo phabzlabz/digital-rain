@@ -38,7 +38,8 @@ MAX_SETTINGS_IO_MS = 50
 # Settings dialog: first paint measured 300 to 700 ms, OK until destroyed 20 to 60 ms.
 MAX_DIALOG_PAINT_MS = 1500
 MAX_DIALOG_OK_MS = 500
-# Saver run limits: render median measured 0.5 to 2 ms (GPU) and 8 to 20 ms (software);
+# Saver run limits: render median measured about 1 ms (GPU, the frame waits for the GPU in timed
+# runs; it was 0.2 ms when only the CPU submit was timed) and 8 to 20 ms (software);
 # first frame 0.5 to 2 s. CPU is percent of one core, measured 8 to 20.
 MAX_FIRST_FRAME_MS = 4000
 MAX_GPU_MEDIAN_MS = 5.0

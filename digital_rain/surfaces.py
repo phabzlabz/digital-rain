@@ -16,8 +16,11 @@ once. Where neither network can run, `tools/dev/surface_cache.py` can fill the c
 Python; a picture with no cache entry is drawn by the older vanishing-point and depth-class path.
 """
 
+import contextlib
 import hashlib
 import os
+import threading
+from collections import OrderedDict
 from typing import NamedTuple
 
 import numpy as np
@@ -146,16 +149,22 @@ def _load_cached(path):
     try:
         with np.load(found) as data:
             return data["disparity"].astype(np.float32)
-    except (OSError, ValueError, KeyError):
+    except OSError, ValueError, KeyError:
         return None
 
 
 def _store(path, disparity):
     os.makedirs(cache_dir(), exist_ok=True)
     target = cache_path(path)
-    temp = target + ".tmp.npz"
-    np.savez_compressed(temp, disparity=disparity.astype(np.float16))
-    os.replace(temp, target)
+    # unique per process and thread: several views write the same picture at once
+    temp = "%s.%d.%d.tmp.npz" % (target, os.getpid(), threading.get_ident())
+    try:
+        np.savez(temp, disparity=disparity.astype(np.float16))
+        os.replace(temp, target)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.remove(temp)
+        raise
 
 
 def model_path():
@@ -169,7 +178,7 @@ def model_path():
     return None
 
 
-def _resize(plane, height, width):
+def resize(plane, height, width):
     """Resize a 2-D or 3-D float array (bilinear; area average first when shrinking by 2x or
     more, so thin lines do not alias)."""
     plane = np.asarray(plane, np.float32)
@@ -192,34 +201,72 @@ def _resize(plane, height, width):
     return top * (1 - fy) + bottom * fy
 
 
+_session = None
+_session_key = None
+_session_lock = threading.Lock()
+
+
+def _get_session(model):
+    """One onnxruntime session per model file, kept for the process: building it reloads the
+    27 MB model, which cost about as much as the inference itself for every picture."""
+    global _session, _session_key
+    import onnxruntime  # in requirements/requirements.txt; absent on macOS, which uses Core ML
+
+    with _session_lock:
+        if _session is None or _session_key != model:
+            options = onnxruntime.SessionOptions()
+            options.intra_op_num_threads = NETWORK_THREADS  # never compete with the render loop
+            options.inter_op_num_threads = 1
+            _session = onnxruntime.InferenceSession(
+                model, options, providers=["CPUExecutionProvider"]
+            )
+            _session_key = model
+        return _session
+
+
 def estimate_disparity(rgb, model):
     """Relative disparity (larger is nearer) of an RGB uint8 picture, at DISPARITY_SIZE on the
     long side. Needs onnxruntime; raises ImportError without it."""
-    import onnxruntime  # in requirements/requirements.txt; absent on macOS, which uses Core ML
-
-    options = onnxruntime.SessionOptions()
-    options.intra_op_num_threads = NETWORK_THREADS  # never compete with the render loop
-    options.inter_op_num_threads = 1
-    session = onnxruntime.InferenceSession(
-        model, options, providers=["CPUExecutionProvider"]
-    )
-    x = _resize(rgb.astype(np.float32) / 255.0, MODEL_SIZE, MODEL_SIZE)
+    session = _get_session(model)
+    x = resize(rgb.astype(np.float32) / 255.0, MODEL_SIZE, MODEL_SIZE)
     x = ((x - MEAN) / STD).transpose(2, 0, 1)[None].astype(np.float32)
     out = session.run(None, {session.get_inputs()[0].name: x})[0][0]
     height, width = rgb.shape[:2]
     scale = DISPARITY_SIZE / max(height, width)
-    return _resize(out, max(8, round(height * scale)), max(8, round(width * scale)))
+    return resize(out, max(8, round(height * scale)), max(8, round(width * scale)))
+
+
+_LOOKUP_KEEP = 8
+_lookups = OrderedDict()
+_lookups_lock = threading.Lock()
 
 
 def lookup(path, pad=None):
     """The detected surfaces of a picture from its cached disparity map, or None when there is
     none (yet). Never runs the network: the picture is then drawn by the older path rather than
     waiting. `pad` (plane, fill) -> plane widens the map the way the picture was widened; the
-    added sides have disparity 0, infinitely far, so they are open background."""
+    added sides have disparity 0, infinitely far, so they are open background.
+
+    The last few results are kept, keyed by path, modification time and padding, so showing a
+    picture again skips the five detect runs."""
+    try:
+        info = os.stat(path)
+    except OSError:
+        return None
+    key = (os.path.abspath(path), info.st_size, info.st_mtime_ns, pad)
+    with _lookups_lock:
+        if key in _lookups:
+            _lookups.move_to_end(key)
+            return _lookups[key]
     disparity = _load_cached(path)
     if disparity is None:
         return None
-    return detect_stable(disparity if pad is None else pad(disparity, 0.0))
+    found = detect_stable(disparity if pad is None else pad(disparity, 0.0))
+    with _lookups_lock:
+        _lookups[key] = found
+        while len(_lookups) > _LOOKUP_KEEP:
+            _lookups.popitem(last=False)
+    return found
 
 
 # the plane fit is random (RANSAC): on a borderline picture one draw fixes the vanishing point and
@@ -272,7 +319,7 @@ def _estimate(rgb, backend):
         out = depth_coreml.predict(rgb)
         height, width = rgb.shape[:2]
         scale = DISPARITY_SIZE / max(height, width)
-        return _resize(out, max(8, round(height * scale)), max(8, round(width * scale)))
+        return resize(out, max(8, round(height * scale)), max(8, round(width * scale)))
     return estimate_disparity(rgb, model_path())
 
 
@@ -289,7 +336,7 @@ def fill_cache(path, load_rgb):
         rgb = load_rgb(path, 1024)
         disparity = _estimate(rgb, backend)
         _store(path, disparity)
-    except (ImportError, OSError):  # no runtime, a failed model, or a read-only or sandboxed folder
+    except ImportError, OSError:  # no runtime, a failed model, or a read-only or sandboxed folder
         return False
     return True
 
@@ -486,7 +533,7 @@ def detect(disparity, seed=0):
     disparity = np.asarray(disparity, np.float32)
     height, width = disparity.shape
     rng = np.random.default_rng(seed)
-    grid = _resize(disparity, PLANE_GRID, PLANE_GRID)
+    grid = resize(disparity, PLANE_GRID, PLANE_GRID)
     low, high = float(grid.min()), float(grid.max())
     scale = max(high - low, 1e-6)
     grid = (grid - low) / scale
@@ -505,9 +552,7 @@ def detect(disparity, seed=0):
         u = (np.arange(width) + 0.5) / width
         v = (np.arange(height) + 0.5) / height
         full = (disparity - low) / scale
-        residual = np.stack(
-            [full - (p.a * u[None, :] + p.b * v[:, None] + p.c) for p in planes]
-        )
+        residual = np.stack([full - (p.a * u[None, :] + p.b * v[:, None] + p.c) for p in planes])
         best = np.abs(residual).argmin(0)
         on_surface = np.abs(np.take_along_axis(residual, best[None], 0)[0]) < (
             LABEL_TOLERANCE * PLANE_TOLERANCE
@@ -525,8 +570,6 @@ def detect(disparity, seed=0):
         labels = np.where((labels == FRONT) & (depth >= SKY_DISPARITY[0]), side[None, :], labels)
         return Detected(labels, planes, gravity, depth, CAMERA_UP)
     return Detected(labels, planes, _vanishing(planes), depth)
-
-
 
 
 def sky_mask(detected):
@@ -606,9 +649,11 @@ def confident_box(detected):
         return False
     if detected.vanishing is not None and detected.vanishing[2] > ESTIMATE_CONFIDENCE:
         return True
-    return min(left, right) >= CORRIDOR_WALL_SHARE and min(
-        _main_slope(detected, WALL_LEFT), _main_slope(detected, WALL_RIGHT)
-    ) >= CORRIDOR_MIN_SLOPE
+    return (
+        min(left, right) >= CORRIDOR_WALL_SHARE
+        and min(_main_slope(detected, WALL_LEFT), _main_slope(detected, WALL_RIGHT))
+        >= CORRIDOR_MIN_SLOPE
+    )
 
 
 def label_texels(detected, tone=None, rain=None):
@@ -713,7 +758,7 @@ def refine(detected, long_side):
     nh, nw = max(1, round(h * long_side / max(h, w))), max(1, round(w * long_side / max(h, w)))
     ys = np.minimum((np.arange(nh) * h) // nh, h - 1)
     xs = np.minimum((np.arange(nw) * w) // nw, w - 1)
-    depth = None if detected.depth is None else _resize(detected.depth, nh, nw)
+    depth = None if detected.depth is None else resize(detected.depth, nh, nw)
     return detected._replace(labels=detected.labels[ys][:, xs], depth=depth)
 
 
@@ -767,7 +812,7 @@ def own_light_tone(
     `near_contrast`, which the glyphs' own flicker would otherwise drown; what is right behind
     them is dimmed to `behind`, so a person darker than the wall behind them still stands out."""
     h, w = shape
-    small = _resize(np.clip(lum, 0.0, 1.0), h, w)
+    small = resize(np.clip(lum, 0.0, 1.0), h, w)
     subject = 1.0 - grow_open(open_mask, small)
     shade = _blur2(small * subject, max(h, w) * blur)
     lo, hi = np.percentile(shade[subject > 0.5] if (subject > 0.5).any() else shade, (2, 98))
@@ -813,7 +858,7 @@ def coarse_tone(lum, shape, blur=0.01, open_mask=None):
     (a dark photo still gets full light-against-shade contrast). `open_mask` (0..1, at `shape`) is
     open background such as sky: it counts as dark, so the sky carries no glyphs."""
     h, w = shape
-    small = _resize(np.clip(lum, 0.0, 1.0) * 255.0, h, w)
+    small = resize(np.clip(lum, 0.0, 1.0) * 255.0, h, w)
     if open_mask is not None:
         small = small * (1.0 - np.clip(open_mask, 0.0, 1.0))
     sigma = max(h, w) * blur

@@ -1,9 +1,11 @@
 """Windows side of osapi: thin ctypes wrappers around the Win32 bits a
 screensaver needs. Import `osapi`, not this module."""
 
+import contextlib
 import ctypes
 import os
 import sys
+import time
 from ctypes import wintypes
 
 from digital_rain.osapi.common import APP_NAME, clamp_dpi, dedupe_ids, valid_refresh_rate
@@ -384,8 +386,9 @@ def embed_in_parent(child, parent, w, h):
     user32.SetWindowPos(child, None, 0, 0, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW)
 
 
-def set_topmost(hwnd, x, y, w, h):
-    user32.SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h, SWP_SHOWWINDOW)
+def set_topmost(hwnd, x, y, w, h, show=True):
+    """Place the window topmost at the given rectangle; show=False leaves it hidden."""
+    user32.SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h, SWP_SHOWWINDOW if show else SWP_NOACTIVATE)
 
 
 def hide_window(hwnd):
@@ -528,17 +531,37 @@ def state_dir():
     return os.path.join(_appdata(), APP_NAME)
 
 
-def log(msg):
-    """Diagnostics go to stderr on Windows (the Mac saver also needs syslog and a file)."""
-    print(msg, file=sys.stderr)
+_LOG_MAX_BYTES = 500_000  # past this size the file moves to saver.log.1 (one old copy kept)
 
 
 def log_path():
-    """None: Windows keeps no log file."""
-    return None
+    return os.path.join(state_dir(), "logs", "saver.log")
+
+
+def log(msg):
+    """One diagnostic line to stderr and the log file. Never raises. The .scr has no
+    console, so the file is the only trace it leaves."""
+    text = str(msg)
+    with contextlib.suppress(Exception):
+        print(text, file=sys.stderr)
+    try:
+        path = log_path()
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        try:
+            if os.path.getsize(path) > _LOG_MAX_BYTES:
+                os.replace(path, path + ".1")
+        except OSError:
+            pass
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} [pid {os.getpid()}] {text}\n")
+    except Exception:
+        pass
 
 
 LATIN_FONT = r"C:\Windows\Fonts\courbd.ttf"  # Courier New Bold
+# pygame.font.SysFont name lists, used when the font files above are missing
+SYSFONT_LATIN = "couriernew,courier"
+SYSFONT_CJK = "msgothic,yugothic,meiryo"
 CJK_FONTS = [
     r"C:\Windows\Fonts\msgothic.ttc",
     r"C:\Windows\Fonts\YuGothM.ttc",

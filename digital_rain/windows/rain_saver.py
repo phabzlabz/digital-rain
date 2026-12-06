@@ -41,6 +41,7 @@ import os
 import statistics
 import sys
 import time
+import traceback
 
 _T0 = time.perf_counter()
 
@@ -48,8 +49,7 @@ _T0 = time.perf_counter()
 from digital_rain import exit_gate, osapi, settings  # noqa: E402
 
 MONITOR_CHECK_SECS = 3.0
-POWER_CHECK_SECS = 5.0
-FPS_BATTERY = 30
+POWER_CHECK_SECS = osapi.POWER_CHECK_SECS
 MOUSE_THRESHOLD_PX = 25
 CHECK_HIDDEN = False  # set from --check-hidden (test tooling) or --warm-up in main()
 WARM_UP_SECONDS = 1.0
@@ -58,7 +58,7 @@ WARM_UP_SECONDS = 1.0
 PREVIEW_DPI_SCALE = 0.3
 PREVIEW_SIM_SIZE = (152, 112)
 # A longer frame gap (a stall, a drag) is clamped to this when stepping the animation.
-MAX_FRAME_DT = 0.1
+MAX_FRAME_DT = osapi.MAX_FRAME_DT
 # Frame pacing: sleep until this close to the deadline, then spin.
 SPIN_WINDOW_SECS = 0.001
 SLEEP_MARGIN_SECS = 0.0008
@@ -127,7 +127,7 @@ def _make_gl(pygame, cfg, mons, origin, size, flags, run=None, hdr_ok=False):
             if pygame.display.gl_get_attribute(pygame.GL_RED_SIZE) < 16:
                 raise RuntimeError("no float16 pixel format")
         except (pygame.error, RuntimeError) as exc:
-            print(f"HDR output unavailable ({exc}); using SDR", file=sys.stderr)
+            osapi.log(f"HDR output unavailable ({exc}); using SDR")
             hdr = None
             # Windows cannot change the pixel format of an existing window: start over
             pygame.display.quit()
@@ -157,7 +157,7 @@ def make_renderer(pygame, cfg, mons, origin, size, preference, flags, run=None, 
         except Exception as exc:
             # Any failure to start the GPU path (no GL driver, RDP session, VM, shader
             # build error) falls back to software: the saver must still draw something.
-            print(f"GPU renderer unavailable ({exc}); using software", file=sys.stderr)
+            osapi.log(f"GPU renderer unavailable ({exc}); using software")
             pygame.display.quit()
             pygame.display.init()
     return _make_soft(pygame, cfg, mons, origin, size, flags, run)
@@ -173,7 +173,9 @@ class FrameLimiter:
     def __init__(self):
         self.next = time.perf_counter()
 
-    def wait(self, fps):
+    def wait(self, fps, spin=True):
+        """Block until the next frame is due. With spin False (the swap is paced by vsync) it
+        sleeps the whole gap instead of spinning through the last millisecond."""
         step = 1.0 / fps
         self.next += step
         now = time.perf_counter()
@@ -182,6 +184,9 @@ class FrameLimiter:
         while True:
             left = self.next - time.perf_counter()
             if left <= 0:
+                break
+            if not spin:
+                time.sleep(left)
                 break
             if left > SPIN_WINDOW_SECS:
                 time.sleep(left - SLEEP_MARGIN_SECS)
@@ -197,6 +202,10 @@ def perf_line(first_flip, render_ms):
     else:
         median = p95 = "none"
     return f"perf: first_frame_ms={first_frame} render_median_ms={median} render_p95_ms={p95}"
+
+
+class NoMonitorsError(RuntimeError):
+    """osapi.list_monitors() came back empty."""
 
 
 @dataclasses.dataclass
@@ -255,6 +264,12 @@ def layout_monitors(real, opts):
         return [dict(x=0, y=0, w=width, h=height, dpi=PREVIEW_DPI_SCALE)]
     if opts.split_sim:
         return _split_monitors(real[0])
+    if len(real) > osapi.MAX_MONITORS:
+        osapi.log(
+            f"{len(real)} monitors found; drawing the first {osapi.MAX_MONITORS} "
+            "(the renderers handle that many)"
+        )
+        return real[: osapi.MAX_MONITORS]
     return real
 
 
@@ -271,6 +286,11 @@ class DevRun:
         """The frame of the production loop, timed."""
         start = time.perf_counter()
         session.renderer.render(session.t, dt, session.frame)
+        # a GL render call only queues the work: wait for the GPU so the time is the whole frame
+        # (production frames never wait here)
+        gl = getattr(session.renderer, "ctx", None)
+        if gl is not None:
+            gl.finish()
         if session.frame >= PERF_WARMUP_FRAMES:
             self.render_ms.append((time.perf_counter() - start) * 1000)
         session.pygame.display.flip()
@@ -314,6 +334,8 @@ class Session:
         self.cfg = cfg
         self.opts = opts
         real = osapi.list_monitors()
+        if not real and not (opts.preview_hwnd or opts.preview_sim):
+            raise NoMonitorsError("the system reported no monitors")
         self.mons = layout_monitors(real, opts)
         # Hot-plug signature of the real displays, whatever rectangles we draw into.
         self.hotplug_signature = osapi.monitor_signature(real)
@@ -371,6 +393,10 @@ class Session:
                 self.embedded = True
         elif self._full_screen():
             self.pygame.mouse.set_visible(False)  # shown by _show_after_first_frame
+            # Full size now, while hidden: a hidden window is created inside the work
+            # area (no taskbar strip), and the GL surface must grow before the first
+            # frame or the bottom strip is never drawn.
+            osapi.set_topmost(self.hwnd, vx, vy, vw, vh, show=False)
 
     def _full_screen(self):
         """The real saver window: not a preview, simulated or hidden check run."""
@@ -399,8 +425,17 @@ class Session:
         self.t = 0.0
         self.running = True
 
+    def _vsync_paced(self):
+        """True when the buffer swap itself waits for the display (GL, one monitor, a cap at the
+        display's refresh rate), so the limiter need not spin to hit the frame time."""
+        return (
+            self.renderer.name == "gpu"
+            and len(self.mons) == 1
+            and self.fps_cap >= self.ac_fps - 0.5
+        )
+
     def _pick_fps_cap(self):
-        cap = FPS_BATTERY if osapi.on_battery() else self.ac_fps
+        cap = osapi.BATTERY_FPS if osapi.on_battery() else self.ac_fps
         cap = min(cap, float(self.cfg["frame_cap"]))
         fps_limit = self.opts.fps_limit
         return min(cap, fps_limit) if fps_limit else cap
@@ -416,14 +451,16 @@ class Session:
 
     def close(self):
         # Hidden first: freeing the GL resources on a visible window can show it blank.
-        if self.shown:
-            osapi.hide_window(self.hwnd)
-        self.renderer.close()
-        self.pygame.display.quit()
+        try:
+            if self.shown:
+                osapi.hide_window(self.hwnd)
+            self.renderer.close()
+        finally:
+            self.pygame.display.quit()
 
     def tick(self):
         """One frame: pace, read input, draw, then the periodic checks."""
-        self.limiter.wait(self.fps_cap)
+        self.limiter.wait(self.fps_cap, spin=not self._vsync_paced())
         now = time.perf_counter()
         self.t = now - self.start
         dt = min(now - self.last, MAX_FRAME_DT)
@@ -432,8 +469,7 @@ class Session:
         self._handle_events()
         if not self.running:
             return
-        if not self._draw(dt):
-            return
+        self._draw(dt)
         self.frame += 1
         self._embed_after_first_frame()
         self._show_after_first_frame()
@@ -462,7 +498,6 @@ class Session:
         else:
             self.renderer.render(self.t, dt, self.frame)
             self.pygame.display.flip()
-        return True
 
     def _embed_after_first_frame(self):
         """A hidden preview shows in its parent after the first frame is drawn, so the
@@ -489,8 +524,23 @@ class Session:
 
 
 def run_session(cfg, opts):
-    """Run one session until the user quits. Returns "quit" or "restart"."""
-    return Session(cfg, opts).run()
+    """Run one session until the user quits. Returns "quit" or "restart".
+
+    Any failure is logged with its traceback (the .scr has no console) and ends the
+    session as "quit": a screen saver must never leave an error dialog or a stuck window."""
+    session = None
+    try:
+        session = Session(cfg, opts)
+        return session.run()
+    except Exception:
+        osapi.log("session FAILED\n" + traceback.format_exc())
+        if session is not None and session.running:
+            session.running = False
+            try:
+                session.close()
+            except Exception:
+                osapi.log("closing the failed session FAILED\n" + traceback.format_exc())
+        return "quit"
 
 
 # Dev flags that, given alone, make the saver run (/s) instead of opening the dialog.
@@ -601,7 +651,7 @@ def parse_args(argv):
     """-> (mode, preview_hwnd, dev_options). Exits with status 2 on a bad flag value."""
     # Flag names are case-insensitive, as they always were.
     folded = [a.lower() if a.lower() in _KNOWN_FLAGS else a for a in argv]
-    parsed, _legacy = _FLAG_PARSER.parse_known_args(folded)
+    parsed, _ = _FLAG_PARSER.parse_known_args(folded)
     dev = vars(parsed)
     mode, hwnd = _legacy_mode(argv)
     return mode, hwnd, dev

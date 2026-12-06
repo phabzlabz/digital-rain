@@ -1,4 +1,4 @@
-# Documentation site build (tools/build_docs.py). Exact pins, like the other requirements files.
+# Documentation site build (tools/build/build_docs.py). Exact pins, like the other requirements files.
 markdown==3.11.1
 beautifulsoup4==4.15.0
 soupsieve==4.0

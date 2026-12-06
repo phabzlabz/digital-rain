@@ -309,7 +309,7 @@ def test_layer_releases_pictures_it_no_longer_needs(folder_of_pictures):
     start = il.TUNING.start
     for number in range(4):
         layer.update(start + number * 10.0 + 0.1, 0.0)
-    assert len(layer.textures_by_pic) <= 3   # current, previous, and the next one uploaded ahead
+    assert len(layer.textures_by_pic) <= 3  # current, previous, and the next one uploaded ahead
     live = list(layer.ctx.textures)
     released = [texture for texture in live if texture.released]
     assert released
@@ -352,9 +352,9 @@ def test_grid_mode_waits_for_the_last_transition_before_the_next_picture(folder_
     layer = make_layer(folder_of_pictures, image_mode="grid", image_gap=1.0)
     start = il.TUNING.start
     layer.update(start + 0.1, 0.0)
-    layer.update(start + 10.5, 0.0)          # taken away at 10.5 after the start
+    layer.update(start + 10.5, 0.0)  # taken away at 10.5 after the start
     assert layer.number == 0
-    layer.update(start + 11.2, 0.0)          # due by the cycle, but clearing has 9.5 s to run
+    layer.update(start + 11.2, 0.0)  # due by the cycle, but clearing has 9.5 s to run
     assert layer.number == 0
     layer.update(start + 10.5 + il.TUNING.clear_wait + 0.1, 0.0)
     assert layer.number == 1
@@ -363,7 +363,7 @@ def test_grid_mode_waits_for_the_last_transition_before_the_next_picture(folder_
 
 def test_grid_mode_waits_for_the_picture_to_settle_before_the_next_one(folder_of_pictures):
     layer = make_layer(folder_of_pictures, image_mode="grid")
-    layer.cycle = 3.0   # a short cycle, no gap: the next is due before it settles
+    layer.cycle = 3.0  # a short cycle, no gap: the next is due before it settles
     start = il.TUNING.start
     layer.update(start + 0.1, 0.0)
     layer.update(start + 3.5, 0.0)
@@ -376,7 +376,7 @@ def test_grid_mode_waits_for_the_picture_to_settle_before_the_next_one(folder_of
 def test_boost_speeds_the_rain_while_a_grid_picture_arrives_and_eases_out(folder_of_pictures):
     layer = make_layer(folder_of_pictures, image_mode="grid")
     start = il.TUNING.start
-    assert layer.boost_factor(start) == 1.0          # nothing shown yet
+    assert layer.boost_factor(start) == 1.0  # nothing shown yet
     layer.update(start + 0.1, 0.0)
     t0 = layer.started_at
     assert layer.boost_factor(t0 + 0.0) == pytest.approx(1.0)
@@ -389,11 +389,11 @@ def test_boost_speeds_the_rain_while_a_grid_picture_arrives_and_eases_out(folder
     layer.close()
 
 
-def test_boost_is_off_in_the_classic_mode(folder_of_pictures):
+def test_boost_applies_in_the_classic_mode_too(folder_of_pictures):
     layer = make_layer(folder_of_pictures)
     layer.update(il.TUNING.start + 0.1, 0.0)
-    assert layer.boost_factor(layer.started_at + 2.0) == 1.0
-    assert layer.boost_density(layer.started_at + 2.0) == 1.0
+    assert layer.boost_factor(layer.started_at + 2.0) == pytest.approx(layer.rush)
+    assert layer.boost_factor(layer.started_at + il.TUNING.boost_time + 0.1) == 1.0
     layer.close()
 
 
@@ -956,3 +956,12 @@ def test_the_speed_up_follows_the_setting_and_one_means_none(folder_of_pictures)
     assert off.boost_factor(off.started_at + 2.0) == 1.0
     assert off.boost_density(off.started_at + 2.0) == 1.0
     off.close()
+
+
+def test_close_releases_a_texture_still_being_uploaded(folder_of_pictures):
+    layer = make_layer(folder_of_pictures)
+    texture = FakeTexture([])
+    layer.staged[0] = [object(), texture, False]
+    layer.close()
+    assert texture.released
+    assert not layer.staged

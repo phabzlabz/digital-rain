@@ -2,6 +2,42 @@
 
 Notable changes to Digital Rain. Versions follow [semantic versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- A log file on Windows: `%APPDATA%\DigitalRain\logs\saver.log`. The saver had no console, so a failure left no trace. Past 500 KB the file is renamed to `saver.log.1` (one older copy is kept) and a new one starts. Messages that went to standard error now also go to the file.
+- The release workflow has a shared `checks` job (tag against `version_info.txt` and `pyproject.toml`, lint, tests, fast checks) that gates both builds, so a failing check stops the Windows installer and the Mac disk image alike.
+- Dependabot checks the pip requirements and the pinned GitHub Actions weekly.
+- Pillow is a run-time requirement (`requirements/requirements.txt` and `requirements/requirements-mac.txt`), so the built saver, not only a source checkout, can decode large JPEGs at reduced size.
+- Keep clock over pictures (Message and clock page, on by default): the always-up clock stays readable while a picture is up, instead of being drawn over by it. The picture goes on behind and around the letters, which are not dimmed by it.
+
+### Changed
+
+- The Wallpaper Engine properties panel is grouped like the saver's settings, with the saver's page names, labels and order.
+- Pictures decode once instead of twice, and the depth model's session is built once and kept, instead of being rebuilt for every picture. The lookups for a picture's surfaces are cached, and the cached depth maps are stored uncompressed.
+- The Mac saver keeps the compiled Core ML depth model in the cache folder, so a launch after the first skips the compile.
+- The message font, the message masks and the clock text are cached instead of being rebuilt every frame.
+- The renderer sets the FSR constants once, skips the bloom passes when a look has no bloom, and the scene shader fetches the grid reveal once per pixel.
+- The frame limiter sleeps through the whole gap, without spinning, when vsync paces the buffer swap (GPU renderer, one monitor, frame cap at the display's refresh rate).
+- Timed developer runs wait for the GPU, so the `render_median_ms` they report is the whole frame.
+- CI runs on pull requests and on pushes to `main` only, and a newer push cancels the run still going.
+- Settings pages reordered: fall direction and stutter moved to Motion and layout, the font moved to Look, and the Graphics and Pictures pages follow a tidier order.
+- The rain speed-up while a picture arrives and leaves (`image_rush`) now also works over the rain (classic picture mode). It only worked in the rain mode before, so the setting did nothing in the classic mode.
+- The wallpaper's glyph size follows the display scaling, as the saver's does, instead of growing with the screen height. On a 3440 x 1440 screen the glyphs were a third larger than the saver's.
+
+### Fixed
+
+- Pressing Enter in the settings window presses the focused button or control instead of OK.
+- A number too big for a float in the settings file (or in a per-monitor override) no longer crashes loading. The value is ignored and the default stays.
+- A failure while the saver runs is logged with its traceback and ends the saver cleanly, instead of leaving an error or a stuck window.
+- With no monitor the saver logs it and exits. With more than eight, it draws the first eight and logs that.
+- A custom font that cannot be loaded is logged, and the failure is no longer remembered as if the font had loaded. When a bundled font file is missing, the saver falls back to a font list for the platform. A bundled preset that cannot be read is logged with its name.
+- The textures of pictures that were still uploading are freed when the saver closes.
+- The Mac saver releases its views and notification observers when macOS drops them, and logs a GL failure and an HDR mismatch instead of failing silently.
+- Several views or monitors writing the same cached depth map at once no longer share a temporary file, and on the Mac Core ML loads the model under a lock.
+- The full-screen saver window is sized to the whole screen while it is still hidden, so the bottom strip of the screen, where the taskbar sits, is drawn from the first frame.
+
 ## 2.0.0
 
 ### Added

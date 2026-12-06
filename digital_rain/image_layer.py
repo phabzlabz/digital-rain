@@ -10,10 +10,12 @@ Every tunable can be overridden with a DIGITALRAIN_IMAGE_<NAME> environment vari
 ImageTuning and ENV_NAMES).
 """
 
+import collections
 import concurrent.futures
 import dataclasses
 import math
 import os
+import queue
 import random
 import stat
 import struct
@@ -25,7 +27,7 @@ import moderngl
 import numpy as np
 import pygame
 
-from digital_rain import resources, surfaces
+from digital_rain import osapi, resources, surfaces
 
 IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
 # Limits of the walk through subfolders (image_subfolders): the listing runs before the first
@@ -1140,6 +1142,11 @@ def _jpeg_size(stream):
         stream.seek(struct.unpack(">H", marker[2:4])[0] - 2, 1)
 
 
+# a picture whose header gives no size is only decoded below this many bytes: about the file size
+# at which max_pixels worth of pixels would be reached by a typical compressed picture
+UNKNOWN_SIZE_MAX_BYTES = 40_000_000
+
+
 def load_rgb(path, max_size):
     """Decode a picture no bigger than max_size on its long side -> uint8 array (h, w, 3).
 
@@ -1177,8 +1184,12 @@ def _upright(picture):
 def _load_rgb_with_pygame(path, max_size):
     """load_rgb without PIL."""
     size = _image_size(path)
-    if size is not None and size[0] * size[1] > TUNING.max_pixels:
-        raise ValueError("picture too large (%dx%d)" % size)
+    if size is not None:
+        if size[0] * size[1] > TUNING.max_pixels:
+            raise ValueError("picture too large (%dx%d)" % size)
+    elif os.path.getsize(path) > UNKNOWN_SIZE_MAX_BYTES:
+        # no readable header, so no pixel count: bound the work by the file size instead
+        raise ValueError("picture of unknown size too large to decode")
     surface = pygame.image.load(path)
     width, height = surface.get_size()
     if max(width, height) > max_size:
@@ -1190,24 +1201,82 @@ def _load_rgb_with_pygame(path, max_size):
     return np.frombuffer(pygame.image.tobytes(surface, "RGB"), np.uint8).reshape(height, width, 3)
 
 
-def _submit(function, *args):
-    """Run function(*args) on a daemon thread -> Future. A daemon thread never keeps the process
-    alive: a worker stuck in a huge decode must not hold the saver open on exit."""
-    future = concurrent.futures.Future()
+# The last decoded pictures, so one picture is decoded once: the depth network wants it small and
+# the analysis large, and a second monitor shows the same folder. Key (path, size, mtime) ->
+# (the max_size it was decoded for, rgb). Each entry is up to 4096 px on the long side (~38 MB).
+_DECODED_KEEP = 2
+_decoded = collections.OrderedDict()
+_decoded_lock = threading.Lock()
 
-    def work():
-        try:
-            future.set_result(function(*args))
-        except BaseException as exc:  # MemoryError included: a failed picture, not a dead thread
-            future.set_exception(exc)
 
-    threading.Thread(target=work, daemon=True, name="image-prepare").start()
-    return future
+def downscale_rgb(rgb, max_size):
+    """`rgb` shrunk to at most max_size on its long side (box filter through PIL); unchanged
+    when it is small enough or PIL is missing."""
+    height, width = rgb.shape[:2]
+    if max(height, width) <= max_size:
+        return rgb
+    try:
+        from PIL import Image
+    except ImportError:
+        return rgb
+    scale = max_size / max(height, width)
+    size = (max(1, round(width * scale)), max(1, round(height * scale)))
+    return np.asarray(Image.fromarray(rgb).resize(size, Image.BOX), np.uint8)
+
+
+def load_rgb_shared(path, max_size):
+    """load_rgb through a small cache of decoded pictures: a later request of the same picture at
+    this size or smaller is served from the earlier decode."""
+    try:
+        info = os.stat(path)
+    except OSError:
+        return load_rgb(path, max_size)  # raises the real error
+    key = (os.path.abspath(path), info.st_size, info.st_mtime_ns)
+    with _decoded_lock:
+        hit = _decoded.get(key)
+        if hit is not None and hit[0] >= max_size:
+            _decoded.move_to_end(key)
+            return downscale_rgb(hit[1], max_size)
+    rgb = load_rgb(path, max_size)
+    with _decoded_lock:
+        _decoded[key] = (max_size, rgb)
+        _decoded.move_to_end(key)
+        while len(_decoded) > _DECODED_KEEP:
+            _decoded.popitem(last=False)
+    return rgb
+
+
+class _Worker:
+    """One persistent daemon thread running submitted jobs in order. A daemon thread never keeps
+    the process alive: a worker stuck in a huge decode must not hold the saver open on exit."""
+
+    def __init__(self):
+        self.jobs = queue.SimpleQueue()
+        threading.Thread(target=self._run, daemon=True, name="image-prepare").start()
+
+    def _run(self):
+        while True:
+            job = self.jobs.get()
+            if job is None:
+                return
+            future, function, args = job
+            try:
+                future.set_result(function(*args))
+            except BaseException as exc:  # MemoryError too: a failed picture, not a dead thread
+                future.set_exception(exc)
+
+    def submit(self, function, *args):
+        future = concurrent.futures.Future()
+        self.jobs.put((future, function, args))
+        return future
+
+    def stop(self):
+        self.jobs.put(None)
 
 
 def _load_luminance(path, max_size):
     """Decode a picture to a float luminance array 0..1, stretched to full range."""
-    rgb = load_rgb(path, max_size)
+    rgb = load_rgb_shared(path, max_size)
     lum = rgb @ np.array(LUMA_WEIGHTS, np.float32)
     low, high = np.percentile(lum, STRETCH_PERCENTILES)
     return np.clip((lum - low) / max(high - low, 1.0), 0.0, 1.0)
@@ -1241,9 +1310,8 @@ def _detect_surfaces(path, pad=False):
     try:
         return surfaces.lookup(path, pad_sides if pad else None)
     except Exception as exc:
-        print("image layer: no surfaces for %s (%s)" % (os.path.basename(path), exc))
+        osapi.log("image layer: no surfaces for %s (%s)" % (os.path.basename(path), exc))
         return None
-
 
 
 def analyse(path, max_size, detail, cell_px, detect=False):
@@ -1279,8 +1347,8 @@ def analyse(path, max_size, detail, cell_px, detect=False):
         # sky and open background stay dark: flat bright background, or infinity on the depth map
         # black on a fitted wall is a building in shadow, not space
         walls = np.isin(found.labels, (surfaces.WALL_LEFT, surfaces.WALL_RIGHT))
-        space = surfaces._resize(space_mask(lum), h, w) * ~walls
-        flat = surfaces._resize(background / 255.0, h, w)
+        space = surfaces.resize(space_mask(lum), h, w) * ~walls
+        flat = surfaces.resize(background / 255.0, h, w)
         lo, hi = tune.grid_flat_far_lo, tune.grid_flat_far_hi
         if hi > lo:
             flat = flat * np.clip((hi - found.depth) / (hi - lo), 0.0, 1.0)
@@ -1291,7 +1359,7 @@ def analyse(path, max_size, detail, cell_px, detect=False):
             flat = flat * (1.0 - near)
         open_area = np.maximum(np.maximum(flat, space), surfaces.sky_mask(found))
         # grown up to the subject's edge, or a strip of false ground is left round it (and outlined)
-        open_area = surfaces.grow_open(open_area, surfaces._resize(np.clip(lum, 0.0, 1.0), h, w))
+        open_area = surfaces.grow_open(open_area, surfaces.resize(np.clip(lum, 0.0, 1.0), h, w))
         # open area is at infinity whatever the depth network made of it (it reads black space as
         # ground)
         found = found._replace(depth=found.depth * (1.0 - open_area))
@@ -1307,8 +1375,8 @@ def analyse(path, max_size, detail, cell_px, detect=False):
         if tune.grid_tone_res > max(h, w):
             found = surfaces.refine(found, tune.grid_tone_res)
             h, w = found.labels.shape
-            open_area = surfaces._resize(open_area, h, w)
-            near = None if near is None else surfaces._resize(near, h, w)
+            open_area = surfaces.resize(open_area, h, w)
+            near = None if near is None else surfaces.resize(near, h, w)
         if tune.grid_own > 0.0:
             ctone = surfaces.own_light_tone(
                 lum,
@@ -1376,7 +1444,7 @@ class ImageLayer:
         self.shuffle = cfg.get("image_order", "sequence") == "shuffle"
         # 0 keeps the default glyph sizes, 1 the finest (smaller far glyphs, thinner floor)
         self.detail = detail_of(cfg)
-        # how many times faster the rain runs while a grid picture arrives and leaves
+        # how many times faster the rain runs while a picture arrives and leaves
         if "DIGITALRAIN_IMAGE_BOOST" in os.environ:
             self.rush = TUNING.boost
         else:
@@ -1390,6 +1458,7 @@ class ImageLayer:
         self.sync = os.environ.get("DIGITALRAIN_IMAGE_SYNC", "0") == "1"
         # picture index -> future of its prepared data (at most one still running)
         self.jobs = {}
+        self.worker = None  # one persistent preparation thread, started with the first job
         # picture -> [prepared image, texture or None, mipmaps built]: upload in steps
         self.staged = {}
         # picture indexes that failed to load: never shown again
@@ -1432,24 +1501,36 @@ class ImageLayer:
         the next ones to be shown."""
         try:
             while not self.dead:
-                start = max(self.number, 0)
-                order = [self._pic_for_warm(start + k) for k in range(len(self.files))]
-                waiting = self.depth_next
-                if waiting is not None:
-                    order.insert(0, waiting)
-                todo = [pic for pic in order if pic not in self.depth_done]
-                if not todo:
+                pic = self._next_for_warm()
+                if pic is None:
                     return
-                pic = todo[0]
                 try:
-                    surfaces.fill_cache(self.files[pic], load_rgb)
+                    surfaces.fill_cache(self.files[pic], self._load_for_depth)
                 except Exception as exc:  # one bad picture must not stop the rest
                     name = os.path.basename(self.files[pic])
-                    print("image layer: no depth for %s (%s)" % (name, exc))
+                    osapi.log("image layer: no depth for %s (%s)" % (name, exc))
                 self.depth_done.add(pic)
         finally:
             # nothing more is coming: no preparation waits any longer
             self.warming = False
+
+    def _next_for_warm(self):
+        """The picture the depth network does next, or None when it has done them all: the one a
+        preparation waits for, else the first undone one from the current picture on."""
+        waiting = self.depth_next
+        if waiting is not None and waiting not in self.depth_done:
+            return waiting
+        start = max(self.number, 0)
+        for k in range(len(self.files)):
+            pic = self._pic_for_warm(start + k)
+            if pic not in self.depth_done:
+                return pic
+        return None
+
+    def _load_for_depth(self, path, size):
+        """The picture for the depth network: decoded once at the layer's size (the analysis
+        reuses it from the decode cache) and shrunk to what the network needs."""
+        return downscale_rgb(load_rgb_shared(path, self.max_size), size)
 
     def _depth_pending(self, pic):
         """True while picture `pic` should wait for its depth map: the network is running, has
@@ -1473,8 +1554,15 @@ class ImageLayer:
         own)."""
         for pic in list(self.textures_by_pic):
             self._release(pic)
+        for entry in self.staged.values():  # pictures whose upload had begun
+            if entry[1] is not None:
+                entry[1].release()
+        self.staged.clear()
         self.jobs.clear()
         self.dead = True
+        if self.worker is not None:
+            self.worker.stop()
+            self.worker = None
 
     def _release(self, pic):
         self.textures_by_pic.pop(pic).release()
@@ -1507,7 +1595,9 @@ class ImageLayer:
                 future.set_exception(exc)
             self.jobs[pic] = future
         else:
-            self.jobs[pic] = _submit(self._prepare, pic)
+            if self.worker is None:
+                self.worker = _Worker()
+            self.jobs[pic] = self.worker.submit(self._prepare, pic)
 
     def _ready(self, pic):
         """True once picture `pic` is on the GPU. Uploads it here, on the main thread, when its
@@ -1527,14 +1617,15 @@ class ImageLayer:
         except Exception as exc:  # corrupt, unreadable or too large: drop this picture only
             self._fail(pic, exc)
             return None
-        self.staged[pic] = [image, None, False]
+        self.staged[pic] = [image, None, False, None]
         # synchronous layers (tests, frame checks) finish the upload at once
         return self._ready(pic)
 
     def _upload_step(self, pic):
         """One step of the upload of a prepared picture, so no single frame carries all of it (the
-        texture upload and mipmaps alone cost 30 to 60 ms on a large picture). True once done."""
-        image, texture, mips = self.staged[pic]
+        texture upload and mipmaps alone cost 30 to 60 ms on a large picture): the picture
+        texture, its mipmaps, the depth field, then the label map. True once done."""
+        image, texture, mips, field_texture = self.staged[pic]
         if texture is None:
             # row 0 is the top, as the shaders sample (top-left origin)
             texture = self.ctx.texture((image.width, image.height), 4, image.texels)
@@ -1548,9 +1639,12 @@ class ImageLayer:
             self.staged[pic][2] = True
             return False
         field = image.field
-        field_texture = self.ctx.texture((field.width, field.height), 3, field.data, dtype="f4")
-        field_texture.filter = (moderngl.LINEAR, moderngl.LINEAR)
-        field_texture.repeat_x = field_texture.repeat_y = False
+        if field_texture is None:
+            field_texture = self.ctx.texture((field.width, field.height), 3, field.data, dtype="f4")
+            field_texture.filter = (moderngl.LINEAR, moderngl.LINEAR)
+            field_texture.repeat_x = field_texture.repeat_y = False
+            self.staged[pic][3] = field_texture
+            return False
         label = image.labels
         label_texture = self.ctx.texture((label.width, label.height), label.components, label.data)
         label_texture.filter = (moderngl.NEAREST, moderngl.NEAREST)
@@ -1567,12 +1661,12 @@ class ImageLayer:
         """Picture `pic` cannot be used: skip it from now on. The layer is dead when none is
         left."""
         self.bad.add(pic)
-        print("image layer: skipping %s (%s)" % (os.path.basename(self.files[pic]), exc))
+        osapi.log("image layer: skipping %s (%s)" % (os.path.basename(self.files[pic]), exc))
         # the pictures already shown stay; the rest of the order is planned again
         self.order = self.order[: self.number + 1]
         if len(self.bad) >= len(self.files):
             self.dead = True
-            print("image layer off: no usable pictures")
+            osapi.log("image layer off: no usable pictures")
 
     def _pic(self, number):
         """Picture index of image `number`: in sequence, or shuffled a round at a time (no
@@ -1631,7 +1725,7 @@ class ImageLayer:
         following = self._pic(self.number + 1)
         self._want(following)
         if following in self.staged or (following in self.jobs and self.jobs[following].done()):
-            self._ready(following)   # one upload step per frame while the current picture shows
+            self._ready(following)  # one upload step per frame while the current picture shows
         if self.gap > 0.0 and self.end < 0.0 and t >= self.started_at + self.period:
             # the rain takes the picture away, then rests until the next one
             self.end = t + rain_offset
@@ -1639,14 +1733,18 @@ class ImageLayer:
         mode = 2 if len(self.starts) == 2 else 1
         previous = self.starts[1] if mode == 2 else 0.0
         self.last_state = ImageState(
-            mode, self.number % 2, self.starts[0], previous, self.end,
+            mode,
+            self.number % 2,
+            self.starts[0],
+            previous,
+            self.end,
             self.previous_end if mode == 2 else -1.0,
         )
         return self.last_state
 
     def boost_factor(self, t):
         """Rain speed multiplier at real time `t`: TUNING.boost while a picture arrives or leaves
-        (grid mode), easing in over 0.4 s and out over the last second of TUNING.boost_time."""
+        (both modes), easing in over 0.4 s and out over the last second of TUNING.boost_time."""
         return 1.0 + (self.rush - 1.0) * self._boost_envelope(t)
 
     def boost_density(self, t):
@@ -1657,7 +1755,7 @@ class ImageLayer:
         """0 to 1: how far into a transition boost `t` is (1 for most of boost_time, eased at both
         ends), for a picture arriving or leaving."""
         tune = TUNING
-        if not self.detect or self.number < 0 or tune.boost_time <= 0.0:
+        if self.number < 0 or tune.boost_time <= 0.0:
             return 0.0
         env = 0.0
         for t0 in (self.started_at, self.ended_at if self.end >= 0.0 else -1e9):
@@ -1723,4 +1821,3 @@ class ImageLayer:
         """(surface label texture 0, texture 1), by channel like textures()."""
         a, b = self._channel_pictures()
         return self.labels_by_pic[a], self.labels_by_pic[b]
-

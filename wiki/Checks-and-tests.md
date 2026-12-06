@@ -10,7 +10,7 @@ Install the tooling once from the repository root:
 pip install -r requirements/requirements-dev.txt
 ```
 
-That file includes `requirements/requirements.txt` and adds pytest, ruff and Pillow. The scripts in `tools/` use Pillow to read and compare images. The gate needs Python 3.14.
+That file includes `requirements/requirements.txt` and adds pytest and ruff. Pillow comes from `requirements/requirements.txt`: the saver uses it to decode large pictures at reduced size, and the scripts in `tools/` use it to read and compare images. The gate needs Python 3.14.
 
 ## Tiers
 

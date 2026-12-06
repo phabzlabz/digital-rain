@@ -17,7 +17,7 @@ import moderngl
 import numpy as np
 import pygame
 
-from digital_rain import glyphs, image_layer, live_load, looks, rain_message
+from digital_rain import glyphs, image_layer, live_load, looks, osapi, rain_message
 from digital_rain.fsr import FSR
 from digital_rain.resources import shader
 from digital_rain.settings import (
@@ -31,7 +31,7 @@ from digital_rain.settings import (
     monitor_cfg,
 )
 
-MAX_MON = 8
+MAX_MON = osapi.MAX_MONITORS
 MSG_HOLD = 0.95  # brightness a letter cell holds once the first stream lands on it
 # pale cursor tint of a latched letter (the leader channel; the film presets amplify it)
 MSG_WHITE = 0.3
@@ -323,7 +323,7 @@ class GLRenderer:
             self.images = image_layer.ImageLayer(self.ctx, folder, cfg=self.cfg)
         # a bad image folder must never stop the saver
         except (OSError, ValueError) as exc:
-            print("image layer off:", exc)
+            osapi.log(f"image layer off: {exc}")
             return
         # the depth field keeps its far glyphs at least detail_min_px thick on the smallest
         # rain cell
@@ -417,6 +417,8 @@ class GLRenderer:
         if self.fsr:
             self.uniforms["post"].apply(self.post_plans[0])
         self.bloom_on = any(float(look["bloom"]) > 0 for look in self.looks)
+        # the pyramid is only worth filling when a pyramid look has bloom (weights scale by it)
+        self.pyr_bloom_on = any(look["pyramid"] and float(look["bloom"]) > 0 for look in self.looks)
 
     def _mon_arrays(self):
         """Monitor rectangles and dpi at render resolution (glyphs keep their on-screen size
@@ -457,6 +459,7 @@ class GLRenderer:
         s.set("u_rev", UNIT_REVEAL)
         s.set("u_rev_pass", 0)
         s.set("u_msg_on", 0)
+        s.set("u_msg_keep", int(self._keep_clock_over_pictures()))
         # letter cells latch on their own lane's heads; picture glyphs scale by the hold level
         s.set("u_msg_new", 1)
         s.set("u_msg_hold", MSG_HOLD)
@@ -620,16 +623,9 @@ class GLRenderer:
         self.rev_fbo.use()
         ctx.viewport = (0, 0, cols, rows)
         scene.set("u_rev_pass", 1)
-        if self.split:
-            for i, lk in enumerate(self.looks):
-                ctx.scissor = (0, i * self.rev_rows, cols, self.rev_rows)
-                scene.apply(self.scene_plans[i])
-                self._frame_scene_uniforms(lk, t, rain_t)
-                self._fullscreen("scene")
-            ctx.scissor = None
-        else:
-            self._frame_scene_uniforms(self.look, t, rain_t)
-            self._fullscreen("scene")
+        # pictures are off when the monitors are split (see _build_image_layer): one look only
+        self._frame_scene_uniforms(self.look, t, rain_t)
+        self._fullscreen("scene")
         scene.set("u_rev_pass", 0)
         self.rev_tex.use(UNIT_REVEAL)
 
@@ -657,7 +653,7 @@ class GLRenderer:
         try:
             state = self.images.update(t, rain_off)
         except Exception as exc:  # a bad picture must never stop the saver
-            print("image layer off:", exc)
+            osapi.log(f"image layer off: {exc}")
             self.images.close()
             self.images = None
             scene.set("u_img_on", 0)
@@ -772,6 +768,7 @@ class GLRenderer:
             "u_grain": float(look["grain"]),
             "u_toe": float(look["toe"]),
             "u_pyr_on": 1 if (look["pyramid"] and self.pyr is not None) else 0,
+            "u_pyr_taps": 1 if bloom > 0 else 0,
             "u_wr": tuple(bloom * float(w) for w in look["glow_r"]),
             "u_wg": tuple(bloom * float(w) for w in look["glow_g"]),
             "u_lcore": float(look["lead_core"]),
@@ -844,6 +841,8 @@ class GLRenderer:
         boxes = np.zeros((MAX_MON, 4), "f4")
         self.msg_fine_boxes = np.zeros((MAX_MON, 4), "f4")
         self.msg_fine_cells = np.zeros((MAX_MON, 2), "f4")
+        self.msg_rects = np.zeros((MAX_MON, 4), "f4")
+        self.msg_pcells = np.ones((MAX_MON, 2), "f4")
         offs = np.zeros(MAX_MON, "f4")
         masks = []
         row = 0
@@ -859,6 +858,16 @@ class GLRenderer:
                 continue
             codes, col0, row0 = got
             mask = np.choose(codes, [0, 96, 192, 255]).astype(np.uint8)
+            # the message's pixel rectangle on the monitor, for keeping pictures off it
+            ccw, cch = rain_message.fine_cell((cw, ch), c) if c < 1.0 else (cw, ch)
+            padx = (px[0] - (px[0] // ccw) * ccw) // 2 if c < 1.0 else (px[0] - cols * cw) // 2
+            self.msg_rects[i] = (
+                padx + col0 * ccw,
+                row0 * cch,
+                mask.shape[1] * ccw,
+                mask.shape[0] * cch,
+            )
+            self.msg_pcells[i] = (ccw, cch)
             if c < 1.0:
                 # the message's own finer grid: the shader draws it apart from the main rain cells
                 self.msg_fine_boxes[i] = (col0, row0, mask.shape[1], mask.shape[0])
@@ -881,6 +890,12 @@ class GLRenderer:
         tex.repeat_x = tex.repeat_y = False
         return boxes, offs, tex
 
+    def _keep_clock_over_pictures(self):
+        """The always-up clock stays clear of pictures (the clock_over_pictures setting)."""
+        return self.cfg["message"] == "clock_fixed" and bool(
+            self.cfg.get("clock_over_pictures", True)
+        )
+
     def _message_uniforms(self, t):
         """Set the per-frame rain message uniforms; True while a message is shown."""
         s = self.uniforms["scene"]
@@ -897,6 +912,8 @@ class GLRenderer:
             self.msg_boxes = boxes if tex is not None else None
             s.set("u_msg_box", blob(boxes))
             s.set("u_msg_fbox", blob(self.msg_fine_boxes))
+            s.set("u_msg_rect", blob(self.msg_rects))
+            s.set("u_msg_pcell", blob(self.msg_pcells))
             s.set("u_msg_fcell", blob(self.msg_fine_cells))
             s.set("u_msg_off", blob(offs))
         if self.msg_boxes is None:
@@ -1059,7 +1076,7 @@ class GLRenderer:
     def _bloom(self):
         """The bloom pyramid, and the older two-level blur for looks that use it."""
         ctx = self.ctx
-        if self.pyr is not None:
+        if self.pyr is not None and self.pyr_bloom_on:
             ctx.disable(moderngl.BLEND)
             self._pyramid()
         if not (self.bloom_on and self.legacy_bloom):

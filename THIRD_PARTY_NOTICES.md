@@ -78,6 +78,7 @@ components, each under its own licence (see each project for the full text):
 | pygame-ce and SDL2 | LGPL-2.1 (pygame-ce), zlib (SDL2) |
 | NumPy | BSD-3-Clause |
 | psutil | BSD-3-Clause |
+| Pillow | MIT-CMU (HPND) |
 | moderngl and glcontext | MIT |
 | ONNX Runtime | MIT |
 | protobuf | BSD-3-Clause |
@@ -87,6 +88,21 @@ components, each under its own licence (see each project for the full text):
 
 All of them are compatible with distributing this project under the GPL-3.0.
 The complete source code of this project is in this repository.
+
+## Libraries bundled in `Digital Rain.saver`
+
+The macOS saver is a py2app bundle. It includes these third-party components, each under its
+own licence (see each project for the full text). The Core ML depth model is listed above.
+
+| Component | Licence |
+|---|---|
+| Python (CPython) | PSF License |
+| pygame-ce and SDL2 | LGPL-2.1 (pygame-ce), zlib (SDL2) |
+| NumPy | BSD-3-Clause |
+| psutil | BSD-3-Clause |
+| Pillow | MIT-CMU (HPND) |
+| moderngl and glcontext | MIT |
+| PyObjC (core, Cocoa, ScreenSaver, CoreML and Quartz frameworks) | MIT |
 
 ## Film stills
 

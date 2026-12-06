@@ -1,5 +1,6 @@
 """Glyph set and font loading shared by both renderers."""
 
+import functools
 import glob
 import os
 import statistics
@@ -32,7 +33,6 @@ MIN_CUSTOM_GLYPHS = 20  # a custom font drawing fewer than this is ignored
 
 # Courier New Bold on Windows
 LATIN_FONT = osapi.LATIN_FONT
-JP_FONTS = osapi.CJK_FONTS
 
 
 def _app_dir():
@@ -60,14 +60,14 @@ def load_fonts(size, custom=""):
     if os.path.exists(LATIN_FONT):
         latin = pygame.font.Font(LATIN_FONT, size)
     else:
-        latin = pygame.font.SysFont("couriernew", size, bold=True)
+        latin = pygame.font.SysFont(osapi.SYSFONT_LATIN, size, bold=True)
     jp = None
-    for path in JP_FONTS:
+    for path in osapi.CJK_FONTS:
         if os.path.exists(path):
             jp = pygame.font.Font(path, size)
             break
     if jp is None:
-        jp = pygame.font.SysFont("msgothic,yugothic,meiryo", size)
+        jp = pygame.font.SysFont(osapi.SYSFONT_CJK, size)
     jp.set_bold(True)  # MS Gothic has no bold face; SDL synthesises it
     return latin, jp
 
@@ -119,7 +119,7 @@ def resurrection_set(square=False):
                 _res_decode(os.path.join(folder, RES_GLINT_ATLAS)),
             )
         except (OSError, ValueError, pygame.error) as exc:
-            print(f"resurrections atlas unavailable ({exc}); using the classic glyph set")
+            osapi.log(f"resurrections atlas unavailable ({exc}); using the classic glyph set")
             _RES_CACHE["tiles"] = None
     tiles = _RES_CACHE["tiles"]
     if tiles is None:
@@ -230,15 +230,16 @@ def glyph_set(scale, custom="", film_font=None, set_name="classic", cell=None):
             ents = _normal_entries(f, f, True)
             if len(ents) >= MIN_CUSTOM_GLYPHS:
                 return ents, "custom"
-        except OSError, pygame.error:
-            pass
+            osapi.log(f"custom font {custom} draws only {len(ents)} glyphs; using the default font")
+        except (OSError, pygame.error) as exc:
+            osapi.log(f"custom font {custom} unusable ({exc}); using the film or default font")
     if film_font:
         try:
             ents = _film_entries(film_font, max(6, round(FILM_FONT_SIZE * scale)))
             if ents:
                 return ents, "film"
-        except OSError, pygame.error:
-            pass
+        except (OSError, pygame.error) as exc:
+            osapi.log(f"film font {film_font} unusable ({exc}); using the default font")
     latin, jp = load_fonts(fsize)
     return _normal_entries(latin, jp, False), "fallback"
 
@@ -309,24 +310,29 @@ def font_file(family, bold=False, italic=False):
     synthesised). A family the fonts registry lacks, such as an instance of a variable
     font ("Bahnschrift Light Condensed"), drops its last words until one matches."""
     global _FONT_FILES
-    if _FONT_FILES is None:
+    files = _FONT_FILES
+    if files is None:
         try:
-            _FONT_FILES = {_norm(k): v for k, v in osapi.font_files().items()}
-        except Exception:
-            _FONT_FILES = {}
+            files = {_norm(k): v for k, v in osapi.font_files().items()}
+        except Exception as exc:  # not cached: the next call tries again
+            osapi.log(f"installed font list unavailable ({exc!r})")
+            files = {}
+        else:
+            _FONT_FILES = files
     suffix = " ".join(w for w, on in (("Bold", bold), ("Italic", italic)) if on)
     words = family.split()
     while words:
         base = " ".join(words)
         tries = ((base + " " + suffix, True), (base, False)) if suffix else ((base, True),)
         for name, styled in tries:
-            path = _FONT_FILES.get(_norm(name))
+            path = files.get(_norm(name))
             if path and os.path.exists(path):
                 return path, styled
         words.pop()
     return None
 
 
+@functools.lru_cache(maxsize=16)
 def text_font(size, family="", bold=True, italic=False):
     """The message font at `size` px, for the rain message, the clock and the typed
     on-screen messages: the family chosen in the OS font picker, else (empty or not
@@ -339,4 +345,4 @@ def text_font(size, family="", bold=True, italic=False):
         return font
     if bold and not italic and os.path.exists(LATIN_FONT):
         return pygame.font.Font(LATIN_FONT, size)
-    return pygame.font.SysFont("couriernew,courier", size, bold=bold, italic=italic)
+    return pygame.font.SysFont(osapi.SYSFONT_LATIN, size, bold=bold, italic=italic)

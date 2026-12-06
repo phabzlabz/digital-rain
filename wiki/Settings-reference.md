@@ -18,11 +18,11 @@ On macOS the options sheet saves one JSON blob to ScreenSaverDefaults and reads 
 
 | Page | Contents |
 |---|---|
-| Look | Film look cards, fall direction, stutter, and the effects box |
-| Motion and layout | Fall speed, rain density, character size, depth |
-| Message and clock | What to form in the rain, clock options, your text, messages from the film |
+| Look | Film look cards, the effects box and the rain font |
+| Motion and layout | Fall direction, fall speed, stutter, rain density, character size, depth |
+| Message and clock | What to form in the rain, clock options (including keeping it over pictures), your text and font, messages from the film |
 | React to computer load | CPU or GPU load source, what it changes, strength |
-| Graphics | Renderer, HDR, frame rate limit, upscaling, sharpness, font |
+| Graphics | Renderer, frame rate limit, upscaling, sharpness, HDR |
 | Pictures | Picture folder and how pictures appear |
 
 Each sidebar entry shows a one-line summary of its settings. The strip at the top is a live preview. Full screen runs the saver with the current settings until you press a key or move the mouse.
@@ -38,8 +38,6 @@ Overrides are stored under `monitors`, keyed by the Windows monitor device path,
 | Label | Key | Values | Default | What it does and why |
 |---|---|---|---|---|
 | Film look | `preset` | `film_1999`, `reloaded`, `resurrections`, `custom` | `film_1999` | Picks a film look, or Custom for hand tuning. The film presets fix glow, scanlines, dark edges, flicker and interlacing. The Customise these button switches to Custom, starting from the preset's values and the Film green colour. |
-| Fall direction | `direction` | `down`, `sideways` (left to right), `diagonal` (down and right) | `down` | Which way the rain falls. Pictures need `down`. |
-| Stutter | `pulse` | on or off | off | The 1999 stammer: columns pause, drop a row, then catch up. |
 
 ### The effects box
 
@@ -66,11 +64,19 @@ The values the film presets fix:
 
 The presets turn scanlines, interlacing and flicker off. [[Film-research]] covers the film measurements.
 
+The Look page ends with the rain font:
+
+| Label | Key | Values | Default | What it does and why |
+|---|---|---|---|---|
+| Font | `font_path` | path to a TTF or OTF, or blank | blank | Draws the rain with your font instead of the built-in film font. Blank uses the film glyphs unless a `fonts` folder holds a font. |
+
 ## Motion and layout
 
 | Label | Key | Range | Default | What it does and why |
 |---|---|---|---|---|
+| Fall direction | `direction` | `down`, `sideways` (left to right), `diagonal` (down and right) | `down` | Which way the rain falls. Pictures need `down`. |
 | Fall speed | `speed` | 0.4 to 2.5 (times) | 1.0 | Multiplies the look's fall speed. Per-monitor override allowed. |
+| Stutter | `pulse` | on or off | off | The 1999 stammer: columns pause, drop a row, then catch up. |
 | Rain density | `density` | 0.3 to 1.6 (times) | 1.0 | How many columns rain at once. Per-monitor override allowed. |
 | Character size | `glyph_scale` | 0.25 to 2.0 (times) | 0.5 | Glyph size multiplier. |
 | Depth | `depth` | on or off | on | Three parallax layers of different sizes instead of one, so some rain looks farther away. The Resurrections look on the GPU renderer uses six depth slices instead. Per-monitor override allowed. |
@@ -81,14 +87,15 @@ The presets turn scanlines, interlacing and flicker off. [[Film-research]] cover
 |---|---|---|---|---|
 | Show in the rain | `message` | `off`, `clock` (shown as Time), `text` (Your text), `both`, `clock_fixed` | `off` | Forms the time or a text out of rain glyphs a few seconds after the saver starts, then every 36 seconds. The message needs a grid at least seven rows tall. |
 | Keep clock on screen | not a setting | on or off | off | Shown only while Show in the rain is Time. A view of `message`: on stores `clock_fixed`, which shows the time all the time, and off stores `clock`. |
+| Keep clock over pictures | `clock_over_pictures` | on or off | on | Shown only while Keep clock on screen is on. Pictures leave the lit clock cells alone, so the picture shows behind them and the time stays readable. |
 | Clock position | `clock_position` | `top_left`, `top_center`, `top_right`, `middle_left`, `middle_center`, `middle_right`, `bottom_left`, `bottom_center`, `bottom_right` | `top_right` | Which of nine screen segments holds the clock. Shown with Time and used only when Keep clock on screen is on. |
-| 24-hour clock | `clock_24h` | on or off | on | 13:45 rather than 1:45. The 12-hour form has no AM or PM marker. |
 | Clock layout | `clock_layout` | `stack`, `time_first`, `two_lines`, `one_line` | `time_first` | How the clock shows day, date and time. Stacked is TUESDAY, 1 DEC 2026, 23:00. Time first is a large 23:00 with TUESDAY 1 DEC below. Two lines is TUE 1 DEC over 23:00. One line is TUE 1 DEC 23:00. Day names are English. On a narrow screen a stack uses the short day name. |
 | Clock size | `clock_font_size` | 8 to 144 points | 36 | How big the clock letters are, apart from the size of text messages and film lines. 36 pt is the standard size. Used only when the clock is shown. A stacked clock that would not fit its screen segment is still shrunk. |
-| Message position | `message_position` | `random`, `centre` or one of the nine segments | `random` | Where a text message or a film line forms. Random picks a different segment each time and never repeats the last. The always-up clock keeps its own position. |
+| 24-hour clock | `clock_24h` | on or off | on | 13:45 rather than 1:45. The 12-hour form has no AM or PM marker. |
 | Your text | `message_text` | up to 24 characters | `Wake up, Neo...` | The text for Your text or Both. Characters the rain has no shape for are skipped. Control characters are removed and a blank entry keeps the default. |
-| Messages from the film | `easter_egg` | on or off | on | Now and then, a line from the film ("Wake up, Neo...") forms in the rain, in the same letters as the other messages. It never overlaps shown text, and may appear beside the always-up clock or in the gap between cycling messages. |
 | Letter font | `message_font`, `message_bold`, `message_italic`, `message_font_size` | a font family name (blank is Courier New), on or off, on or off, 8 to 144 points | blank, on, off, 36 | Opens the system font picker, which sets all four at once, for the message, the clock and the film lines. Its size sets text messages and film lines; the clock has its own Clock size. 36 pt is the standard size and 72 is twice that. Long text still shrinks to fit. Bold reads best, because thin strokes can break up in the rain. Used only when something is shown in the rain or Messages from the film is on. |
+| Message position | `message_position` | `random`, `centre` or one of the nine segments | `random` | Where a text message or a film line forms. Random picks a different segment each time and never repeats the last. The always-up clock keeps its own position. |
+| Messages from the film | `easter_egg` | on or off | on | Now and then, a line from the film ("Wake up, Neo...") forms in the rain, in the same letters as the other messages. It never overlaps shown text, and may appear beside the always-up clock or in the gap between cycling messages. |
 
 ## React to computer load
 
@@ -103,12 +110,11 @@ The presets turn scanlines, interlacing and flicker off. [[Film-research]] cover
 | Label | Key | Values | Default | What it does and why |
 |---|---|---|---|---|
 | Draw with | `renderer` | `auto`, `gpu`, `software` (shown as CPU) | `auto` | Auto uses the graphics card and falls back to the processor, which is slower. Forcing one helps when diagnosing. |
-| HDR | `hdr` | `auto`, `off` | `auto` | On an HDR display, Auto lets the brightest characters go above SDR white. GPU only. |
-| HDR peak brightness | `hdr_peak` | 200 to 2000 nits | 1000 | How bright the brightest characters get. Windows caps highlights at eight times your SDR content brightness, so a high SDR brightness leaves little headroom. Used only when HDR is on. |
 | Frame rate limit | `frame_cap` | 15 to 240 fps | 60 | Caps frames per second to save power, never above the display's refresh rate. The slider reads Lower power to Smoother. On battery power the cap drops to 30 fps if that is lower. Windows only: the macOS saver does not read it. |
 | Upscaling | `upscaling` | `off`, `quality` (1.5x), `balanced` (1.7x), `performance` (2x) | `off` | Draws at a lower resolution and scales up with AMD FSR 1.0, for a higher frame rate on slower graphics cards. GPU only. |
 | Upscaling sharpness | `sharpness` | 0 to 2 stops | 0.2 | FSR sharpening. 0 is sharpest and 2 is softest. 0.2 is AMD's default. Used only when upscaling is on. |
-| Font | `font_path` | path to a TTF or OTF, or blank | blank | Draws the rain with your font instead of the built-in film font. Blank uses the film glyphs unless a `fonts` folder holds a font. |
+| HDR | `hdr` | `auto`, `off` | `auto` | On an HDR display, Auto lets the brightest characters go above SDR white. GPU only. |
+| HDR peak brightness | `hdr_peak` | 200 to 2000 nits | 1000 | How bright the brightest characters get. Windows caps highlights at eight times your SDR content brightness, so a high SDR brightness leaves little headroom. Used only when HDR is on. |
 
 In-the-rain pictures on a canvas 2000 pixels wide or more render at Quality upscaling at least, whatever `upscaling` says. When `font_path` is blank or missing, the first `.ttf` or `.otf` in a `fonts` folder next to the `.scr`, in name order, takes priority over the film font.
 
@@ -118,12 +124,12 @@ In-the-rain pictures on a canvas 2000 pixels wide or more render at Quality upsc
 |---|---|---|---|---|
 | Picture folder | `image_dir` | folder path, or blank | blank | Any folder of JPG, PNG, WebP or BMP pictures. Blank turns pictures off. |
 | Include subfolders | `image_subfolders` | on or off | off | Also reads every folder inside it, each folder's pictures before its subfolders', in name order. Hidden and system folders, links and macOS packages such as a Photos library are skipped. The search stops 8 levels down, at 5,000 pictures, 2,000 folders or 2 seconds. |
-| How pictures appear | `image_mode` | `classic` (Over the rain), `grid` (In the rain) | `classic` | Over the rain forms the picture from its own characters on top of the rain. In the rain brightens the falling characters to draw the picture. |
 | Order | `image_order` | `sequence` (Name order), `shuffle` (Shuffled) | `sequence` | The order the folder's pictures form. |
+| How pictures appear | `image_mode` | `classic` (Over the rain), `grid` (In the rain) | `classic` | Over the rain forms the picture from its own characters on top of the rain. In the rain brightens the falling characters to draw the picture. |
+| Picture detail | `image_detail` | 0 to 1 | 0 | Higher draws a picture with smaller characters, for finer detail: distant parts in the classic mode, every part of it in the rain mode. |
 | Time per picture | `image_period` | 5 to 300 s | 30 | How long each picture is shown. |
 | Rain between pictures | `image_gap` | 0 to 30 s | 0 | Plain rain between pictures. 0 means the next picture sweeps straight over. |
 | Transition speed-up | `image_rush` | 1 to 4 | 2 | How many times faster the rain falls while a picture arrives and while it leaves. 1 keeps the normal speed. Rain mode only. |
-| Picture detail | `image_detail` | 0 to 1 | 0 | Higher draws a picture with smaller characters, for finer detail: distant parts in the classic mode, every part of it in the rain mode. |
 
 Pictures work only with the GPU renderer, a film look, rain falling down, and no per-monitor differences in the five override settings.
 

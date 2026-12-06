@@ -14,7 +14,7 @@ What is bundled:
     assets/        shaders, presets, the film fonts and glyph atlases (rezmason)
                    and assets/fonts, copied to Contents/Resources/assets.
                    assets/reference (20 MB of film stills for the checks) is not.
-    packages       pygame-ce, moderngl, glcontext, numpy, psutil and PyObjC are
+    packages       pygame-ce, moderngl, glcontext, numpy, pillow (PIL), psutil and PyObjC are
                    copied as whole folders so their binaries and data files stay
                    next to their modules (not in site-packages.zip).
     PyObjCTools    a namespace package (no __init__.py). py2app 0.28.10 finds
@@ -149,6 +149,7 @@ PACKAGES = [
     "moderngl",
     "glcontext",
     "numpy",
+    "PIL",
     "psutil",
     "objc",
     "AppKit",
