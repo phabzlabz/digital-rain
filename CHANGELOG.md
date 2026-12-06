@@ -2,7 +2,7 @@
 
 Notable changes to Digital Rain. Versions follow [semantic versioning](https://semver.org/).
 
-## Unreleased
+## 2.1.0 (2026-12-06)
 
 ### Added
 
