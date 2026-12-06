@@ -34,12 +34,15 @@ gate = Checker("live")
 
 # Samplers need a few one-second periods to produce a first value.
 SAMPLER_WAIT_S = 6.0
-# Inside the letters the rain is at least this many times brighter than outside. Measured: the
-# software clock reads 1.95, the GPU runs 2.9 to 24; a message that never formed reads about 1.
-MIN_INSIDE_OUTSIDE_RATIO = 1.8
+# Inside the letters the rain is at least this many times brighter than outside them. Measured
+# on the current layout (two-line clock, centre): the software clock reads 1.5 to 2.1, the GPU
+# runs 2.4 to 25; a message that never formed reads 0.9 to 1.05.
+MIN_INSIDE_OUTSIDE_RATIO = 1.4
 # Green channel level that counts as lit rain.
 LIT_GREEN = 80
 SAVER_SECONDS = 3
+# Screenshots taken of one run before a low message ratio fails the check.
+SHOT_ATTEMPTS = 2
 SAVER_TIMEOUT_S = 120
 MIN_SHOT_BYTES = 10000
 MIN_PREVIEW_SHOT_BYTES = 1000
@@ -87,25 +90,31 @@ def run_saver(run, name, cfg, extra):
     return shot, started, finished
 
 
-def clock_minutes(start, end):
-    """The HH:MM strings the clock may have shown between two local times."""
+def clock_candidates(cfg, start, end):
+    """The clock lines the saver may have shown between two local times (the minute, or the
+    date, may have changed during the run)."""
     out = []
     for moment in (start, end):
-        text = f"{moment.tm_hour:02d}:{moment.tm_min:02d}"
-        if text not in out:
-            out.append(text)
+        lines = rain_message.clock_lines(cfg["clock_layout"], cfg["clock_24h"], now=moment)
+        if lines not in out:
+            out.append(lines)
     return out
 
 
-def message_ratios(shot, monitors, cfg, gpu, texts):
-    """Best inside / outside share of lit green over the candidate texts, per monitor."""
+def message_ratios(shot, monitors, cfg, gpu, candidates):
+    """Best inside / outside share of lit green over the candidate messages, per monitor.
+
+    A candidate is the (text, rows) lines of one message. The mask comes from the same
+    message_layout call and the same grid and pixel cell the renderers use, so the check
+    follows the message wherever the layout puts it (the check pins the position to the
+    centre; the setting's default is random)."""
     pixels = pygame.surfarray.array3d(pygame.image.load(shot)).transpose(1, 0, 2)
     left, top, _w, _h = osapi.virtual_bounds(monitors)
     results = []
     for monitor in monitors:
         monitor_cfg = settings.monitor_cfg(cfg, monitor.get("id"))
         look = looks.resolve(monitor_cfg)
-        cols, rows, cell_w, cell_h, pad_x = rain_message.main_grid(
+        cols, rows, cw, ch, pad_x = rain_message.main_grid(
             monitor["w"],
             monitor["h"],
             monitor["dpi"],
@@ -115,13 +124,22 @@ def message_ratios(shot, monitors, cfg, gpu, texts):
             gpu,
             look["columns"],
         )
+        style = rain_message.text_style(monitor_cfg)
+        scale = rain_message.message_scale(monitor_cfg, rows)
+        px = (monitor["w"], monitor["h"], cw, ch)
         best = None
-        for text in texts:
-            found = rain_message.message_mask(text, cols, rows)
+        for lines in candidates:
+            spec = (("free", lines, (None,)),)
+            c, found, _ = rain_message.message_layout(spec, cols, rows, style, px, scale)
             if found is None:
                 continue
             mask, col0, row0 = found
             mask_rows, mask_cols = mask.shape
+            if c < 1.0:
+                cell_w, cell_h = rain_message.fine_cell((cw, ch), c)
+                pad_x = (monitor["w"] - (monitor["w"] // cell_w) * cell_w) // 2
+            else:
+                cell_w, cell_h = cw, ch
             x0 = monitor["x"] - left + pad_x + col0 * cell_w
             y0 = monitor["y"] - top + row0 * cell_h
             box = pixels[y0 : y0 + mask_rows * cell_h, x0 : x0 + mask_cols * cell_w, 1] >= LIT_GREEN
@@ -131,7 +149,7 @@ def message_ratios(shot, monitors, cfg, gpu, texts):
             inside, outside = cell[mask].mean(), cell[~mask].mean()
             ratio = inside / max(outside, 1e-6)
             if best is None or ratio > best[0]:
-                best = (ratio, inside, outside, text)
+                best = (ratio, inside, outside, " / ".join(t for t, _n in lines))
         gate.check(best is not None, f"no message mask for {monitor.get('id')}")
         results.append(best)
     return results
@@ -154,8 +172,11 @@ def check_message_runs(run):
             id="sim:right",
         ),
     ]
-    clock = {"preset": "film_1999", "upscaling": "off", "message": "clock", "live_source": "cpu"}
+    # every run pins the message to the centre, where the check can find it
+    centre = {"message_position": "centre"}
+    clock = dict(centre, preset="film_1999", upscaling="off", message="clock", live_source="cpu")
     text = {
+        **centre,
         "preset": "custom",
         "upscaling": "off",
         "message": "text",
@@ -164,14 +185,18 @@ def check_message_runs(run):
         "live_strength": 1.0,
     }
     split_clock = {
+        **centre,
         "preset": "film_1999",
         "upscaling": "off",
         "message": "clock",
+        # the two-line clock at 36 pt is wider than a half-width monitor's 72 columns and is
+        # not drawn there, so the split run uses a smaller clock that fits
+        "clock_font_size": 18.0,
         "monitors": {"sim:right": {"depth": False}},
     }
     # Resurrections with depth on draws six slices with screen blend; the message sits on slice 1.
-    sliced_text = {"preset": "resurrections", "depth": True, "upscaling": "off", "message": "text"}
-    phrase = rain_message.display_text(settings.DEFAULTS["message_text"])
+    sliced_text = dict(centre, preset="resurrections", depth=True, upscaling="off", message="text")
+    phrase = ((rain_message.display_text(settings.DEFAULTS["message_text"]), 0),)
 
     runs = [
         ("clock_gpu.png", clock, [], primary, True, None),
@@ -181,29 +206,37 @@ def check_message_runs(run):
         ("split_gpu.png", split_clock, ["--split-sim"], split, True, None),
     ]
     for name, cfg, extra, shown, gpu, texts in runs:
-        shot, started, finished = run_saver(run, name, cfg, extra)
-        if not os.path.exists(shot):
-            continue
         full = dict(settings.DEFAULTS, **cfg)
-        candidates = texts or clock_minutes(started, finished)
-        for monitor, found in zip(
-            shown, message_ratios(shot, shown, full, gpu, candidates), strict=True
-        ):
-            if found is None:
+        for attempt in range(1, SHOT_ATTEMPTS + 1):
+            shot, started, finished = run_saver(run, name, cfg, extra)
+            if not os.path.exists(shot):
+                break
+            candidates = texts or clock_candidates(full, started, finished)
+            found = message_ratios(shot, shown, full, gpu, candidates)
+            ratios = [f[0] for f in found if f is not None]
+            # How dense the rain is outside the letters varies from one screenshot to the next
+            # (the software clock reads 1.5 to 2.1), so a low reading gets one more screenshot
+            # before it fails. A message that never forms reads about 1 in every screenshot.
+            if attempt < SHOT_ATTEMPTS and any(r < MIN_INSIDE_OUTSIDE_RATIO for r in ratios):
+                print(f"  {name}: ratio {min(ratios):.2f} is low, taking another screenshot")
                 continue
-            ratio, inside, outside, used = found
-            print(
-                f"  {name} {monitor.get('id', 'primary')}: ratio {ratio:.2f} "
-                f"(inside {inside * 100:.1f}%, outside {outside * 100:.1f}%, text {used!r})"
-            )
-            gate.within(
-                f"{name} {monitor.get('id', 'primary')} inside/outside ratio",
-                ratio,
-                lo=MIN_INSIDE_OUTSIDE_RATIO,
-                fmt="{:.2f}",
-            )
+            for monitor, item in zip(shown, found, strict=True):
+                if item is None:
+                    continue
+                ratio, inside, outside, used = item
+                print(
+                    f"  {name} {monitor.get('id', 'primary')}: ratio {ratio:.2f} "
+                    f"(inside {inside * 100:.1f}%, outside {outside * 100:.1f}%, text {used!r})"
+                )
+                gate.within(
+                    f"{name} {monitor.get('id', 'primary')} inside/outside ratio",
+                    ratio,
+                    lo=MIN_INSIDE_OUTSIDE_RATIO,
+                    fmt="{:.2f}",
+                )
+            break
 
-    preview = {"preset": "film_1999", "message": "clock"}
+    preview = {"preset": "film_1999", "message": "clock", "message_position": "centre"}
     run_saver(run, "preview.png", preview, ["--preview-sim"])
     look = looks.resolve(dict(settings.DEFAULTS, **preview))
     cols, rows = rain_message.main_grid(

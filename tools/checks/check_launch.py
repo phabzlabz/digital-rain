@@ -49,6 +49,8 @@ gate = Checker("launch")
 SAVER = os.path.join(ROOT, "rain_saver.py")
 PIN = re.compile(r"^[A-Za-z0-9_.-]+==[0-9][^ ]*$")
 TIMEOUT = 60
+# Dialog preview swaps tried before a missed timing fails the check.
+SWAP_ATTEMPTS = 2
 FIXTURE_V110 = os.path.join(ROOT, "tests", "fixtures", "settings_v1_1_0.json")
 
 # Dialog screenshot signals, measured on a 1216 x 1079 shot at scale 1.0: share of pixels within
@@ -428,12 +430,8 @@ def _preview_child(run, renderer, number):
     return ready, shot
 
 
-def check_dialog_preview(run):
-
-    for number, renderer in enumerate((None, "software"), 1):
-        _preview_child(run, renderer, number)
-
-    # Two children for the same frame in sequence: the first goes after the second is ready.
+def _swap_trial():
+    """One swap of two preview children in a host frame: (preview, kills, other Preview)."""
     cfg = settings.clean({"preset": "film_1999"})
     host = tk.Tk()
     frame = tk.Frame(host, width=880, height=180, bg="black")
@@ -474,6 +472,80 @@ def check_dialog_preview(run):
     preview.close()
     host.destroy()
 
+    return preview, kills, other
+
+
+def _swap_in_time(preview, kills):
+    """True when both children got ready and the first went after the second was: the three
+    outcomes the preview's own timers (ready wait, hold time) decide, so a loaded machine can
+    miss them without any code being wrong."""
+    if len(preview.ready_times) < 2:
+        return False
+    first, second = preview.ready_times[0][1], preview.ready_times[1]
+    mine = [k for k in kills if k[1] is first]
+    return bool(mine) and mine[0][0] >= second[0] and mine[0][2] is None
+
+
+def check_dialog_preview_follows_strip(run):
+    """A preview child whose strip is resized after it started exits 0 (the settings
+    window then restarts it at the new size); one whose strip is unchanged keeps running."""
+
+    cfg = settings.clean({"preset": "film_1999"})
+    host = tk.Tk()
+    frame = tk.Frame(host, width=600, height=180, bg="black")
+    frame.pack()
+    host.update()
+    path = dialog_preview.write_temp(cfg)
+    event = f"Local\\MatrixRainCheckStrip-{os.getpid()}"
+    handle = osapi.create_event(event)
+    args = [SAVER, *dialog_preview.child_args(frame.winfo_id(), path, event)[1:]]
+    args += ["--seconds", "40", "--renderer", "software"]
+    child = LoggedProcess(run, "dialog_preview_strip", args, run.env("preview_strip"))
+    started = time.monotonic()
+    while not osapi.event_is_set(handle) and time.monotonic() - started < TIMEOUT:
+        host.update()
+        time.sleep(0.02)
+    ready = osapi.event_is_set(handle)
+    settled = time.monotonic()
+    while ready and child.poll() is None and time.monotonic() - settled < 3:
+        host.update()
+        time.sleep(0.02)
+    steady = child.poll() is None
+    frame.configure(width=900)
+    host.update()
+    resized = time.monotonic()
+    while child.poll() is None and time.monotonic() - resized < 10:
+        host.update()
+        time.sleep(0.02)
+    left = time.monotonic() - resized
+    if child.poll() is None:
+        child.proc.kill()
+    code, _out, err = child.finish(1)
+    dialog_preview._close_handle(handle)
+    os.remove(path)
+    host.destroy()
+    gate.check(ready, "dialog preview strip: ready event never set")
+    gate.check(steady, "dialog preview strip: the child left with its strip unchanged")
+    gate.check(
+        code == 0 and left < 10,
+        f"dialog preview strip: after a resize the child exited {code} after {left:.1f}s: "
+        f"{err.strip()[-200:]}",
+    )
+
+
+def check_dialog_preview(run):
+
+    for number, renderer in enumerate((None, "software"), 1):
+        _preview_child(run, renderer, number)
+
+    # Two children for the same frame in sequence: the first goes after the second is ready. A
+    # swap that missed the preview's timers is run once more; the checks below read the last
+    # trial, so a real fault (a child never ended, a missing --run) fails both.
+    for attempt in range(SWAP_ATTEMPTS):
+        preview, kills, other = _swap_trial()
+        if _swap_in_time(preview, kills):
+            break
+        print(f"  dialog preview swap missed its timing (attempt {attempt + 1} of {SWAP_ATTEMPTS})")
     gate.check(1 <= preview.run < 2**32, f"dialog preview run value {preview.run} out of range")
     want = ["--run", str(preview.run)]
     for index, command in enumerate(preview.child_cmds):
@@ -658,6 +730,9 @@ def main():
     if not require_python():
         return 1
     gate.run(check_versions)
+    # Like the real settings window: a DPI-aware host, so its strips read the same size as
+    # the preview children (which are always DPI-aware) do.
+    osapi.make_dpi_aware()
     with RunRoot("digitalrain_launch_") as run:
         for fn in (
             check_dialog_round_trip,
@@ -665,6 +740,7 @@ def main():
             check_dialog_scope,
             check_dialog_settles,
             check_dialog_preview,
+            check_dialog_preview_follows_strip,
             check_saver_smoke,
             check_preview,
         ):

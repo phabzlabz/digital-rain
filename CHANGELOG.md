@@ -2,7 +2,7 @@
 
 Notable changes to Digital Rain. Versions follow [semantic versioning](https://semver.org/).
 
-## Unreleased
+## 2.1.0 (2026-12-06)
 
 ### Added
 
@@ -23,11 +23,13 @@ Notable changes to Digital Rain. Versions follow [semantic versioning](https://s
 - Timed developer runs wait for the GPU, so the `render_median_ms` they report is the whole frame.
 - CI runs on pull requests and on pushes to `main` only, and a newer push cancels the run still going.
 - Settings pages reordered: fall direction and stutter moved to Motion and layout, the font moved to Look, and the Graphics and Pictures pages follow a tidier order.
+- The GPU renderer loads the picture code only when the look can show pictures, which trims about 40 ms from the start of runs without them.
 - The rain speed-up while a picture arrives and leaves (`image_rush`) now also works over the rain (classic picture mode). It only worked in the rain mode before, so the setting did nothing in the classic mode.
 - The wallpaper's glyph size follows the display scaling, as the saver's does, instead of growing with the screen height. On a 3440 x 1440 screen the glyphs were a third larger than the saver's.
 
 ### Fixed
 
+- The settings preview redraws at the right size after the dialog is resized or moved to another monitor. The preview child leaves once its strip has settled at a different size (two checks 0.4 s apart agree, so a drag in progress does not restart it), and the settings window starts a new one.
 - Pressing Enter in the settings window presses the focused button or control instead of OK.
 - A number too big for a float in the settings file (or in a per-monitor override) no longer crashes loading. The value is ignored and the default stays.
 - A failure while the saver runs is logged with its traceback and ends the saver cleanly, instead of leaving an error or a stuck window.

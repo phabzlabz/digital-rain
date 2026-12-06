@@ -46,7 +46,8 @@ A hidden `--warm-up` run draws for one second and exits. Antivirus and Gatekeepe
 3. `_handle_events` reads input and decides whether to exit.
 4. `_draw` calls `renderer.render(t, dt, frame)` and then `display.flip()`.
 5. `_embed_after_first_frame` attaches a hidden preview window to its parent once there is something to show.
-6. `_periodic_checks` looks at the power state and the monitor layout.
+6. `_check_strip` (previews only, once embedded) polls the size of the window the preview draws into. When a new size holds for two polls in a row (`StripWatch`), the child exits with status 0 and the settings window starts a new one at the right size. An exit before embedding still counts as a failure.
+7. `_periodic_checks` looks at the power state and the monitor layout.
 
 A `DevRun` object handles timed runs for the checks: a fixed `--seconds` duration, a `--shot` screenshot and the performance report.
 

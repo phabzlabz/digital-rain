@@ -48,6 +48,7 @@ _T0 = time.perf_counter()
 # after _T0, so the first-frame time includes the imports
 from digital_rain import exit_gate, osapi, settings  # noqa: E402
 
+STRIP_CHECK_SECS = 0.4  # how often a preview child compares its strip with its own size
 MONITOR_CHECK_SECS = 3.0
 POWER_CHECK_SECS = osapi.POWER_CHECK_SECS
 MOUSE_THRESHOLD_PX = 25
@@ -326,6 +327,30 @@ class DevRun:
         )
 
 
+class StripWatch:
+    """Notices that the window a preview draws into has settled at another size.
+
+    A preview renders at the size its window had when it started and cannot
+    resize, so when the strip changes (dialog resized, moved to a monitor with
+    another DPI, or a size read before the final layout) the child exits and the
+    settings window starts a new one. A size must be seen on two polls in a row,
+    so a drag in progress does not restart the child at every step."""
+
+    def __init__(self, size):
+        self.size = tuple(size)
+        self.seen = None
+
+    def changed(self, size):
+        size = tuple(size)
+        if size == self.size:
+            self.seen = None
+            return False
+        if size == self.seen:
+            return True
+        self.seen = size
+        return False
+
+
 class Session:
     """One run of the saver in one window: the monitors, the renderer and the
     frame loop. `tick` draws one frame; `run` ticks until the session ends."""
@@ -345,6 +370,8 @@ class Session:
         self.result = "quit"
         self.embedded = False
         self.shown = False
+        self.strip_watch = StripWatch(self.bounds[2:]) if opts.preview_hwnd else None
+        self.last_strip_check = time.perf_counter()
         self._open_window()
         self._start_loop()
 
@@ -476,6 +503,7 @@ class Session:
 
         if self.opts.preview_hwnd and not osapi.is_window(self.opts.preview_hwnd):
             self.running = False
+        self._check_strip(now)
         self._periodic_checks(now)
         if self.dev and self.t >= self.opts.seconds:
             self.dev.save_screenshot(self)
@@ -509,6 +537,19 @@ class Session:
         osapi.embed_in_parent(self.hwnd, opts.preview_hwnd, self.bounds[2], self.bounds[3])
         if opts.ready_event:
             osapi.signal_event(opts.ready_event)
+
+    def _check_strip(self, now):
+        """Exit (status 0) once the strip is a different size from the one drawn at."""
+        # Only once embedded: before that the settings window counts an exit as a failure.
+        if not self.embedded or self.strip_watch is None:
+            return
+        if now - self.last_strip_check < STRIP_CHECK_SECS:
+            return
+        self.last_strip_check = now
+        if osapi.is_window(self.opts.preview_hwnd) and self.strip_watch.changed(
+            osapi.client_size(self.opts.preview_hwnd)
+        ):
+            self.running = False
 
     def _periodic_checks(self, now):
         """Re-pick the frame cap on battery changes, and watch for monitor hot-plugs."""

@@ -17,7 +17,7 @@ import moderngl
 import numpy as np
 import pygame
 
-from digital_rain import glyphs, image_layer, live_load, looks, osapi, rain_message
+from digital_rain import glyphs, live_load, looks, osapi, rain_message
 from digital_rain.fsr import FSR
 from digital_rain.resources import shader
 from digital_rain.settings import (
@@ -99,6 +99,13 @@ FSR_POST = shader(
 )
 
 DIRECTION_MODES = {"down": 0, "sideways": 1, "diagonal": 2}
+
+
+def _image_layer():
+    """The image_layer module, imported on first use: only runs with pictures reach it."""
+    from digital_rain import image_layer
+
+    return image_layer
 
 
 def looks_dir(name):
@@ -314,10 +321,13 @@ class GLRenderer:
             self.hdr_tex, self.hdr_fbo = target(vw, vh, "f2")
 
     def _build_image_layer(self):
+        # image_layer is imported only when the look can show pictures (about 30 ms at start)
+        if not (self.look["film"] and self.look["direction"] == "down" and not self.split):
+            return
+        from digital_rain import image_layer
+
         folder = image_layer.folder(self.cfg)
-        if not (
-            folder and self.look["film"] and self.look["direction"] == "down" and not self.split
-        ):
+        if not folder:
             return
         try:
             self.images = image_layer.ImageLayer(self.ctx, folder, cfg=self.cfg)
@@ -517,7 +527,7 @@ class GLRenderer:
             self.uniforms[key].set("u_img_on", 0)
         if self.images is None:
             return
-        tune = image_layer.TUNING
+        tune = _image_layer().TUNING
         ox, oy = self._monitor_origin()
         monitor_rects = np.zeros((MAX_MON, 4), "f4")
         for i, m in enumerate(self.mons):
@@ -670,7 +680,7 @@ class GLRenderer:
         scene.set("u_img_rt", (float(state.current_start), float(state.previous_start)))
         scene.set("u_img_end", float(state.end))
         scene.set("u_img_pend", float(state.previous_end))
-        show = image_layer.TUNING.show_picture
+        show = _image_layer().TUNING.show_picture
         if show:  # the picture itself is never drawn unless this debug switch is on
             for key in self._image_passes():
                 self.uniforms[key].set("u_img_on", state.mode)
@@ -1121,7 +1131,7 @@ class GLRenderer:
         if self.pyr is not None:
             for j, ((p_tex, _fbo), _scratch) in enumerate(self.pyr):
                 p_tex.use(UNIT_PYRAMID + j)
-        if image_on and not self.fsr and image_layer.TUNING.show_picture:
+        if image_on and not self.fsr and _image_layer().TUNING.show_picture:
             for unit, tex in zip(FINAL_PICTURE_UNITS, self._image_tex[:2], strict=True):
                 tex.use(unit)
         final.set("u_seed", float(frame % 997))
@@ -1151,7 +1161,7 @@ class GLRenderer:
         eased = fsr.resample(self.post_tex, (rw, rh), (vw, vh))
         out = self._out()
         fsr.begin_sharpen(eased, out, (vw, vh), float(self.cfg["sharpness"]))
-        if image_on and image_layer.TUNING.show_picture:
+        if image_on and _image_layer().TUNING.show_picture:
             self.scene_tex.use(1)
             for unit, tex in zip(POST_PICTURE_UNITS, self._image_tex[:2], strict=True):
                 tex.use(unit)
