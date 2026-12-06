@@ -44,8 +44,7 @@ def test_saving_clean_or_loaded_gives_the_same_bytes(raw):
 
 def test_the_dialog_module_does_not_import_numpy():
     code = (
-        "import sys; from digital_rain.windows import config_dialog; "
-        "print('numpy' in sys.modules)"
+        "import sys; from digital_rain.windows import config_dialog; print('numpy' in sys.modules)"
     )
     env = dict(os.environ, SDL_VIDEODRIVER="dummy")
     result = subprocess.run(
