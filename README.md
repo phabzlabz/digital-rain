@@ -50,7 +50,7 @@ The same rain also runs as a [Wallpaper Engine](https://www.wallpaperengine.io/)
 
 On Windows, run `DigitalRain-Setup.exe`. It installs for your user only, without administrator rights, then offers to set Digital Rain as your screensaver. The installer isn't code-signed, so if SmartScreen says it protected your PC, click **More info** and then **Run anyway**.
 
-On a Mac (macOS 12 or later), open `DigitalRain.dmg` and double-click `Digital Rain.saver`. It's signed ad hoc and not notarised, because notarising needs a paid Apple Developer account. A downloaded copy gets a quarantine flag, and macOS may say it could not verify the saver and offer only Move to Bin. Don't click that. Before you open the saver, run `xattr -dr com.apple.quarantine "Digital Rain.saver"` in Terminal from the folder that holds it, then double-click it. To update, install a newer `DigitalRain.dmg` the same way, then run `killall legacyScreenSaver` in Terminal or log out and back in.
+On a Mac (macOS 12 or later), open `DigitalRain.dmg` and double-click `Digital Rain.saver`. It's signed ad hoc and not notarised, so if Gatekeeper blocks it, click **Open Anyway** in **System Settings > Privacy & Security**. To update, install a newer `DigitalRain.dmg` the same way, then run `killall legacyScreenSaver` in Terminal or log out and back in.
 
 <details>
 <summary>Check your download</summary>
