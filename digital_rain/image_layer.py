@@ -578,9 +578,12 @@ def _flood(seed, passable):
     return filled
 
 
-def _structure_mask(small):
+def _structure_mask(small, relative=False):
     """True where the picture has structure rather than open sky. Fine detail (windows, lights,
-    edges) is the smoothed difference from a blurred copy; `small` is float luminance."""
+    edges) is the smoothed difference from a blurred copy; `small` is float luminance.
+    `relative` (open_regions, with sky_relative on) also counts dark areas' fainter detail; the
+    horizon that sizes the glyphs (depth_field) keeps the absolute test, so glyph sizes and the
+    grid-mode perspective do not move with it."""
     blurred = _gaussian(small, 2.0)
     raw = np.abs(small - blurred)
     detail = _gaussian(raw, 3.0)
@@ -590,7 +593,7 @@ def _structure_mask(small):
     level = max(
         STRUCTURE_FLOOR, TUNING.sky_detail * float(np.percentile(detail, STRUCTURE_PERCENTILE))
     )
-    if TUNING.sky_relative > 0.0:
+    if relative:
         boost = 1.0 / np.minimum(1.0, STRUCTURE_REL * blurred + STRUCTURE_SOFTEN)
         detail = _gaussian(raw * boost, 3.0)
     return _box_blur((detail > level).astype(np.float32), 2) > 0.5
@@ -979,7 +982,7 @@ def open_regions(small):
     (clouds, birds, the moon). Water is below the horizon, where the structure is mostly
     horizontal streaks (ripples, reflections)."""
     rows_n, cols_n = small.shape
-    structure = _structure_mask(small)
+    structure = _structure_mask(small, relative=TUNING.sky_relative > 0.0)
     seed = np.zeros_like(structure)
     seed[0, :] = True
     sky = _flood(seed, ~structure)
