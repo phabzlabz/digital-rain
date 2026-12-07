@@ -624,7 +624,25 @@ void img_persp(vec2 mp, vec2 ms, vec2 vpm, vec2 cn, vec2 back, float minpx, vec2
     if (cl) { g.y = -g.y; cc.y = 2.0 * vpm.y - cc.y; g_pkind = 4; }
 }
 
+// Share of a floor or ceiling cell the perspective pass draws, by the slope of its ray from the
+// vanishing point on screen (1 elsewhere). Rays near the rows make sheared slivers, so the fan fades
+// out there and the flat passes fade in: no straight edge where the fan stops (a hard 27 degree cut
+// carved every floor into the same wedge under the point).
+const vec2 FAN_FADE = vec2(0.15, 0.6);   // tan of the ray slope: flat only below .x, fan only above .y
+float fan_share(bool useA, vec2 p, vec2 ms) {
+    int k = img_label(useA, p, ms);
+    if (k != 3 && k != 4) return 1.0;
+    vec3 ivp = useA ? u_img_vp0 : u_img_vp1;
+    if (ivp.z > 1.5) return 1.0;   // looking up: radial, no rows to run along
+    vec2 vpm = img_uncover(ivp.xy, useA ? u_img_size0 : u_img_size1, ms) * ms;
+    vec2 d = abs(p - vpm);
+    return smoothstep(FAN_FADE.x, FAN_FADE.y, d.y / max(d.x, 1e-3));
+}
+
+float g_lw = 1.0;   // layer_color: share of this pass in a floor fan's fade band (fan_share)
+
 vec3 layer_color(int L, vec2 mp, vec2 ms, float dpi, int mi, vec2 csm, int dcl) {
+    g_lw = 1.0;
     float sc = u_lay0[L].x * dpi * u_gscale;
     vec2 cell = floor(vec2(%(CELL_W)f, %(CELL_H)f) * sc + 0.5);
     if (u_cols > 0.0) cell = vec2(max(4.0, floor(ms.x / u_cols * u_lay0[L].x * u_gscale + 0.5)));
@@ -716,6 +734,8 @@ vec3 layer_color(int L, vec2 mp, vec2 ms, float dpi, int mi, vec2 csm, int dcl) 
         if (pcc.x < 0.0 || pcc.y < 0.0 || pcc.x >= ms.x || pcc.y >= ms.y) return vec3(0.0);
         // a detected foreground object or far wall that faces the viewer is not a surface of the box
         if (img_label(uA, pcc, ms) == 0) return vec3(0.0);
+        g_lw = fan_share(uA, pcc, ms);
+        if (g_lw <= 0.0) return vec3(0.0);
         cr = floor(g);
         f = g - cr;
         pwall = preg_ == 1 || preg_ == 2;
@@ -777,7 +797,10 @@ vec3 layer_color(int L, vec2 mp, vec2 ms, float dpi, int mi, vec2 csm, int dcl) 
             if (fine && dcl >= 0 && dcl != 3) {
                 // pictures with a confident vanishing point are drawn by the perspective pass
                 // (frontal parts of a detected picture are the flat passes' own)
-                if (u_img_persp.x > 0.0 && (useA ? u_img_vp0.z : u_img_vp1.z) > 0.5 && img_label(useA, cc, ms) != 0) return vec3(0.0);
+                if (u_img_persp.x > 0.0 && (useA ? u_img_vp0.z : u_img_vp1.z) > 0.5 && img_label(useA, cc, ms) != 0) {
+                    g_lw = 1.0 - fan_share(useA, cc, ms);
+                    if (g_lw <= 0.0) return vec3(0.0);
+                }
                 if (img_depth_class(useA, cc, ms, cell0) != dcl) return vec3(0.0);
             }
             uint cx = uint(cr.x), cy = uint(cr.y);
@@ -1129,12 +1152,12 @@ vec3 layer_color(int L, vec2 mp, vec2 ms, float dpi, int mi, vec2 csm, int dcl) 
             fc.x = min(1.0, fc.x + u_glint * glint_cov);
         if (msg == 1) fc = max(fc, vec2(1.0, 0.0));
         else if (msg == 2) fc = max(fc, vec2(0.0, 1.0));
-        return vec3(fc, 0.0) * g * ldim;
+        return vec3(fc, 0.0) * g * ldim * g_lw;
     }
     vec3 col = rainon ? mix(u_base * br, u_head, headness) * ld : vec3(0.0);
     if (msg == 1) col = max(col, u_base);
     else if (msg == 2) col = max(col, u_head);
-    return col * g * ldim;
+    return col * g * ldim * g_lw;
 }
 
 // Structure tensor of the picture around a cell (5x5 taps, 3x3 central-difference gradients):

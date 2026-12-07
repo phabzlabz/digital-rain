@@ -680,27 +680,6 @@ def _one_plane(detected, region):
     return rms <= LABEL_TOLERANCE * PLANE_TOLERANCE
 
 
-SHALLOW_SLOPE = 0.5  # tan of the flattest ray (about 27 degrees from the rows) that is still drawn
-
-
-def _shallow(detected):
-    """True where a floor or ceiling label lies outside the wedge between the diagonals from the
-    vanishing point to the picture's far corners (the shader's own floor wedge). Out there the
-    rays run nearly along the rows and every cell is a sheared sliver, a hair-thin streak."""
-    labels = detected.labels
-    h, w = labels.shape
-    vx, vy = detected.vanishing[0], detected.vanishing[1]
-    dx = (np.arange(w) + 0.5) / w - vx
-    dy = (np.arange(h) + 0.5) / h - vy
-    reach_x = np.where(dx < 0, max(vx, 1e-3), max(1.0 - vx, 1e-3))[None, :]
-    reach_y = np.where(dy < 0, max(vy, 1e-3), max(1.0 - vy, 1e-3))[:, None]
-    inside = np.abs(dy)[:, None] * reach_x > np.abs(dx)[None, :] * reach_y
-    # and not flatter than SHALLOW_SLOPE on screen, whatever the corners say (a wide picture with
-    # the point low has a wedge that is itself nearly flat)
-    inside &= np.abs(dy)[:, None] * h > np.abs(dx)[None, :] * w * SHALLOW_SLOPE
-    return ((labels == FLOOR) | (labels == CEILING)) & ~inside
-
-
 def _opened(mask, radius):
     """The mask with every part narrower than 2 * radius + 1 texels taken off (binary opening)."""
     if radius < 1:
@@ -725,10 +704,10 @@ def fan_regions(detected):
     whose labels are frontal everywhere else (the flat passes draw those, as for a picture
     with no structure), and whether any region is left.
 
-    A floor, ceiling or wall region fans toward the vanishing point, however small a share of
-    the picture it covers, but only when the plane meeting lines fix the point. A point guessed
-    from the horizon (vanishing, see _vanishing) mostly lands at the picture's centre, and fans
-    toward it drew the same block in the middle of every picture: no fans then. Each label is
+    A floor or ceiling region fans toward the vanishing point, however small a share of the
+    picture it covers: the point comes from the plane meeting lines when they fix one, else
+    from the horizon estimate (vanishing, see _vanishing). A wall fans only when the meeting
+    lines fix the point (a guessed point says nothing of where a wall recedes). Each label is
     kept only on its own side of the point (_off_side: a floor above it, a left wall right of
     it are not part of this recession). No picture-wide gate: a picture with no plane fit has
     no such label and stays as it is. The camera looking up is left as it is."""
@@ -736,16 +715,15 @@ def fan_regions(detected):
         return detected, False
     if detected.camera == CAMERA_UP:
         return detected, bool((detected.labels != FRONT).any())
-    if detected.vanishing[2] <= ESTIMATE_CONFIDENCE:
-        return detected._replace(labels=np.full_like(detected.labels, FRONT)), False
-    labels = np.where(_off_side(detected) | _shallow(detected), FRONT, detected.labels)
+    labels = np.where(_off_side(detected), FRONT, detected.labels)
     # a region thinner than a glyph cell (the stray slivers the plane fit leaves along an edge)
     # would draw as hair-thin streaks: a cell is about 2.5 texels of the label map at DISPARITY_SIZE
     radius = max(1, round(max(labels.shape) / DISPARITY_SIZE))
     keep = _opened(labels == FLOOR, radius)
     if detected.flat_ceiling:
         keep |= _opened(labels == CEILING, radius)
-    keep |= _opened(labels == WALL_LEFT, radius) | _opened(labels == WALL_RIGHT, radius)
+    if detected.vanishing[2] > ESTIMATE_CONFIDENCE:
+        keep |= _opened(labels == WALL_LEFT, radius) | _opened(labels == WALL_RIGHT, radius)
     labels = np.where(keep, labels, FRONT).astype(detected.labels.dtype)
     return detected._replace(labels=labels), bool(keep.any())
 
