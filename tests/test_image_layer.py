@@ -968,17 +968,26 @@ def test_close_releases_a_texture_still_being_uploaded(folder_of_pictures):
     assert not layer.staged
 
 
-def test_fan_regions_keep_a_small_floor_on_a_guessed_point_and_drop_walls():
+def test_fan_regions_draw_nothing_on_a_guessed_point():
+    from digital_rain import surfaces
+
+    labels = np.full((40, 60), surfaces.FRONT, np.uint8)
+    labels[30:] = surfaces.FLOOR
+    labels[:, :10] = surfaces.WALL_LEFT
+    guessed = (0.5, 0.4, surfaces.ESTIMATE_CONFIDENCE)
+    found, any_region = surfaces.fan_regions(_box(labels, guessed))
+    assert not any_region
+    assert (found.labels == surfaces.FRONT).all()
+
+
+def test_fan_regions_keep_a_small_floor_on_a_fixed_point():
     from digital_rain import surfaces
 
     labels = np.full((40, 60), surfaces.FRONT, np.uint8)
     labels[36:] = surfaces.FLOOR  # a sliver of floor: no picture-wide share needed
-    labels[:, :10] = surfaces.WALL_LEFT
-    guessed = (0.5, 0.4, surfaces.ESTIMATE_CONFIDENCE)
-    found, any_region = surfaces.fan_regions(_box(labels, guessed))
+    found, any_region = surfaces.fan_regions(_box(labels, (0.5, 0.4, 0.9)))
     assert any_region
     assert (found.labels[36:, 20:40] == surfaces.FLOOR).all()
-    assert (found.labels[:, :10] == surfaces.FRONT).all()  # a guessed point says nothing of walls
 
 
 def test_fan_regions_keep_walls_when_lines_fix_the_point_and_drop_wrong_side_labels():
@@ -1011,7 +1020,7 @@ def test_fan_regions_drop_a_ceiling_that_is_not_one_plane():
 
     labels = np.full((40, 60), surfaces.FRONT, np.uint8)
     labels[:14] = surfaces.CEILING
-    guessed = (0.5, 0.5, surfaces.ESTIMATE_CONFIDENCE)
+    guessed = (0.5, 0.5, 0.9)
     rows = np.linspace(0.0, 1.0, 40, dtype=np.float32)[:, None]
     ramp = np.broadcast_to(1.0 - rows, labels.shape).copy()  # one plane: depth rises up the picture
     across = np.cos(np.linspace(-3.0, 3.0, 60, dtype=np.float32))[None, :] * 0.5 + 0.5
@@ -1030,7 +1039,7 @@ def test_fan_regions_drop_slivers_thinner_than_a_cell():
     labels = np.full((40, 60), surfaces.FRONT, np.uint8)
     labels[30:] = surfaces.FLOOR
     labels[20, 5:40] = surfaces.FLOOR  # a one-row streak above the floor
-    found, _ = surfaces.fan_regions(_box(labels, (0.5, 0.4, surfaces.ESTIMATE_CONFIDENCE)))
+    found, _ = surfaces.fan_regions(_box(labels, (0.5, 0.4, 0.9)))
     assert (found.labels[20] == surfaces.FRONT).all()
     assert (found.labels[30:, 20:40] == surfaces.FLOOR).all()
 
@@ -1040,7 +1049,7 @@ def test_fan_regions_drop_floor_out_in_the_shallow_rays():
 
     labels = np.full((40, 60), surfaces.FRONT, np.uint8)
     labels[20:] = surfaces.FLOOR
-    found, _ = surfaces.fan_regions(_box(labels, (0.5, 0.4, surfaces.ESTIMATE_CONFIDENCE)))
+    found, _ = surfaces.fan_regions(_box(labels, (0.5, 0.4, 0.9)))
     assert (found.labels[22:, 28:32] == surfaces.FLOOR).all()  # under the point
     assert (found.labels[20:24, :6] == surfaces.FRONT).all()  # far to the side, just below it
 
