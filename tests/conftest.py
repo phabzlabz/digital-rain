@@ -19,6 +19,9 @@ FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
 def private_appdata(tmp_path, monkeypatch):
     """Point the settings file at a temp folder so no test touches the real one."""
     monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
+    # the picture layer's depth thread can outlive its test and write the surface cache late,
+    # into whichever settings folder is current: keep that cache out of the settings folder
+    monkeypatch.setenv("DIGITALRAIN_SURFACE_CACHE", str(tmp_path / "surface-cache"))
     if sys.platform == "darwin":
         # macOS reads the legacy settings file from the real home (password database), not HOME
         home = tmp_path / "home"
