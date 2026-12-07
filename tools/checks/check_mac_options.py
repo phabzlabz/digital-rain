@@ -664,6 +664,19 @@ def check_sheet_wiring():
         m.to_cfg()["message"] == "text" and sheet.controls["keep_clock"].isHidden(),
         "sheet: message Text",
     )
+    # hidden clock rows leave no gap: the row after them moves up to where they began
+    spans = {k: (t, b) for k, t, b in sheet.page_spans["message"]}
+    first_hidden = spans["keep_clock"][0]
+    text_y = sheet.rows["message_text"]["control"].frame().origin.y
+    expect(
+        text_y < spans["clock_24h"][0] and text_y - first_hidden < spans["clock_24h"][1],
+        f"sheet: message Text leaves a gap above Your text (y {text_y})",
+    )
+    _fire(sheet, "message", "off")
+    expect(
+        sheet.rows["message_text"]["control"].frame().origin.y == text_y,
+        "sheet: message Off moved Your text again",
+    )
     sheet.rows["message_text"]["control"].type_text("WAKE\x07 UP " + "N" * 30)
     expect(
         m.to_cfg()["message_text"] == dm.clean_text("WAKE\x07 UP " + "N" * 30)
