@@ -702,6 +702,11 @@ def vanishing_point(lum):
     return VanishingPoint(x, y, confidence)
 
 
+# A horizon this close to the top or bottom edge (fraction of the height) is no horizon: the
+# depth field keeps at least this much ground below it, as it does for its own minimum.
+HORIZON_EDGE_MARGIN = 0.08
+
+
 def horizon(small, sky_top):
     """Horizon (0..1 of the height) and confidence 0..1.
 
@@ -732,7 +737,7 @@ def horizon(small, sky_top):
         if len(starts):
             longest_run[row] = (ends - starts).max() / width
     score = on.mean(1) * 0.5 + longest_run
-    low, high = int(0.2 * height), int(0.92 * height)
+    low, high = int(0.2 * height), int((1.0 - HORIZON_EDGE_MARGIN) * height)
     score[:low] = 0.0
     score[high:] = 0.0
     best_row = int(np.argmax(score))
@@ -741,6 +746,10 @@ def horizon(small, sky_top):
     if ratio >= TUNING.horizon_line_strength and sky_bottom - 0.03 <= line_y <= sky_bottom + 0.35:
         # a long line just below the lowest sky: shore or street edge
         return line_y, 1.0
+    if not HORIZON_EDGE_MARGIN < sky_bottom < 1.0 - HORIZON_EDGE_MARGIN:
+        # sky down to the frame edge (a smooth or dark picture with no structure to stop it):
+        # there is no ground band left to grow, so no horizon
+        return 0.5, 0.0
     return sky_bottom, 1.0
 
 
@@ -798,7 +807,7 @@ def depth_field(lum, vanishing, detail=0.0, cell_px=0.0):
     # finer detail: the far end shrinks most
     near = _finer(tune.field_near, tune.detail_near, detail, cell_px)
     far = _finer(tune.field_far, tune.detail_far, detail, cell_px)
-    below_horizon = max(1.0 - horizon_y, 0.08)
+    below_horizon = max(1.0 - horizon_y, HORIZON_EDGE_MARGIN)
     # ground and water grow toward the viewer
     ground = near * np.clip((ys - horizon_y) / below_horizon, 0.0, 1.0)[:, None]
     glyph_size = np.maximum(ground, far) * np.ones((1, table))

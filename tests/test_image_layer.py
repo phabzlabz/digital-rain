@@ -1042,3 +1042,22 @@ def test_fan_regions_drop_floor_out_in_the_shallow_rays():
     found, _ = surfaces.fan_regions(_box(labels, (0.5, 0.4, surfaces.ESTIMATE_CONFIDENCE)))
     assert (found.labels[22:, 28:32] == surfaces.FLOOR).all()  # under the point
     assert (found.labels[20:24, :6] == surfaces.FRONT).all()  # far to the side, just below it
+
+
+def test_a_picture_with_no_structure_has_no_horizon_at_the_frame_edge():
+    # a smooth picture has no structure to stop the sky, so it used to read as sky down to the
+    # bottom edge and the whole frame got oversized glyphs
+    smooth = np.full((60, 80), 0.2, np.float32)
+    assert il.horizon(smooth, il._top_of_structure(il._structure_mask(smooth)))[1] <= 0.0
+    lum = np.full((600, 800), 50, np.uint8)
+    glyph_size, _, mode = il.depth_field(lum, il.VanishingPoint(0.5, 0.5, 0.0))
+    assert mode == 0
+    assert np.ptp(glyph_size) == 0.0
+
+
+def test_a_sky_that_reaches_the_edge_is_not_a_horizon():
+    height = 100
+    for bottom in (0.99, 0.95, 0.03):
+        sky_top = np.full(80, bottom, np.float32)
+        small = np.random.default_rng(0).random((height, 80)).astype(np.float32)
+        assert il.horizon(small, sky_top)[1] <= 0.0
