@@ -72,7 +72,7 @@ WATER_TONE = 0.75  # value written for water in the open mask (sky is 1)
 STRUCTURE_FLOOR = 0.012  # minimum fine-detail level that counts as structure
 STRUCTURE_PERCENTILE = 90
 STRUCTURE_REL = 0.9  # fine detail is judged against local brightness, as the shader does
-STRUCTURE_SOFTEN = 0.3  # keeps near-black noise from reading as structure
+STRUCTURE_SOFTEN = 0.5  # caps the boost at 2x, so near-black noise stays open
 # Waterline candidates, in picture heights around the horizon.
 MIRROR_OFFSETS = (-0.04, -0.02, 0.0, 0.02, 0.04)
 
@@ -582,11 +582,17 @@ def _structure_mask(small):
     """True where the picture has structure rather than open sky. Fine detail (windows, lights,
     edges) is the smoothed difference from a blurred copy; `small` is float luminance."""
     blurred = _gaussian(small, 2.0)
-    scale = STRUCTURE_REL * blurred + STRUCTURE_SOFTEN if TUNING.sky_relative > 0.0 else 1.0
-    detail = _gaussian(np.abs(small - blurred) / scale, 3.0)
+    raw = np.abs(small - blurred)
+    detail = _gaussian(raw, 3.0)
+    # the threshold comes from the picture's own absolute detail, so a bright smooth haze stays
+    # open as before; dark areas then get their detail boosted by how dark they are, so a dark
+    # wall's texture counts as structure instead of sky
     level = max(
         STRUCTURE_FLOOR, TUNING.sky_detail * float(np.percentile(detail, STRUCTURE_PERCENTILE))
     )
+    if TUNING.sky_relative > 0.0:
+        boost = 1.0 / np.minimum(1.0, STRUCTURE_REL * blurred + STRUCTURE_SOFTEN)
+        detail = _gaussian(raw * boost, 3.0)
     return _box_blur((detail > level).astype(np.float32), 2) > 0.5
 
 
