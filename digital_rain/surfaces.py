@@ -725,10 +725,10 @@ def fan_regions(detected):
     whose labels are frontal everywhere else (the flat passes draw those, as for a picture
     with no structure), and whether any region is left.
 
-    A floor, ceiling or wall region fans toward the vanishing point, however small a share of
-    the picture it covers, but only when the plane meeting lines fix the point. A point guessed
-    from the horizon (vanishing, see _vanishing) mostly lands at the picture's centre, and fans
-    toward it drew the same block in the middle of every picture: no fans then. Each label is
+    A floor or ceiling region fans toward the vanishing point, however small a share of the
+    picture it covers: the point comes from the plane meeting lines when they fix one, else
+    from the horizon estimate (vanishing, see _vanishing). A wall fans only when the meeting
+    lines fix the point (a guessed point says nothing of where a wall recedes). Each label is
     kept only on its own side of the point (_off_side: a floor above it, a left wall right of
     it are not part of this recession). No picture-wide gate: a picture with no plane fit has
     no such label and stays as it is. The camera looking up is left as it is."""
@@ -736,8 +736,6 @@ def fan_regions(detected):
         return detected, False
     if detected.camera == CAMERA_UP:
         return detected, bool((detected.labels != FRONT).any())
-    if detected.vanishing[2] <= ESTIMATE_CONFIDENCE:
-        return detected._replace(labels=np.full_like(detected.labels, FRONT)), False
     labels = np.where(_off_side(detected) | _shallow(detected), FRONT, detected.labels)
     # a region thinner than a glyph cell (the stray slivers the plane fit leaves along an edge)
     # would draw as hair-thin streaks: a cell is about 2.5 texels of the label map at DISPARITY_SIZE
@@ -745,7 +743,8 @@ def fan_regions(detected):
     keep = _opened(labels == FLOOR, radius)
     if detected.flat_ceiling:
         keep |= _opened(labels == CEILING, radius)
-    keep |= _opened(labels == WALL_LEFT, radius) | _opened(labels == WALL_RIGHT, radius)
+    if detected.vanishing[2] > ESTIMATE_CONFIDENCE:
+        keep |= _opened(labels == WALL_LEFT, radius) | _opened(labels == WALL_RIGHT, radius)
     labels = np.where(keep, labels, FRONT).astype(detected.labels.dtype)
     return detected._replace(labels=labels), bool(keep.any())
 
