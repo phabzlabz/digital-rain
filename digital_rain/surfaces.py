@@ -226,6 +226,14 @@ VIEW_PITCH = 20.0
 VIEW_ROLL = 10.0
 VIEW_CLAMP = 1.0 / 3.0
 
+# top_down: a camera looking straight down at flat ground (a car from above) has no vanishing
+# point, yet GeoCalib reads it as level. On a level scene the ground nearest the camera is at the
+# bottom, so disparity rises down the bottom half of the picture; looking down, it stays flat or
+# falls. In the 204 sweep the median column slope of the bottom half, over the disparity range,
+# was -0.85 and -0.40 on the two top-down car shots and -0.40 on a fire with no ground; the next
+# was -0.29 and the middle picture scored 0.49. TOP_DOWN_SLOPE sits in that gap.
+TOP_DOWN_SLOPE = -0.35
+
 
 def apply_view(detected, view, centre_x=0.5):
     """`detected` with its vanishing point moved to the height the camera's view gives. `view` is
@@ -253,6 +261,26 @@ def apply_view(detected, view, centre_x=0.5):
     if confidence <= ESTIMATE_CONFIDENCE:
         x = centre_x
     return detected._replace(vanishing=(float(x), y, float(confidence)))
+
+
+def ground_slope(disparity):
+    """Median over columns of the disparity slope down the bottom half of the map, over the
+    map's disparity range (95th less 5th percentile). Positive on level ground, nearer at the
+    bottom; flat or negative looking straight down."""
+    disparity = np.asarray(disparity, np.float64)
+    half = disparity[disparity.shape[0] // 2 :]
+    if half.shape[0] < 2:
+        return 0.0
+    spread = np.percentile(disparity, 95) - np.percentile(disparity, 5) + 1e-6
+    y = np.arange(half.shape[0]) / half.shape[0]
+    y = y - y.mean()
+    slopes = (y[:, None] * (half - half.mean(axis=0))).sum(axis=0) / (y**2).sum()
+    return float(np.median(slopes) / spread)
+
+
+def top_down(disparity):
+    """True when the picture looks straight down at flat ground (see TOP_DOWN_SLOPE)."""
+    return ground_slope(disparity) < TOP_DOWN_SLOPE
 
 
 def model_path():
@@ -351,6 +379,7 @@ def lookup(path, pad=None):
     if disparity is None:
         return None
     centre_x = 0.5
+    looking_down = top_down(disparity)
     if pad is not None:
         # where the picture's centre column lands in the widened map
         cols = np.flatnonzero(pad(np.ones((1, disparity.shape[1]), np.float32), 0.0)[0])
@@ -358,6 +387,8 @@ def lookup(path, pad=None):
         centre_x = (cols[0] + cols[-1] + 1) / 2.0 / width
         disparity = pad(disparity, 0.0)
     found = apply_view(detect_stable(disparity), view, centre_x)
+    if looking_down and found.vanishing is not None:
+        found = found._replace(vanishing=None)
     with _lookups_lock:
         _lookups[key] = found
         while len(_lookups) > _LOOKUP_KEEP:

@@ -152,6 +152,29 @@ def test_the_view_is_cached_beside_the_disparity_map_and_used_by_lookup(tmp_path
     )
 
 
+def test_ground_slope_tells_looking_down_from_a_level_scene():
+    rows = np.linspace(0.0, 1.0, 40, dtype=np.float32)[:, None]
+    level = np.tile(rows, (1, 60))  # nearer toward the bottom
+    flat = np.full((40, 60), 0.5, np.float32)
+    flat[:20] = np.tile(rows[:20], (1, 60))  # ground seen from above: no change down the bottom
+    falling = np.tile(1.0 - rows, (1, 60))
+    assert surfaces.ground_slope(level) > 0.5
+    assert not surfaces.top_down(level)
+    assert surfaces.ground_slope(flat) == pytest.approx(0.0, abs=1e-6)
+    assert surfaces.top_down(falling)
+    assert surfaces.ground_slope(np.zeros((1, 10), np.float32)) == 0.0
+
+
+def test_lookup_draws_no_fans_when_looking_straight_down(tmp_path, monkeypatch):
+    monkeypatch.setenv(surfaces.CACHE_ENV, str(tmp_path / "cache"))
+    picture = tmp_path / "p.png"
+    picture.write_bytes(b"not decoded here")
+    falling = np.tile(np.linspace(1.0, 0.0, 40, dtype=np.float32)[:, None], (1, 60))
+    surfaces._store(str(picture), falling)
+    surfaces._store_view(str(picture), _view(point_y=0.7))
+    assert surfaces.lookup(str(picture)).vanishing is None
+
+
 def test_fill_cache_skips_the_view_without_a_backend(tmp_path, monkeypatch):
     monkeypatch.setenv(surfaces.CACHE_ENV, str(tmp_path / "cache"))
     picture = tmp_path / "p.png"
