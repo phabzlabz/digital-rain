@@ -605,6 +605,8 @@ class GLRenderer:
         s.set("u_img_gboost", tune.grid_boost)
         s.set("u_img_gpart", (tune.grid_part, tune.grid_part_level))
         s.set("u_img_wdir", tune.grid_wall_dir)
+        s.set("u_img_cscale", tune.grid_ceiling_scale)
+        s.set("u_img_cextra", (tune.grid_ceiling_gain, tune.grid_ceiling_minpx))
         s.set("u_img_hold", tune.grid_hold)
         s.set("u_img_split", (tune.grid_split_rows, tune.grid_split_jitter))
         s.set("u_img_bk", (tune.grid_backstop, tune.grid_backstop_jitter))

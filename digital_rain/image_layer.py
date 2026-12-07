@@ -166,6 +166,11 @@ class ImageTuning:
     # picture they cover (surfaces.fan_regions); 0: only a picture that is mostly a perspective box
     # (surfaces.confident_box)
     grid_fan_regions: float = 1.0
+    # grid mode: ceiling glyphs are this share of the size the floor would give at the same edge distance
+    # (the fan keeps its convergence; full size gives a few giant glyphs near the picture's top)
+    grid_ceiling_scale: float = 0.55
+    grid_ceiling_gain: float = 1.6
+    grid_ceiling_minpx: float = 0.5
     # grid mode: the subject shaded by its own light (surfaces.own_light_tone) instead of the
     # stretched coarse tone: switch, dim body floor, shade curve, highlight points, rim on the edge
     # of open background
