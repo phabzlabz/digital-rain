@@ -1246,8 +1246,18 @@ vec2 img_glyphs(vec2 mp, vec2 ms, float dpi, int mi) {
     vec2 bic = img_cover(cc / ms, rv.x > 0.0 ? u_img_size0 : u_img_size1, ms);
     vec2 bl = (rv.x > 0.0) ? textureLod(u_img0, bic, 4.0).rg : textureLod(u_img1, bic, 4.0).rg;
     // Sky and shadow are not left to the big rain glyphs (a hard-edged patch of them reads as an
-    // artefact); they get a sparse floor of picture-scale glyphs instead, below.
-    float back = max(0.5 * bl.g, 0.35 * (1.0 - smoothstep(0.02, 0.15, bl.r)));
+    // artefact); they get a sparse floor of picture-scale glyphs instead, below. Bright open
+    // background keeps only a faint floor (a pale even sky would wash over the skyline), unless
+    // the spot is brighter than the picture a quarter of its width to both sides (a light beam, a
+    // glow), which keeps its shape. Sideways only: an even sky above a dark skyline has sky beside
+    // it. The side samples are blurred to about an eighth of the picture.
+    vec2 bsz = rv.x > 0.0 ? u_img_size0 : u_img_size1;
+    float wl = max(4.0, log2(max(bsz.x, bsz.y)) - 3.0);
+    vec2 sl = bic - vec2(0.25, 0.0), sr = bic + vec2(0.25, 0.0);
+    float side = (rv.x > 0.0) ? max(textureLod(u_img0, sl, wl).r, textureLod(u_img0, sr, wl).r)
+                              : max(textureLod(u_img1, sl, wl).r, textureLod(u_img1, sr, wl).r);
+    float sky_floor = mix(0.1, 0.5, smoothstep(0.04, 0.15, bl.r - side));
+    float back = max(sky_floor * bl.g, 0.35 * (1.0 - smoothstep(0.02, 0.15, bl.r)));
     vec2 res = vec2(0.0, cover);   // y: this spot is revealed, so the rain's own glyphs step back
     uint seed = uint(L * 64 + mi * 8 + 5 + reg * 977);
     uint cx = uint(int(cr.x) + 65536), cy = uint(int(cr.y) + 65536);
