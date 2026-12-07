@@ -6,6 +6,7 @@ and released, and DIGITALRAIN_IMAGE_SYNC=1 makes the preparation run inline.
 
 import dataclasses
 import os
+import sys
 import threading
 import time
 
@@ -815,7 +816,7 @@ def test_listing_with_subfolders_reads_every_folder_in_name_order(tree_of_pictur
 
 
 def test_listing_skips_folders_with_the_hidden_attribute(tree_of_pictures):
-    if not hasattr(il.stat, "FILE_ATTRIBUTE_HIDDEN"):
+    if not hasattr(il.stat, "FILE_ATTRIBUTE_HIDDEN") or sys.platform != "win32":
         pytest.skip("Windows file attributes")
     import ctypes
 

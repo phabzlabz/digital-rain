@@ -81,6 +81,7 @@ def test_sampler_without_psutil_gives_no_value_and_says_so():
         import sys, time
         sys.modules["psutil"] = None
         from digital_rain import live_load
+        live_load.osapi.log = lambda m: print(m, file=sys.stderr)  # mac logs to syslog
         sampler = live_load.LoadSampler("cpu")
         deadline = time.time() + 5.0
         while sampler.alive() and time.time() < deadline:
