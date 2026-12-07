@@ -287,6 +287,9 @@ class OptionsSheet:
         self.tags = []  # control tag -> key
         self.page_desc = {}
         self.page_heights = {}  # page -> height of its document view
+        self.page_spans = {}  # page -> [(key, top, bottom)] of its rows, as built
+        self.page_docs = {}  # page -> (document view, width, [(view, built y)])
+        self.hidden_rows = None  # keys of the rows hidden at the last reflow
         self.monitors_label = None
         self.box = None
         self.customise_button = None
@@ -389,8 +392,13 @@ class OptionsSheet:
             self.monitors_label = self._label(doc, "", MARGIN, y, inner, h, muted=True, small=True)
             y += h + 6
         y += 4
+        spans = []
         for key, kind in dm.PAGE_ROWS[page]:
+            top = y
             y = getattr(self, KIND_BUILDERS[kind])(doc, key, kind, MARGIN, y, inner)
+            spans.append((key, top, y))
+        self.page_spans[page] = spans
+        self.page_docs[page] = (doc, w - 16, [(v, v.frame().origin.y) for v in doc.subviews()])
         self.page_heights[page] = y + 12
         doc.setFrame_(self._rect(0, 0, w - 16, y + 12))
         scroll.setDocumentView_(doc)
@@ -657,6 +665,31 @@ class OptionsSheet:
             self.box.setTitle_(f"{head['title']} {head['strong']}".strip())
             self.customise_button.setHidden_(not head["customise"])
             self.box_note.setStringValue_(head["note"] or "")
+        self.reflow()
+
+    def reflow(self):
+        """Close the gaps hidden rows leave: every view below a hidden row moves up
+        by that row's built height, and the page shrinks to match (Show in the rain
+        set to Off hides the clock rows, which left a blank block on the page)."""
+        hidden = {key for key, r in self.rows.items() if not self.model.row(key).visible}
+        if hidden == self.hidden_rows:
+            return
+        self.hidden_rows = hidden
+        for page, spans in self.page_spans.items():
+            doc, width, views = self.page_docs[page]
+            cuts = [(bottom, bottom - top) for key, top, bottom in spans if key in hidden]
+            for view, y0 in views:
+                shift = sum(h for bottom, h in cuts if y0 >= bottom)
+                fr = view.frame()
+                view.setFrame_(
+                    self._rect(fr.origin.x, y0 - shift, fr.size.width, fr.size.height)
+                )
+            end = spans[-1][2] - sum(h for _b, h in cuts) if spans else 0
+            self.page_heights[page] = end + 12
+            doc.setFrame_(self._rect(0, 0, width, end + 12))
+        item = self.tab_view.selectedTabViewItem() if self.tab_view is not None else None
+        if item is not None:
+            self.fit_page(str(item.identifier()))
 
     def set_status(self, text):
         self.status.setStringValue_(text)

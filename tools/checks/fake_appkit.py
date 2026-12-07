@@ -375,6 +375,10 @@ class NSTabView(NSView):
         super().__init__()
         self.items = []
         self._delegate = None
+        self._selected = 0
+
+    def selectedTabViewItem(self):
+        return self.items[self._selected] if self.items else None
 
     def addTabViewItem_(self, item):
         self.items.append(item)
@@ -392,6 +396,7 @@ class NSTabView(NSView):
 
     def select(self, i):
         """Fake-only: a click on tab `i`, then the delegate's didSelect callback."""
+        self._selected = i
         if self._delegate is not None:
             self._delegate.tabView_didSelectTabViewItem_(self, self.items[i])
 
