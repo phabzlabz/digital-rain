@@ -71,6 +71,8 @@ LOCAL_CONTRAST_SOFTEN = 0.06
 WATER_TONE = 0.75  # value written for water in the open mask (sky is 1)
 STRUCTURE_FLOOR = 0.012  # minimum fine-detail level that counts as structure
 STRUCTURE_PERCENTILE = 90
+STRUCTURE_REL = 0.9  # fine detail is judged against local brightness, as the shader does
+STRUCTURE_SOFTEN = 0.5  # caps the boost at 2x, so near-black noise stays open
 # Waterline candidates, in picture heights around the horizon.
 MIRROR_OFFSETS = (-0.04, -0.02, 0.0, 0.02, 0.04)
 
@@ -304,6 +306,9 @@ class ImageTuning:
     near_fill_high: float = 0.65
     # open sky: detail below this share of the 90th percentile
     sky_detail: float = 0.25
+    # 1: fine detail is judged against the local brightness (a dark wall's texture counts as
+    # structure, not sky); 0: absolute difference (dark smooth areas read as sky)
+    sky_relative: float = 1.0
     # Horizon: share of columns with sky, median sky depth, line strength over the median row.
     horizon_sky_share: float = 0.5
     horizon_sky_depth: float = 0.1
@@ -318,6 +323,11 @@ class ImageTuning:
     surface_density_high: float = 0.95  # ... and on the brightest
     surface_local: float = 0.3  # share of the tone taken from local contrast
     surface_gamma: float = 1.0  # tone curve (below 1 lifts the shadows)
+    # per picture: the tone curve is lowered until the median of the lit (not open) surfaces
+    # reaches this tone, so a dark photo keeps readable glyphs; 0 off. The darkest parts stay the
+    # darkest, and a true black sky is open, not lit.
+    surface_adapt: float = 0.45
+    surface_adapt_min: float = 0.4  # lowest curve exponent the adaptation may use
     # At image_detail 1: far, flat and near glyph sizes times these, and the thinnest glyph in
     # render pixels (5 at detail 0).
     detail_far: float = 0.4
@@ -420,6 +430,9 @@ ENV_NAMES = {
     "surface_density_high": "SURF_DENS_HI",
     "surface_local": "SURF_LOCAL",
     "surface_gamma": "SURF_GAMMA",
+    "sky_relative": "SKY_RELATIVE",
+    "surface_adapt": "SURF_ADAPT",
+    "surface_adapt_min": "SURF_ADAPT_MIN",
     "detail_min_px": "DETAIL_MINPX",
     "surface_sky": "SURF_SKY",
     "surface_water": "SURF_WATER",
@@ -565,13 +578,24 @@ def _flood(seed, passable):
     return filled
 
 
-def _structure_mask(small):
+def _structure_mask(small, relative=False):
     """True where the picture has structure rather than open sky. Fine detail (windows, lights,
-    edges) is the smoothed difference from a blurred copy; `small` is float luminance."""
-    detail = _gaussian(np.abs(small - _gaussian(small, 2.0)), 3.0)
+    edges) is the smoothed difference from a blurred copy; `small` is float luminance.
+    `relative` (open_regions, with sky_relative on) also counts dark areas' fainter detail; the
+    horizon that sizes the glyphs (depth_field) keeps the absolute test, so glyph sizes and the
+    grid-mode perspective do not move with it."""
+    blurred = _gaussian(small, 2.0)
+    raw = np.abs(small - blurred)
+    detail = _gaussian(raw, 3.0)
+    # the threshold comes from the picture's own absolute detail, so a bright smooth haze stays
+    # open as before; dark areas then get their detail boosted by how dark they are, so a dark
+    # wall's texture counts as structure instead of sky
     level = max(
         STRUCTURE_FLOOR, TUNING.sky_detail * float(np.percentile(detail, STRUCTURE_PERCENTILE))
     )
+    if relative:
+        boost = 1.0 / np.minimum(1.0, STRUCTURE_REL * blurred + STRUCTURE_SOFTEN)
+        detail = _gaussian(raw * boost, 3.0)
     return _box_blur((detail > level).astype(np.float32), 2) > 0.5
 
 
@@ -958,7 +982,7 @@ def open_regions(small):
     (clouds, birds, the moon). Water is below the horizon, where the structure is mostly
     horizontal streaks (ripples, reflections)."""
     rows_n, cols_n = small.shape
-    structure = _structure_mask(small)
+    structure = _structure_mask(small, relative=TUNING.sky_relative > 0.0)
     seed = np.zeros_like(structure)
     seed[0, :] = True
     sky = _flood(seed, ~structure)
@@ -1008,14 +1032,22 @@ def surface_tone(lum):
     mean = _gaussian(small, sigma)
     deviation = np.sqrt(np.maximum(_gaussian(small * small, sigma) - mean * mean, 0.0))
     relative = np.clip(0.5 + (small - mean) / (2.5 * deviation + LOCAL_CONTRAST_SOFTEN), 0.0, 1.0)
-    tone = (1.0 - tune.surface_local) * np.power(
-        small, tune.surface_gamma
-    ) + tune.surface_local * relative
     if tune.surface_sky > 0.0:
         sky, water = open_regions(small)
         open_value = np.where(sky, 1.0, np.where(water, WATER_TONE, 0.0)).astype(np.float32)
     else:
+        sky = np.zeros(small.shape, bool)
         open_value = np.zeros_like(small)
+    gamma = tune.surface_gamma
+    lit = small[~sky]
+    if tune.surface_adapt > 0.0 and lit.size:
+        median = float(np.median(lit))
+        if 0.01 < median < tune.surface_adapt:
+            gamma = min(
+                gamma,
+                max(tune.surface_adapt_min, math.log(tune.surface_adapt) / math.log(median)),
+            )
+    tone = (1.0 - tune.surface_local) * np.power(small, gamma) + tune.surface_local * relative
     packed = np.stack([tone, open_value, open_value], 2)
     surface = pygame.surfarray.make_surface(
         (np.clip(packed, 0, 1) * 255).astype(np.uint8).transpose(1, 0, 2)
