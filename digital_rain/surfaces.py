@@ -685,8 +685,8 @@ SHALLOW_SLOPE = 0.5  # tan of the flattest ray (about 27 degrees from the rows) 
 
 def _shallow(detected):
     """True where a floor or ceiling label lies outside the wedge between the diagonals from the
-    vanishing point to the picture's far corners (the shader's own floor wedge). Out there the rays
-    run nearly along the rows and every cell is a sheared sliver, a hair-thin streak, not a glyph."""
+    vanishing point to the picture's far corners (the shader's own floor wedge). Out there the
+    rays run nearly along the rows and every cell is a sheared sliver, a hair-thin streak."""
     labels = detected.labels
     h, w = labels.shape
     vx, vy = detected.vanishing[0], detected.vanishing[1]

@@ -1013,7 +1013,8 @@ def test_fan_regions_drop_a_ceiling_that_is_not_one_plane():
     guessed = (0.5, 0.5, surfaces.ESTIMATE_CONFIDENCE)
     rows = np.linspace(0.0, 1.0, 40, dtype=np.float32)[:, None]
     ramp = np.broadcast_to(1.0 - rows, labels.shape).copy()  # one plane: depth rises up the picture
-    bowl = np.broadcast_to(np.cos(np.linspace(-3.0, 3.0, 60, dtype=np.float32))[None, :] * 0.5 + 0.5, labels.shape).copy()
+    across = np.cos(np.linspace(-3.0, 3.0, 60, dtype=np.float32))[None, :] * 0.5 + 0.5
+    bowl = np.broadcast_to(across, labels.shape).copy()
     flat = _box(labels, guessed)._replace(depth=ramp)
     curved = _box(labels, guessed)._replace(depth=bowl)
     assert surfaces._one_plane(flat, labels == surfaces.CEILING)

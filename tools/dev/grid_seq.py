@@ -57,7 +57,8 @@ def run(args):
     for item in args.env:
         key, value = item.split("=", 1)
         env[key] = value
-    paths = [p.strip() for p in open(args.list) if p.strip()]
+    with open(args.list) as listing:
+        paths = [p.strip() for p in listing if p.strip()]
     for i, path in enumerate(paths):
         stage = os.path.join(args.out, "stage", "%02d" % i)
         os.makedirs(stage, exist_ok=True)
@@ -67,11 +68,29 @@ def run(args):
         surfaces.fill_cache(link, image_layer.load_rgb)
         prefix = os.path.join(args.out, args.label, "%02d" % i)
         child = subprocess.run(
-            [sys.executable, "-I", __file__, "one", stage, prefix, "--preset", args.preset,
-             "--size", args.size, "--frames", str(args.frames), "--step", str(args.step)],
-            capture_output=True, text=True, env=env, check=False,
+            [
+                sys.executable,
+                "-I",
+                __file__,
+                "one",
+                stage,
+                prefix,
+                "--preset",
+                args.preset,
+                "--size",
+                args.size,
+                "--frames",
+                str(args.frames),
+                "--step",
+                str(args.step),
+            ],
+            capture_output=True,
+            text=True,
+            env=env,
+            check=False,
         )
-        print("%02d %s %s" % (i, os.path.basename(path), "ok" if child.returncode == 0 else child.stderr[-800:]))
+        result = "ok" if child.returncode == 0 else child.stderr[-800:]
+        print("%02d %s %s" % (i, os.path.basename(path), result))
 
 
 def sheet(args):
@@ -118,7 +137,8 @@ def main():
     elif args.cmd == "sheet":
         sheet(args)
     else:
-        one(args.stage, args.out, args.preset, tuple(int(x) for x in args.size.split("x")), args.frames, args.step)
+        size = tuple(int(x) for x in args.size.split("x"))
+        one(args.stage, args.out, args.preset, size, args.frames, args.step)
 
 
 if __name__ == "__main__":

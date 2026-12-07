@@ -166,8 +166,8 @@ class ImageTuning:
     # picture they cover (surfaces.fan_regions); 0: only a picture that is mostly a perspective box
     # (surfaces.confident_box)
     grid_fan_regions: float = 1.0
-    # grid mode: ceiling glyphs are this share of the size the floor would give at the same edge distance
-    # (the fan keeps its convergence; full size gives a few giant glyphs near the picture's top)
+    # grid mode: ceiling glyphs are this share of the size the floor would give at the same edge
+    # distance (the fan keeps its convergence; full size gives a few giant glyphs near the top)
     grid_ceiling_scale: float = 0.55
     grid_ceiling_gain: float = 1.6
     grid_ceiling_minpx: float = 0.5
@@ -1409,7 +1409,7 @@ def analyse(path, max_size, detail, cell_px, detect=False):
         else:
             confident = surfaces.confident_box(found)
             if confident:
-                # a wall or floor patch on the wrong side of the vanishing point would fan the wrong way
+                # a wall or floor patch on the wrong side of the vanishing point fans the wrong way
                 found = surfaces.on_side(found)
         rain = surfaces.rain_mask(found, tune.grid_drip)
         labels = PreparedLabels(w, h, surfaces.label_texels(found, ctone, rain).tobytes())
