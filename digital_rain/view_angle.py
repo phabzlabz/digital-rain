@@ -150,6 +150,27 @@ def fit(up, latitude, up_confidence, latitude_confidence, steps=FIT_STEPS):
     )
 
 
+def structure(rgb):
+    """How much of a picture's contrast is large-scale layout rather than fine detail: the variance
+    of 16-pixel block means over the variance of the pixels, on a grey copy at most 512 pixels on a
+    side. A scene (sky over ground, a lit street) scores 0.4 and up; an all-over repeating pattern
+    (a doodle wallpaper, formula sheets) under 0.1."""
+    grey = np.asarray(rgb, np.float32)
+    if grey.ndim == 3:
+        grey = grey[..., :3] @ np.array([0.299, 0.587, 0.114], np.float32)
+    step = max(1, int(math.ceil(max(grey.shape) / 512.0)))
+    grey = grey[::step, ::step]
+    b = 16
+    h, w = grey.shape[0] // b * b, grey.shape[1] // b * b
+    if h == 0 or w == 0:
+        return 1.0
+    grey = grey[:h, :w]
+    total = float(grey.var())
+    if total <= 1e-6:
+        return 1.0
+    return float(grey.reshape(h // b, b, w // b, b).mean(axis=(1, 3)).var()) / total
+
+
 def view_from_fit(result, keep_h=1.0):
     """What the saver keeps of a fit, in picture terms: the straight-ahead vanishing point's height
     as a share of the picture height (0 top, 1 bottom; outside 0..1 when it lies off the frame:
@@ -237,4 +258,6 @@ def estimate(rgb, which):
         if model is None:
             raise OSError("no view model")
         fields = fields_onnx(picture, model)
-    return view_from_fit(fit(*fields), keep_h)
+    view = view_from_fit(fit(*fields), keep_h)
+    view["structure"] = structure(rgb)
+    return view

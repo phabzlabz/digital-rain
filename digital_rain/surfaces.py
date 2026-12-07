@@ -174,7 +174,7 @@ def _store(path, disparity):
 
 def _view_name(path):
     """Cache file name of a picture's view (view_angle), beside its disparity map."""
-    return _cache_name(path)[: -len(".npz")] + ".view.json"
+    return _cache_name(path)[: -len(".npz")] + ".view2.json"
 
 
 def _load_view(path):
@@ -213,8 +213,18 @@ def _store_view(path, view):
 # real ground or eye level came in under about 5 degrees and abstract, painted or close-up
 # pictures over it. A lens narrower than NARROW_LENS degrees (vertical field of view) makes lines
 # barely converge: an isometric or long-lens view has no vanishing point to fan toward.
+# A sweep of 204 wallpapers found GeoCalib confident but wrong on three kinds of picture with no
+# real camera, which keep the planes' point: all-over repeating patterns (view_angle.structure
+# under PATTERN_STRUCTURE; the two doodle wallpapers scored 0.04 and 0.08, real scenes 0.41 and
+# up), and close-ups and posters, which it reads as a steep or tilted camera (pitch beyond
+# VIEW_PITCH or roll beyond VIEW_ROLL degrees; level real scenes stayed within 10 and 8). A point
+# off the frame is held within VIEW_CLAMP picture heights of it, so fans stay off the vertical.
 VIEW_TRUST = 5.0
 NARROW_LENS = 12.0
+PATTERN_STRUCTURE = 0.2
+VIEW_PITCH = 20.0
+VIEW_ROLL = 10.0
+VIEW_CLAMP = 1.0 / 3.0
 
 
 def apply_view(detected, view, centre_x=0.5):
@@ -222,17 +232,23 @@ def apply_view(detected, view, centre_x=0.5):
     view_angle.view_from_fit (None: unchanged). The point stays where the plane meeting lines fixed
     it across; a point only guessed goes to the picture's centre column (`centre_x` in the label
     map, which padding may shift), where a level camera's straight-ahead point lies. The roll is
-    not used (the fans stay level). A narrow lens, or a point further off the frame than
-    VP_MARGIN, leaves no vanishing point, so nothing fans."""
+    not used (the fans stay level). A narrow lens leaves no vanishing point, so nothing fans; an
+    unsure view, a repeating pattern, or a steep or tilted camera leave the planes' point; a point
+    off the frame is held within VIEW_CLAMP of it."""
     if view is None or detected.vanishing is None:
         return detected
     if view["vfov"] < NARROW_LENS:
         return detected._replace(vanishing=None)
     if not view["pitch_unc"] <= VIEW_TRUST:
         return detected
+    if view.get("structure", 1.0) < PATTERN_STRUCTURE:
+        return detected
+    if abs(view.get("pitch", 0.0)) > VIEW_PITCH or abs(view.get("roll", 0.0)) > VIEW_ROLL:
+        return detected
     y = float(view["point_y"])
-    if not -VP_MARGIN <= y <= 1.0 + VP_MARGIN or not math.isfinite(y):
-        return detected._replace(vanishing=None)
+    if not math.isfinite(y):
+        return detected
+    y = min(max(y, -VIEW_CLAMP), 1.0 + VIEW_CLAMP)
     x, _y, confidence = detected.vanishing
     if confidence <= ESTIMATE_CONFIDENCE:
         x = centre_x

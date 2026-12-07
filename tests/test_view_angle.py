@@ -66,8 +66,10 @@ def _detected(vanishing):
     return surfaces.Detected(labels, (plane,), vanishing, np.zeros((40, 60), np.float32), 0)
 
 
-def _view(point_y=0.62, vfov=40.0, pitch_unc=2.0):
-    return dict(point_y=point_y, vfov=vfov, pitch=0.0, roll=0.0, pitch_unc=pitch_unc)
+def _view(point_y=0.62, vfov=40.0, pitch_unc=2.0, pitch=0.0, roll=0.0, structure=0.8):
+    return dict(
+        point_y=point_y, vfov=vfov, pitch=pitch, roll=roll, pitch_unc=pitch_unc, structure=structure
+    )
 
 
 def test_apply_view_moves_a_guessed_point_to_the_centre_column_at_the_view_height():
@@ -94,12 +96,45 @@ def test_apply_view_leaves_the_point_alone_when_the_view_is_unsure():
     assert surfaces.apply_view(guessed, None) is guessed
 
 
-def test_a_narrow_lens_or_a_point_far_off_the_frame_draws_no_fans():
+def test_a_narrow_lens_draws_no_fans():
     guessed = _detected((0.3, 0.2, surfaces.ESTIMATE_CONFIDENCE))
-    assert surfaces.apply_view(guessed, _view(vfov=surfaces.NARROW_LENS - 1.0)).vanishing is None
-    assert surfaces.apply_view(guessed, _view(point_y=-2.0)).vanishing is None
-    _, fans = surfaces.fan_regions(surfaces.apply_view(guessed, _view(point_y=-2.0)))
-    assert not fans
+    narrow = surfaces.apply_view(guessed, _view(vfov=surfaces.NARROW_LENS - 1.0))
+    assert narrow.vanishing is None
+    assert not surfaces.fan_regions(narrow)[1]
+
+
+def test_a_point_far_off_the_frame_is_held_near_it():
+    guessed = _detected((0.3, 0.2, surfaces.ESTIMATE_CONFIDENCE))
+    above = surfaces.apply_view(guessed, _view(point_y=-2.0)).vanishing
+    below = surfaces.apply_view(guessed, _view(point_y=3.0)).vanishing
+    assert above[1] == pytest.approx(-surfaces.VIEW_CLAMP)
+    assert below[1] == pytest.approx(1.0 + surfaces.VIEW_CLAMP)
+
+
+@pytest.mark.parametrize(
+    "view",
+    [
+        _view(structure=surfaces.PATTERN_STRUCTURE / 2),  # an all-over repeating pattern
+        _view(pitch=surfaces.VIEW_PITCH + 5.0),  # a close-up read as a steep camera
+        _view(pitch=-(surfaces.VIEW_PITCH + 5.0)),
+        _view(roll=surfaces.VIEW_ROLL + 5.0),  # a poster read as a tilted camera
+    ],
+)
+def test_pictures_with_no_real_camera_keep_the_planes_point(view):
+    guessed = _detected((0.3, 0.2, surfaces.ESTIMATE_CONFIDENCE))
+    assert surfaces.apply_view(guessed, view).vanishing == (0.3, 0.2, surfaces.ESTIMATE_CONFIDENCE)
+
+
+def test_structure_tells_a_repeating_pattern_from_a_scene():
+    rng = np.random.default_rng(1)
+    pattern = rng.integers(0, 256, (360, 640, 3)).astype(np.uint8)
+    scene = np.zeros((360, 640, 3), np.uint8)
+    scene[:180] = 200  # bright sky over dark ground
+    scene[180:] = 40
+    scene = np.clip(scene + rng.integers(0, 20, scene.shape), 0, 255).astype(np.uint8)
+    assert view_angle.structure(pattern) < surfaces.PATTERN_STRUCTURE
+    assert view_angle.structure(scene) > 0.9
+    assert view_angle.structure(np.zeros((40, 40, 3), np.uint8)) == 1.0
 
 
 def test_the_view_is_cached_beside_the_disparity_map_and_used_by_lookup(tmp_path, monkeypatch):
