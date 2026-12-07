@@ -326,8 +326,10 @@ class ImageTuning:
     detail_near: float = 0.6
     # 1: sky and water carry no surface coat, only strong edges
     surface_sky: float = 1.0
-    # share of horizontal streaks above which an area is water
-    surface_water: float = 0.8
+    # share of horizontal streaks above which an area is water (0: no water is found). Off by
+    # default: a dark road, a car or the far shore read as water and lost their glyphs, which
+    # left a black band across the picture
+    surface_water: float = 0.0
     open_edge_low: float = 0.8  # in sky and water only edges above this show
     open_edge_high: float = 1.0  # ... in full from here
     water_edge: float = 0.35  # water edges are further scaled by this
