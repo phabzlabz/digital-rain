@@ -1247,7 +1247,7 @@ vec2 img_glyphs(vec2 mp, vec2 ms, float dpi, int mi) {
     vec2 bl = (rv.x > 0.0) ? textureLod(u_img0, bic, 4.0).rg : textureLod(u_img1, bic, 4.0).rg;
     // Sky and shadow are not left to the big rain glyphs (a hard-edged patch of them reads as an
     // artefact); they get a sparse floor of picture-scale glyphs instead, below.
-    float back = max(0.5 * bl.g, 0.35 * (1.0 - smoothstep(0.02, 0.15, bl.r)));
+    float back = max(0.1 * bl.g, 0.35 * (1.0 - smoothstep(0.02, 0.15, bl.r)));
     vec2 res = vec2(0.0, cover);   // y: this spot is revealed, so the rain's own glyphs step back
     uint seed = uint(L * 64 + mi * 8 + 5 + reg * 977);
     uint cx = uint(int(cr.x) + 65536), cy = uint(int(cr.y) + 65536);
