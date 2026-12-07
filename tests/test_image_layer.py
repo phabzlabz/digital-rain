@@ -1035,16 +1035,15 @@ def test_fan_regions_drop_slivers_thinner_than_a_cell():
     assert (found.labels[30:, 20:40] == surfaces.FLOOR).all()
 
 
-def test_fan_regions_drop_floor_out_in_the_shallow_rays():
+def test_fan_regions_keep_floor_out_in_the_shallow_rays():
+    # the shader fades the fan out toward the rows (fan_share), so no hard wedge is cut here
     from digital_rain import surfaces
 
     labels = np.full((40, 60), surfaces.FRONT, np.uint8)
     labels[20:] = surfaces.FLOOR
     found, _ = surfaces.fan_regions(_box(labels, (0.5, 0.4, surfaces.ESTIMATE_CONFIDENCE)))
-    assert (found.labels[22:, 28:32] == surfaces.FLOOR).all()  # under the point
-    assert (found.labels[20:24, :6] == surfaces.FRONT).all()  # far to the side, just below it
-
-
+    assert (found.labels[22:, 28:32] == surfaces.FLOOR).all()
+    assert (found.labels[20:24, :6] == surfaces.FLOOR).all()
 def test_a_picture_with_no_structure_has_no_horizon_at_the_frame_edge():
     # a smooth picture has no structure to stop the sky, so it used to read as sky down to the
     # bottom edge and the whole frame got oversized glyphs

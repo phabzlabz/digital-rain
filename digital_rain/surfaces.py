@@ -680,27 +680,6 @@ def _one_plane(detected, region):
     return rms <= LABEL_TOLERANCE * PLANE_TOLERANCE
 
 
-SHALLOW_SLOPE = 0.5  # tan of the flattest ray (about 27 degrees from the rows) that is still drawn
-
-
-def _shallow(detected):
-    """True where a floor or ceiling label lies outside the wedge between the diagonals from the
-    vanishing point to the picture's far corners (the shader's own floor wedge). Out there the
-    rays run nearly along the rows and every cell is a sheared sliver, a hair-thin streak."""
-    labels = detected.labels
-    h, w = labels.shape
-    vx, vy = detected.vanishing[0], detected.vanishing[1]
-    dx = (np.arange(w) + 0.5) / w - vx
-    dy = (np.arange(h) + 0.5) / h - vy
-    reach_x = np.where(dx < 0, max(vx, 1e-3), max(1.0 - vx, 1e-3))[None, :]
-    reach_y = np.where(dy < 0, max(vy, 1e-3), max(1.0 - vy, 1e-3))[:, None]
-    inside = np.abs(dy)[:, None] * reach_x > np.abs(dx)[None, :] * reach_y
-    # and not flatter than SHALLOW_SLOPE on screen, whatever the corners say (a wide picture with
-    # the point low has a wedge that is itself nearly flat)
-    inside &= np.abs(dy)[:, None] * h > np.abs(dx)[None, :] * w * SHALLOW_SLOPE
-    return ((labels == FLOOR) | (labels == CEILING)) & ~inside
-
-
 def _opened(mask, radius):
     """The mask with every part narrower than 2 * radius + 1 texels taken off (binary opening)."""
     if radius < 1:
@@ -736,7 +715,7 @@ def fan_regions(detected):
         return detected, False
     if detected.camera == CAMERA_UP:
         return detected, bool((detected.labels != FRONT).any())
-    labels = np.where(_off_side(detected) | _shallow(detected), FRONT, detected.labels)
+    labels = np.where(_off_side(detected), FRONT, detected.labels)
     # a region thinner than a glyph cell (the stray slivers the plane fit leaves along an edge)
     # would draw as hair-thin streaks: a cell is about 2.5 texels of the label map at DISPARITY_SIZE
     radius = max(1, round(max(labels.shape) / DISPARITY_SIZE))
