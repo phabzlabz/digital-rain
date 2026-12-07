@@ -169,6 +169,8 @@ class ImageTuning:
     # grid mode: lit things the depth network put at infinity in the sky (cables, lamps, a far
     # skyline) are kept out of the open area; 0 treats all of that as sky
     grid_sky_detail: float = 1.0
+    # grid mode: the luminance (0..1) above which the sky's glow gets glyphs; 1 keeps it black
+    grid_sky_glow: float = 0.16
     # grid mode: ceiling glyphs are this share of the size the floor would give at the same edge
     # distance (the fan keeps its convergence; full size gives a few giant glyphs near the top)
     grid_ceiling_scale: float = 0.55
@@ -1372,6 +1374,10 @@ def analyse(path, max_size, detail, cell_px, detect=False):
             lum_small = surfaces.resize(np.clip(lum, 0.0, 1.0), h, w)
             stand = lum_small - _wide_blur(lum_small, 6)
             sky = sky * (1.0 - np.clip((stand - 0.03) / 0.06, 0.0, 1.0))
+            # nor is the glow low in a night sky (a lit horizon): it is bright in the picture,
+            # and drawn black it reads as a dark band across it
+            glow = np.clip((_wide_blur(lum_small, 3) - tune.grid_sky_glow) / 0.14, 0.0, 1.0)
+            sky = sky * (1.0 - glow)
         if tune.grid_subject > 0.0:
             # what stands out in front (a person) is never flat backdrop, however plain its hair
             near = surfaces.subject_mask(found.depth, np.maximum(space, sky))
