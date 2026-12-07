@@ -166,6 +166,11 @@ class ImageTuning:
     # picture they cover (surfaces.fan_regions); 0: only a picture that is mostly a perspective box
     # (surfaces.confident_box)
     grid_fan_regions: float = 1.0
+    # grid mode: lit things the depth network put at infinity in the sky (cables, lamps, a far
+    # skyline) are kept out of the open area; 0 treats all of that as sky
+    grid_sky_detail: float = 1.0
+    # grid mode: the luminance (0..1) above which the sky's glow gets glyphs; 1 keeps it black
+    grid_sky_glow: float = 0.16
     # grid mode: ceiling glyphs are this share of the size the floor would give at the same edge
     # distance (the fan keeps its convergence; full size gives a few giant glyphs near the top)
     grid_ceiling_scale: float = 0.55
@@ -321,8 +326,10 @@ class ImageTuning:
     detail_near: float = 0.6
     # 1: sky and water carry no surface coat, only strong edges
     surface_sky: float = 1.0
-    # share of horizontal streaks above which an area is water
-    surface_water: float = 0.8
+    # share of horizontal streaks above which an area is water (0: no water is found). Off by
+    # default: a dark road, a car or the far shore read as water and lost their glyphs, which
+    # left a black band across the picture
+    surface_water: float = 0.0
     open_edge_low: float = 0.8  # in sky and water only edges above this show
     open_edge_high: float = 1.0  # ... in full from here
     water_edge: float = 0.35  # water edges are further scaled by this
@@ -1362,11 +1369,22 @@ def analyse(path, max_size, detail, cell_px, detect=False):
         if hi > lo:
             flat = flat * np.clip((hi - found.depth) / (hi - lo), 0.0, 1.0)
         near = None
+        sky = surfaces.sky_mask(found)
+        if tune.grid_sky_detail > 0.0:
+            # the depth network puts thin or distant lit things in the sky (cables, lamps, a far
+            # skyline) at infinity too; they stand out of the sky round them, so they are not sky
+            lum_small = surfaces.resize(np.clip(lum, 0.0, 1.0), h, w)
+            stand = lum_small - _wide_blur(lum_small, 6)
+            sky = sky * (1.0 - np.clip((stand - 0.03) / 0.06, 0.0, 1.0))
+            # nor is the glow low in a night sky (a lit horizon): it is bright in the picture,
+            # and drawn black it reads as a dark band across it
+            glow = np.clip((_wide_blur(lum_small, 3) - tune.grid_sky_glow) / 0.14, 0.0, 1.0)
+            sky = sky * (1.0 - glow)
         if tune.grid_subject > 0.0:
             # what stands out in front (a person) is never flat backdrop, however plain its hair
-            near = surfaces.subject_mask(found.depth, np.maximum(space, surfaces.sky_mask(found)))
+            near = surfaces.subject_mask(found.depth, np.maximum(space, sky))
             flat = flat * (1.0 - near)
-        open_area = np.maximum(np.maximum(flat, space), surfaces.sky_mask(found))
+        open_area = np.maximum(np.maximum(flat, space), sky)
         # grown up to the subject's edge, or a strip of false ground is left round it (and outlined)
         open_area = surfaces.grow_open(open_area, surfaces.resize(np.clip(lum, 0.0, 1.0), h, w))
         # open area is at infinity whatever the depth network made of it (it reads black space as
