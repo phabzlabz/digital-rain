@@ -67,6 +67,23 @@ used on Windows to estimate the depth of background pictures in grid mode. Apach
 
 Source: https://huggingface.co/onnx-community/depth-anything-v2-small
 
+## GeoCalib (Core ML and ONNX)
+
+`assets/models/GeoCalibFieldsF16.mlpackage` and `assets/models/geocalib_fields_f16.onnx` are FP16
+conversions, made for this project, of the network from GeoCalib: A. Veicht, P.-E. Sarlin,
+P. Lindenberger and M. Pollefeys, "GeoCalib: Learning Single-image Calibration with Geometric
+Optimization", ECCV 2024, ETH Zurich. They predict a picture's up and latitude fields, from which
+`digital_rain/view_angle.py` fits the camera's tilt and lens with a numpy port of GeoCalib's
+optimiser. Used to place the vanishing point of background pictures in grid mode.
+
+GeoCalib's code is under the Apache License 2.0. The pinhole weights (`pinhole.tar`, release v1.0)
+are under the Creative Commons Attribution 4.0 International licence
+(https://creativecommons.org/licenses/by/4.0/). Changes made: conversion to Core ML and ONNX, weights
+stored as FP16, and the random bases of the decoder's matrix factorisation replaced by fixed seeded
+ones so the output is repeatable.
+
+Source: https://github.com/cvg/GeoCalib
+
 ## Libraries bundled in the `.scr`
 
 The released `.scr` is a PyInstaller bundle. It includes these third-party

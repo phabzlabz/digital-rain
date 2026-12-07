@@ -84,6 +84,8 @@ OWN_MODULES = [
     "digital_rain.mac.mac_settings",
     "digital_rain.mac.mac_options",
     "digital_rain.mac.depth_coreml",
+    "digital_rain.mac.view_angle_coreml",
+    "digital_rain.view_angle",
 ]
 
 

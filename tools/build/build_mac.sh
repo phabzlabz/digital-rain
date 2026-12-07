@@ -159,9 +159,10 @@ fi
 
 cd "$ROOT"
 rm -rf "$ROOT/build/bdist.macosx"* "$ROOT/build/lib" "$SAVER" "$ZIP" "$DMG"
-echo "== compile the Core ML depth model" | tee -a "$LOG"
+echo "== compile the Core ML depth and view models" | tee -a "$LOG"
 rm -rf "$ROOT/build/coreml"
 "$VENV/bin/python" tools/build/compile_coreml.py assets/models/DepthAnythingV2SmallF16.mlpackage "$ROOT/build/coreml" 2>&1 | tee -a "$LOG"
+"$VENV/bin/python" tools/build/compile_coreml.py assets/models/GeoCalibFieldsF16.mlpackage "$ROOT/build/coreml" 2>&1 | tee -a "$LOG"
 echo "== python setup_mac.py py2app" | tee -a "$LOG"
 "$VENV/bin/python" setup_mac.py py2app 2>&1 | tee -a "$LOG"
 rc=${PIPESTATUS[0]}
@@ -310,6 +311,7 @@ done
 check "film font assets/rezmason/Matrix-Code.ttf" test -f "$R/assets/rezmason/Matrix-Code.ttf"
 check "shader assets/shaders/scene.frag" test -f "$R/assets/shaders/scene.frag"
 check "Core ML depth model assets/models/DepthAnythingV2SmallF16.mlmodelc" test -f "$R/assets/models/DepthAnythingV2SmallF16.mlmodelc/coremldata.bin"
+check "Core ML view model assets/models/GeoCalibFieldsF16.mlmodelc" test -f "$R/assets/models/GeoCalibFieldsF16.mlmodelc/coremldata.bin"
 if [ -d "$R/assets/reference" ]; then warn "assets/reference (film stills) is in the bundle"; fi
 
 echo "== Load test" | tee -a "$CHECKS"

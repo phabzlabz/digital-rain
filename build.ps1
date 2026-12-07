@@ -47,6 +47,9 @@ if (-not (Test-Path $font)) { Fail "Missing $font" }
 # Depth network for grid-mode pictures (digital_rain/surfaces.py); onnxruntime comes from requirements/requirements.txt.
 $depthModel = Join-Path $PSScriptRoot "assets\models\depth_anything_v2_small_q.onnx"
 if (-not (Test-Path $depthModel)) { Fail "Missing $depthModel" }
+# Camera tilt and lens network (GeoCalib) for the vanishing point (digital_rain/view_angle.py).
+$viewModel = Join-Path $PSScriptRoot "assets\models\geocalib_fields_f16.onnx"
+if (-not (Test-Path $viewModel)) { Fail "Missing $viewModel" }
 
 # Pictures that ship with the saver (optional): assets\images, used when no image folder is set.
 $extra = @()
@@ -70,6 +73,7 @@ if ($LASTEXITCODE -ne 0) { Fail "Writing the picker name failed ($LASTEXITCODE)"
     --add-data ((Join-Path $PSScriptRoot "assets\shaders") + ";assets\shaders") `
     --add-data ((Join-Path $PSScriptRoot "assets\presets") + ";assets\presets") `
     --add-data ($depthModel + ";assets\models") `
+    --add-data ($viewModel + ";assets\models") `
     --collect-binaries onnxruntime `
     @extra `
     --distpath (Join-Path $PSScriptRoot "dist") `
