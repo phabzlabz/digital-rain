@@ -2,17 +2,14 @@
 
 Notable changes to Digital Rain. Versions follow [semantic versioning](https://semver.org/).
 
-## 2.2.0 (2026-12-07)
-
-### Changed
-
-- Grid pictures (the rain mode): floor and ceiling regions fan toward the picture's vanishing point, region by region, so a road, a floor or a ceiling follows its perspective instead of one global direction. Rays flatter than about 27 degrees on screen, non-planar ceilings and thin slivers are left as they were.
-- Grid pictures keep lit things the depth model puts at infinity (cables, lamps, a far skyline) out of the sky, and draw the glow low in a night sky instead of leaving it black.
-- Classic pictures (over the rain): water detection is off by default (`surface_water` 0.0, was 0.8), so dark roads, cars and far water keep their glyphs instead of showing as a black band.
+## 2.1.1 (2026-12-07)
 
 ### Fixed
 
-- Classic pictures: dark photos keep their content. Smooth dark areas were filled in as sky and drawn too dim, so a picture showed its outline and little else. Sky is now judged against local brightness, with a per-picture tone lift.
+- Grid pictures (the rain mode) showed direction and perspective for only a few pictures, because floors and walls had to cover over half the frame. Floor and ceiling regions now fan toward the picture's vanishing point region by region, so a road, a floor or a ceiling follows its perspective. Rays flatter than about 27 degrees on screen, non-planar ceilings and thin slivers are left as they were. The shader now draws ceiling fans too.
+- Grid pictures: lit things the depth model puts at infinity (cables, lamps, a far skyline) are no longer blanked as sky, and the glow is drawn low in a night sky instead of being left black.
+- Classic pictures (over the rain): dark photos keep their content. Smooth dark areas were filled in as sky and drawn too dim, so a picture showed its outline and little else. Sky is now judged against local brightness, with a per-picture tone lift.
+- Classic pictures: water detection is off by default (`surface_water` 0.0, was 0.8), so dark roads, cars and far water keep their glyphs instead of showing as a black band.
 - Classic pictures: a bright or foggy sky keeps only a faint glyph floor, so it no longer washes over the skyline, while a light beam or glow that stands out from its surroundings keeps its glyphs.
 - Pictures: a horizon within 8% of the top or bottom edge counts as no horizon, so smooth or dark pictures keep flat glyph sizes instead of oversized ones.
 - Two tests that only failed on macOS now pass there.
