@@ -680,6 +680,9 @@ def _one_plane(detected, region):
     return rms <= LABEL_TOLERANCE * PLANE_TOLERANCE
 
 
+SHALLOW_SLOPE = 0.5  # tan of the flattest ray (about 27 degrees from the rows) that is still drawn
+
+
 def _shallow(detected):
     """True where a floor or ceiling label lies outside the wedge between the diagonals from the
     vanishing point to the picture's far corners (the shader's own floor wedge). Out there the rays
@@ -692,6 +695,9 @@ def _shallow(detected):
     reach_x = np.where(dx < 0, max(vx, 1e-3), max(1.0 - vx, 1e-3))[None, :]
     reach_y = np.where(dy < 0, max(vy, 1e-3), max(1.0 - vy, 1e-3))[:, None]
     inside = np.abs(dy)[:, None] * reach_x > np.abs(dx)[None, :] * reach_y
+    # and not flatter than SHALLOW_SLOPE on screen, whatever the corners say (a wide picture with
+    # the point low has a wedge that is itself nearly flat)
+    inside &= np.abs(dy)[:, None] * h > np.abs(dx)[None, :] * w * SHALLOW_SLOPE
     return ((labels == FLOOR) | (labels == CEILING)) & ~inside
 
 
