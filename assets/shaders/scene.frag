@@ -55,6 +55,8 @@ uniform float u_img_gdepth;           // grid mode: 1 draws the picture in three
 uniform vec2 u_img_gs0;                // cell size share (x, y) of the near, mid and far classes
 uniform vec2 u_img_gs1;
 uniform vec2 u_img_gs2;
+uniform vec2 u_img_cextra;            // grid mode: ceiling light gain, ceiling minimum glyph size multiplier
+uniform float u_img_cscale;           // grid mode: size of ceiling glyphs against the floor's (the ceiling fan keeps its convergence)
 uniform float u_img_wdir;              // grid mode: 1 makes the code streams on side walls run along the perspective lines
 uniform vec2 u_img_gscale;            // grid mode: picture cell size as a share of the rain cell (1: the rain's own cells)
 uniform float u_img_gridge;            // grid mode: thin-line accent gain (second difference across the cell, per axis)
@@ -559,7 +561,7 @@ bool g_radial = false;
 // a wide floor (a road, a hall) reaches past them, and a wall can reach below them. Set with g_radial.
 int g_pkind = -1;
 
-void img_persp(vec2 mp, vec2 ms, vec2 vpm, vec2 cn, vec2 back, float minpx, vec2 cw, vec2 cf, out vec2 g, out vec2 cc, out vec2 csz, out int reg) {
+void img_persp0(vec2 mp, vec2 ms, vec2 vpm, vec2 cn, vec2 back, float minpx, vec2 cw, vec2 cf, out vec2 g, out vec2 cc, out vec2 csz, out int reg) {
     float R = u_img_persp.y * ms.x;
     vec2 d = mp - vpm;
     float sx = d.x < 0.0 ? max(vpm.x, 1.0) : max(ms.x - vpm.x, 1.0);
@@ -603,6 +605,23 @@ void img_persp(vec2 mp, vec2 ms, vec2 vpm, vec2 cn, vec2 back, float minpx, vec2
         cc = vpm + vec2(gc.x * cnx * Dc / R, Dc);
         csz = vec2(cnx * Dc / R, cn.y * Dc * Dc / (R * R));
     }
+}
+
+// A ceiling label above the vanishing point is the floor mirrored: its glyphs run toward the point
+// and shrink with the distance from it, upright (the flip is of the cell row, not of the glyph).
+void img_persp(vec2 mp, vec2 ms, vec2 vpm, vec2 cn, vec2 back, float minpx, vec2 cw, vec2 cf, out vec2 g, out vec2 cc, out vec2 csz, out int reg) {
+    bool cl = !g_radial && g_pkind == 4 && mp.y < vpm.y;
+    if (cl) { mp.y = 2.0 * vpm.y - mp.y; g_pkind = 3; }
+    if (cl) {
+        // the floor's glyph size is set at the bottom edge (sy below the point); the ceiling's at the top edge,
+        // vpm.y above it, or a point low in the picture (a car on a road) gives giant ceiling glyphs at the top
+        float ky = max(ms.y - vpm.y, 1.0) / max(vpm.y, 1.0);
+        cf *= vec2(ky, ky * ky) * u_img_cscale;
+        cn *= u_img_cscale;
+        minpx *= u_img_cextra.y;
+    }
+    img_persp0(mp, ms, vpm, cn, back, minpx, cw, cf, g, cc, csz, reg);
+    if (cl) { g.y = -g.y; cc.y = 2.0 * vpm.y - cc.y; g_pkind = 4; }
 }
 
 vec3 layer_color(int L, vec2 mp, vec2 ms, float dpi, int mi, vec2 csm, int dcl) {
@@ -1034,7 +1053,8 @@ vec3 layer_color(int L, vec2 mp, vec2 ms, float dpi, int mi, vec2 csm, int dcl) 
             // the rain carries the picture: the cell's level (lane share, gain, clipped here so the string's
             // modulation survives) times the falling string's envelope, which keeps 1 - grid_string between strings
             float lanef = mix(1.0 - u_img_glane, 1.0, h1(laneu, seed, 21u));
-            float lv = min(1.0, plv * lanef * u_img_gboost);
+            float pgain = (persp && g_pkind == 4) ? u_img_cextra.x : 1.0;
+            float lv = min(1.0, plv * lanef * u_img_gboost * pgain);
             // highlights (the brightest picture cells: lit windows, eyes) glow steadily, not only under a string
             float gstr = u_img_gstr * (1.0 - u_img_gglow * smoothstep(0.55, 0.95, plv));
             col_r = max(col_r, lv * mix(1.0, pstr, gstr) * u_msg_hold);

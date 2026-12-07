@@ -97,6 +97,9 @@ class Detected(NamedTuple):
     depth: np.ndarray | None = None  # (h, w) disparity 0 (far) .. 1 (near), the network's own
     # CAMERA_LEVEL or CAMERA_UP (looking up between buildings: rain comes at the camera)
     camera: int = 0
+    # the ceiling labels fit one plane in the network's own depth (see _one_plane); worked out in
+    # detect(), before the open background is taken out of the depth
+    flat_ceiling: bool = True
 
 
 def cache_dir():
@@ -569,7 +572,11 @@ def detect(disparity, seed=0):
         side = np.where(left, WALL_LEFT, WALL_RIGHT).astype(np.uint8)
         labels = np.where((labels == FRONT) & (depth >= SKY_DISPARITY[0]), side[None, :], labels)
         return Detected(labels, planes, gravity, depth, CAMERA_UP)
-    return Detected(labels, planes, _vanishing(planes), depth)
+    found = Detected(labels, planes, _vanishing(planes), depth)
+    if found.vanishing is None:
+        return found
+    ceiling = (found.labels == CEILING) & ~_off_side(found)
+    return found._replace(flat_ceiling=_one_plane(found, ceiling))
 
 
 def sky_mask(detected):
@@ -654,6 +661,92 @@ def confident_box(detected):
         and min(_main_slope(detected, WALL_LEFT), _main_slope(detected, WALL_RIGHT))
         >= CORRIDOR_MIN_SLOPE
     )
+
+
+def _one_plane(detected, region):
+    """Is the region a single flat plane in the network's depth? A ceiling is flat by nature, but
+    the network hangs a bowl or a ramp of depth on a flat graphic or a sky, which the plane fit
+    cuts into stacked facets that all pass the label test. The region's own pixels must fit
+    one plane within the labelling tolerance (rms of the residual), or it is no ceiling. The
+    ground is not held to this: a hillside or a street is rarely one plane."""
+    if detected.depth is None or not region.any():
+        return True
+    h, w = region.shape
+    v, u = np.mgrid[0:h, 0:w]
+    design = np.stack([(u[region] + 0.5) / w, (v[region] + 0.5) / h, np.ones(int(region.sum()))], 1)
+    depth = detected.depth[region].astype(np.float64)
+    coeffs = np.linalg.lstsq(design, depth, rcond=None)[0]
+    rms = float(np.sqrt(np.mean((depth - design @ coeffs) ** 2)))
+    return rms <= LABEL_TOLERANCE * PLANE_TOLERANCE
+
+
+SHALLOW_SLOPE = 0.5  # tan of the flattest ray (about 27 degrees from the rows) that is still drawn
+
+
+def _shallow(detected):
+    """True where a floor or ceiling label lies outside the wedge between the diagonals from the
+    vanishing point to the picture's far corners (the shader's own floor wedge). Out there the
+    rays run nearly along the rows and every cell is a sheared sliver, a hair-thin streak."""
+    labels = detected.labels
+    h, w = labels.shape
+    vx, vy = detected.vanishing[0], detected.vanishing[1]
+    dx = (np.arange(w) + 0.5) / w - vx
+    dy = (np.arange(h) + 0.5) / h - vy
+    reach_x = np.where(dx < 0, max(vx, 1e-3), max(1.0 - vx, 1e-3))[None, :]
+    reach_y = np.where(dy < 0, max(vy, 1e-3), max(1.0 - vy, 1e-3))[:, None]
+    inside = np.abs(dy)[:, None] * reach_x > np.abs(dx)[None, :] * reach_y
+    # and not flatter than SHALLOW_SLOPE on screen, whatever the corners say (a wide picture with
+    # the point low has a wedge that is itself nearly flat)
+    inside &= np.abs(dy)[:, None] * h > np.abs(dx)[None, :] * w * SHALLOW_SLOPE
+    return ((labels == FLOOR) | (labels == CEILING)) & ~inside
+
+
+def _opened(mask, radius):
+    """The mask with every part narrower than 2 * radius + 1 texels taken off (binary opening)."""
+    if radius < 1:
+        return mask
+    size = 2 * radius + 1
+    padded = np.pad(mask, radius, constant_values=False)
+    h, w = mask.shape
+    eroded = np.ones_like(mask)
+    for dy in range(size):
+        for dx in range(size):
+            eroded &= padded[dy : dy + h, dx : dx + w]
+    padded = np.pad(eroded, radius, constant_values=False)
+    opened = np.zeros_like(mask)
+    for dy in range(size):
+        for dx in range(size):
+            opened |= padded[dy : dy + h, dx : dx + w]
+    return opened
+
+
+def fan_regions(detected):
+    """Per-region fans, for any picture: the labels that may be drawn in perspective, as a Detected
+    whose labels are frontal everywhere else (the flat passes draw those, as for a picture
+    with no structure), and whether any region is left.
+
+    A floor or ceiling region fans toward the vanishing point, however small a share of the
+    picture it covers: the point comes from the plane meeting lines when they fix one, else
+    from the horizon estimate (vanishing, see _vanishing). A wall fans only when the meeting
+    lines fix the point (a guessed point says nothing of where a wall recedes). Each label is
+    kept only on its own side of the point (_off_side: a floor above it, a left wall right of
+    it are not part of this recession). No picture-wide gate: a picture with no plane fit has
+    no such label and stays as it is. The camera looking up is left as it is."""
+    if detected.vanishing is None:
+        return detected, False
+    if detected.camera == CAMERA_UP:
+        return detected, bool((detected.labels != FRONT).any())
+    labels = np.where(_off_side(detected) | _shallow(detected), FRONT, detected.labels)
+    # a region thinner than a glyph cell (the stray slivers the plane fit leaves along an edge)
+    # would draw as hair-thin streaks: a cell is about 2.5 texels of the label map at DISPARITY_SIZE
+    radius = max(1, round(max(labels.shape) / DISPARITY_SIZE))
+    keep = _opened(labels == FLOOR, radius)
+    if detected.flat_ceiling:
+        keep |= _opened(labels == CEILING, radius)
+    if detected.vanishing[2] > ESTIMATE_CONFIDENCE:
+        keep |= _opened(labels == WALL_LEFT, radius) | _opened(labels == WALL_RIGHT, radius)
+    labels = np.where(keep, labels, FRONT).astype(detected.labels.dtype)
+    return detected._replace(labels=labels), bool(keep.any())
 
 
 def label_texels(detected, tone=None, rain=None):
