@@ -358,15 +358,17 @@ To install, double-click "Digital Rain.saver". macOS offers to install it
 and opens System Settings > Screen Saver.
 
 This build is signed ad hoc only and is not notarised, so macOS may block
-it the first time ("Apple could not verify..."). To allow it:
-
-  1. Open System Settings > Privacy & Security.
-  2. Scroll down to the message about "Digital Rain.saver" and click
-     Open Anyway, then confirm.
-
-Or, before opening it, remove the quarantine flag in Terminal:
+it ("Apple could not verify..."), sometimes offering only Move to Bin.
+Don't click Move to Bin. Before opening the saver, remove the quarantine
+flag in Terminal, from the folder that holds it:
 
   xattr -dr com.apple.quarantine "Digital Rain.saver"
+
+Then double-click "Digital Rain.saver". If it is already installed and
+flagged, run the same command on
+"~/Library/Screen Savers/Digital Rain.saver", then:
+
+  killall legacyScreenSaver
 
 To uninstall, delete "Digital Rain.saver" from ~/Library/Screen Savers.
 EOF_INSTALL

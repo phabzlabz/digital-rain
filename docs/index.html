@@ -281,7 +281,7 @@ footer .links { display: flex; flex-wrap: wrap; gap: 6px 22px; }
           <h3>Other ways</h3>
           <details>
             <summary>On a Mac</summary>
-            <p>Download <code>DigitalRain.dmg</code> from the same release and double-click <code>Digital Rain.saver</code>. It needs macOS 12 or later. It's signed ad hoc and not notarised, so if macOS blocks it, click <kbd>Open Anyway</kbd> in System Settings, Privacy &amp; Security. To update, install a newer <code>DigitalRain.dmg</code> the same way, then run <code>killall legacyScreenSaver</code> in Terminal or log out and back in.</p>
+            <p>Download <code>DigitalRain.dmg</code> from the same release and double-click <code>Digital Rain.saver</code>. It needs macOS 12 or later. It's signed ad hoc and not notarised, because notarising needs a paid Apple Developer account. A downloaded copy therefore gets a quarantine flag, and macOS may say it "could not verify" the saver and offer only Move to Bin. Don't click that. Before you open the saver, run <code>xattr -dr com.apple.quarantine "Digital Rain.saver"</code> in Terminal from the folder that holds it, then double-click it. To update, install a newer <code>DigitalRain.dmg</code> the same way, then run <code>killall legacyScreenSaver</code> in Terminal or log out and back in.</p>
           </details>
           <details>
             <summary>As a Wallpaper Engine wallpaper</summary>

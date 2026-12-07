@@ -2,6 +2,13 @@
 
 Notable changes to Digital Rain. Versions follow [semantic versioning](https://semver.org/).
 
+## Unreleased
+
+### Fixed
+
+- Grid pictures (the rain mode): floor and ceiling fans no longer run toward a guessed vanishing point. The guess mostly sat at the picture's centre, so most pictures showed a fan converging on a block in the middle. Fans now appear only where the detected planes fix the point; other pictures draw flat.
+- Mac Options: the Message page no longer shows a blank block when Show in the rain is Off or Your text. The rows below the hidden clock rows move up.
+
 ## 2.1.1 (2026-12-07)
 
 ### Fixed
