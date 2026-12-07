@@ -4,6 +4,10 @@ Notable changes to Digital Rain. Versions follow [semantic versioning](https://s
 
 ## Unreleased
 
+### Changed
+
+- Grid pictures (the rain mode): the height of the vanishing point now comes from the camera's tilt and lens, read from the picture by GeoCalib's network, instead of being guessed from the depth planes. Fans stay level (the camera's roll is ignored). When the network is unsure (pitch uncertainty above 5 degrees, as on drawings and abstract art) the old placement is kept. A very narrow lens (under 12 degrees, such as an isometric city view) has no single vanishing point, so those pictures draw no fans. The view is cached beside the depth map, so each picture is read once.
+
 ### Fixed
 
 - Grid pictures (the rain mode): floors and ceilings no longer fan from a hard-edged wedge under the vanishing point, which put the same block in the middle of most pictures. The whole floor now recedes, and the fan fades into the flat rows where its rays get close to horizontal.

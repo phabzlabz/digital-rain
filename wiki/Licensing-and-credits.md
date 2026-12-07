@@ -20,7 +20,8 @@ Digital Rain began as a fork of madkoding's matrix-screensaver (https://github.c
 | AMD FidelityFX Super Resolution 1.0 | The GLSL port in `digital_rain/fsr.py` of the EASU and RCAS passes, for optional upscaling | MIT, Copyright (c) 2021 Advanced Micro Devices, Inc. |
 | Depth Anything V2 Small (Core ML conversion by Apple) | macOS only: depth estimate of background pictures in the In the rain mode | Apache-2.0 |
 | Depth Anything V2 Small (quantised ONNX, onnx-community) | Windows only: depth estimate of background pictures in the In the rain mode | Apache-2.0 |
-| ONNX Runtime | Windows only: runs the ONNX depth model | MIT |
+| GeoCalib camera network (Core ML and ONNX conversions of the ETH Zurich weights) | Places the vanishing point of background pictures in the In the rain mode from the camera's tilt and lens | Code Apache-2.0, weights CC BY 4.0 |
+| ONNX Runtime | Windows only: runs the ONNX depth and camera models | MIT |
 | Python (CPython) | The interpreter inside the `.scr` | PSF License |
 | pygame-ce and SDL2 | Window, input and CPU drawing | LGPL-2.1 for pygame-ce, zlib for SDL2 |
 | NumPy | Array maths | BSD-3-Clause |
@@ -49,6 +50,10 @@ Rezmason's MIT licence covers Rezmason's project. The glyph shapes were recovere
 
 `assets/models/depth_anything_v2_small_q.onnx` is the quantised ONNX export of the same Small model from onnx-community (https://huggingface.co/onnx-community/depth-anything-v2-small). The Windows build runs it with ONNX Runtime, which is under the MIT licence. `build.ps1` bundles both. The licence texts are in `THIRD_PARTY_NOTICES.md`.
 
+### GeoCalib
+
+`assets/models/GeoCalibFieldsF16.mlpackage` (macOS) and `assets/models/geocalib_fields_f16.onnx` (Windows) are this project's FP16 conversions of the network from GeoCalib (Veicht, Sarlin, Lindenberger and Pollefeys, ECCV 2024, ETH Zurich), https://github.com/cvg/GeoCalib. They hold the network only: it predicts the up and latitude fields of a picture, and `digital_rain/view_angle.py` fits the camera's tilt and lens to them with a numpy port of GeoCalib's optimiser. The code is under Apache-2.0 and the pinhole weights under CC BY 4.0, which asks for credit and a note of changes. The changes are the conversion to Core ML and ONNX, FP16 weights, and fixed random bases in the decoder's matrix factorisation so the output is repeatable.
+
 ## Fonts and film stills
 
 The build bundles the film's code font because Rezmason's project releases it under the MIT licence. It bundles no operating system font. If the saver cannot load the film font, it falls back to MS Gothic and Courier New Bold. Windows ships those fonts, and the saver reads them from the user's machine. The settings window also lets you pick any TTF or OTF you already have.
@@ -68,3 +73,4 @@ The Wallpaper Engine wallpaper bundles the same Rezmason font and atlases, with 
 - Carl Newton, for the frame-by-frame analysis of the 1999 opening that the research used. Nothing from that study is bundled.
 - Advanced Micro Devices, for FidelityFX Super Resolution 1.0.
 - Apple, onnx-community and the Depth Anything V2 authors, for the Core ML and ONNX depth models.
+- Alexander Veicht, Paul-Edouard Sarlin, Philipp Lindenberger and Marc Pollefeys (ETH Zurich), for GeoCalib.

@@ -18,6 +18,8 @@ Python; a picture with no cache entry is drawn by the older vanishing-point and 
 
 import contextlib
 import hashlib
+import json
+import math
 import os
 import threading
 from collections import OrderedDict
@@ -25,7 +27,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from digital_rain import osapi, resources
+from digital_rain import osapi, resources, view_angle
 
 # Label codes, as written to the label texture (see FRONT .. CEILING and CODE_STEP).
 FRONT, WALL_LEFT, WALL_RIGHT, FLOOR, CEILING = range(5)
@@ -170,6 +172,73 @@ def _store(path, disparity):
         raise
 
 
+def _view_name(path):
+    """Cache file name of a picture's view (view_angle), beside its disparity map."""
+    return _cache_name(path)[: -len(".npz")] + ".view.json"
+
+
+def _load_view(path):
+    """The cached view of a picture (view_angle.view_from_fit), or None."""
+    name = _view_name(path)
+    for folder in cache_dirs():
+        candidate = os.path.join(folder, name)
+        try:
+            with open(candidate, encoding="utf-8") as fh:
+                view = json.load(fh)
+        except OSError, ValueError:
+            continue
+        if isinstance(view, dict) and all(
+            isinstance(view.get(k), (int, float)) for k in ("point_y", "vfov", "pitch_unc")
+        ):
+            return view
+    return None
+
+
+def _store_view(path, view):
+    os.makedirs(cache_dir(), exist_ok=True)
+    target = os.path.join(cache_dir(), _view_name(path))
+    temp = "%s.%d.%d.tmp" % (target, os.getpid(), threading.get_ident())
+    try:
+        with open(temp, "w", encoding="utf-8") as fh:
+            json.dump(view, fh)
+        os.replace(temp, target)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.remove(temp)
+        raise
+
+
+# apply_view: GeoCalib's view replaces the vanishing point's height when its pitch is known to
+# within VIEW_TRUST degrees (one standard deviation). In a trial on 36 pictures, scenes with a
+# real ground or eye level came in under about 5 degrees and abstract, painted or close-up
+# pictures over it. A lens narrower than NARROW_LENS degrees (vertical field of view) makes lines
+# barely converge: an isometric or long-lens view has no vanishing point to fan toward.
+VIEW_TRUST = 5.0
+NARROW_LENS = 12.0
+
+
+def apply_view(detected, view, centre_x=0.5):
+    """`detected` with its vanishing point moved to the height the camera's view gives. `view` is
+    view_angle.view_from_fit (None: unchanged). The point stays where the plane meeting lines fixed
+    it across; a point only guessed goes to the picture's centre column (`centre_x` in the label
+    map, which padding may shift), where a level camera's straight-ahead point lies. The roll is
+    not used (the fans stay level). A narrow lens, or a point further off the frame than
+    VP_MARGIN, leaves no vanishing point, so nothing fans."""
+    if view is None or detected.vanishing is None:
+        return detected
+    if view["vfov"] < NARROW_LENS:
+        return detected._replace(vanishing=None)
+    if not view["pitch_unc"] <= VIEW_TRUST:
+        return detected
+    y = float(view["point_y"])
+    if not -VP_MARGIN <= y <= 1.0 + VP_MARGIN or not math.isfinite(y):
+        return detected._replace(vanishing=None)
+    x, _y, confidence = detected.vanishing
+    if confidence <= ESTIMATE_CONFIDENCE:
+        x = centre_x
+    return detected._replace(vanishing=(float(x), y, float(confidence)))
+
+
 def model_path():
     """The ONNX model file, or None: DIGITALRAIN_DEPTH_MODEL, else the copy in assets/models,
     else the cache directory."""
@@ -256,7 +325,8 @@ def lookup(path, pad=None):
         info = os.stat(path)
     except OSError:
         return None
-    key = (os.path.abspath(path), info.st_size, info.st_mtime_ns, pad)
+    view = _load_view(path)
+    key = (os.path.abspath(path), info.st_size, info.st_mtime_ns, pad, view is not None)
     with _lookups_lock:
         if key in _lookups:
             _lookups.move_to_end(key)
@@ -264,7 +334,14 @@ def lookup(path, pad=None):
     disparity = _load_cached(path)
     if disparity is None:
         return None
-    found = detect_stable(disparity if pad is None else pad(disparity, 0.0))
+    centre_x = 0.5
+    if pad is not None:
+        # where the picture's centre column lands in the widened map
+        cols = np.flatnonzero(pad(np.ones((1, disparity.shape[1]), np.float32), 0.0)[0])
+        width = pad(disparity[:1], 0.0).shape[1]
+        centre_x = (cols[0] + cols[-1] + 1) / 2.0 / width
+        disparity = pad(disparity, 0.0)
+    found = apply_view(detect_stable(disparity), view, centre_x)
     with _lookups_lock:
         _lookups[key] = found
         while len(_lookups) > _LOOKUP_KEEP:
@@ -327,20 +404,32 @@ def _estimate(rgb, backend):
 
 
 def fill_cache(path, load_rgb):
-    """Run the depth network for one picture and cache its disparity map. True when it is cached.
+    """Run the depth network for one picture and cache its disparity map, and the view network
+    (view_angle) and its view. True when the disparity map is cached.
     Slow (the first Core ML call several seconds, then about 50 ms; ONNX about half a second):
     call it from a background thread only. False without a backend."""
-    if _cached_file(path):
+    have_depth = _cached_file(path) is not None
+    view_backend = None if _load_view(path) is not None else view_angle.backend()
+    if have_depth and view_backend is None:
         return True
-    backend = _backend()
-    if backend is None:
-        return False
-    try:
-        rgb = load_rgb(path, 1024)
-        disparity = _estimate(rgb, backend)
-        _store(path, disparity)
-    except ImportError, OSError:  # no runtime, a failed model, or a read-only or sandboxed folder
-        return False
+    rgb = None
+    if not have_depth:
+        backend = _backend()
+        if backend is None:
+            return False
+        try:
+            rgb = load_rgb(path, 1024)
+            _store(path, _estimate(rgb, backend))
+        except ImportError, OSError:  # no runtime, a failed model, a read-only or sandboxed folder
+            return False
+    if view_backend is not None:
+        # the camera's view (view_angle): without it the planes alone place the vanishing point
+        try:
+            if rgb is None:
+                rgb = load_rgb(path, 1024)
+            _store_view(path, view_angle.estimate(rgb, view_backend))
+        except ImportError, OSError, ValueError, np.linalg.LinAlgError:
+            pass
     return True
 
 
