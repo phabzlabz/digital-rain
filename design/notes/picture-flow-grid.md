@@ -1,0 +1,249 @@
+# Rain direction on objects: research (8 Dec 2026)
+
+Research and tuning log for the flow grid (`digital_rain/flow_field.py`), the In the rain grid
+by default (`DIGITALRAIN_IMAGE_GRID_FLOW=0` turns it off). The contact sheets and scripts it names
+lived in the local, untracked `build/rain-direction/` and are not part of the repo.
+
+## Why "in the rain" looks wrong on non-box pictures
+
+Grid mode knows five labels per pixel (front, left wall, right wall, floor, ceiling) and one
+vanishing point for the whole picture (`surfaces.detect`, `fan_regions`; `img_persp` in
+`scene.frag`). Walls and floors fan toward that point; everything else is "front" and gets
+upright screen columns. A mountain, a car, a face or a ship is not a box: its surfaces face many
+ways, so it either goes flat (front) or gets forced into a wall/floor label that fans toward a
+point it has nothing to do with. GeoCalib fixed where the point is; it cannot fix the fact that
+there is only one.
+
+## What would fix it
+
+Give every pixel its own direction, from its own surface orientation, and lay the glyph streams
+along that direction field.
+
+1. Surface normals per pixel.
+2. A direction per pixel from the normal:
+   - steep surfaces (cliff, car door, wall): the fall line, gravity projected onto the surface,
+     which is where real rain runs. Gravity comes from GeoCalib, which we already run.
+   - near-flat surfaces (floor, bonnet seen level, snowfield): no fall line; keep today's rays to
+     the vanishing point, blended in by steepness.
+   - camera not trustworthy (top-down, steep, no real camera): run "off" the surface, the screen
+     direction of the normal's tilt (roof outward to the silhouette).
+3. A parametrisation of that field: per pixel (u, v), v along the stream, u the stream index,
+   cut at depth and normal breaks (ridges, the car's edge). Glyph cells then follow each facet
+   and the streams break at ridges, like a texture wrapped on a mesh.
+
+## Prototype (depth we already ship)
+
+`build/rain-direction/fall.py` derives normals from the cached Depth Anything V2 map (256 px),
+unprojects with GeoCalib's lens and takes the fall line. Sheets in `build/rain-direction/`
+(streaks over the picture, normal map on the right; yellow steep, green sloped, blue flat).
+
+- Mountain: the peak's flanks splay down each side, the left cliff runs straight down. The
+  snowfield (flat) is noisy, as expected: that is where the vanishing-point rays take over.
+- Top-down car: the normal map is clean (roof, bonnet, screens, sides all distinct), but
+  GeoCalib reads a level camera, so the fall line is just "down the screen". The normal-tilt
+  fallback would make rain run off the roof to the sides. Shows normals are usable even when the
+  camera is not.
+- Sky needs masking (sky_mask already exists).
+
+So the shipped depth map is probably good enough to start; no new network needed for a first cut.
+
+## Normal networks, if depth-derived normals are too soft
+
+| Model | Size | Licence | Notes |
+|---|---|---|---|
+| Depth Anything V2 Small (shipped) | already in | Apache-2.0 | normals from depth: free, soft at edges, unknown depth shift bends them |
+| MoGe-2 ViT-S normal | 35M params | code MIT; ViT-S weights licence not stated upstream | outputs normals directly; official ONNX; third-party Core ML conversion exists |
+| Metric3D v2 ViT-S | small | BSD-2-Clause | depth and normals, official ONNX |
+| DSINE | larger | custom Imperial College licence | best-known normal model, licence rules it out |
+
+## Rendering approach
+
+The shader already has a branch that reads per-picture (row, column, cell size) tables: the
+depth field (`u_imgf0/1`, `img_glyphs`), and it draws warped cells from `g` via `floor`/`dFdx`.
+The new field fits the same slot: a per-picture texture of (u, v, cell size, flags) built in
+numpy and cached next to the depth map. Building it:
+
+- direction field from normals and gravity (above), smoothed;
+- stream function by a least-squares Poisson solve on the 256 px grid (u perpendicular to the
+  field), with cuts at depth/normal discontinuities; v by integrating along the field;
+- cell size from depth, as the depth field does now.
+
+Known techniques this borrows from (non-photorealistic rendering): evenly spaced streamlines
+(Jobard and Lefer 1997), hatching along surface directions (Hertzmann and Zorin 2000), stripe
+patterns on surfaces (Knoppel et al. 2015), edge tangent flow (Kang et al. 2007).
+
+Cost: offline per picture, cached, likely well under a second in numpy at 256 px. Shader cost
+about the same as the depth field branch.
+
+## Risks
+
+- Streams converge and diverge along curved fields: spacing varies. Stripe-style
+  parametrisation evens it out; plain streamlines do not.
+- Noise on flat or textureless areas: blend to vanishing-point rays or upright columns by
+  steepness and normal confidence.
+- Wrong camera (top-down): handled by the normal-tilt fallback, gated on the existing top-down
+  check and the GeoCalib gates.
+- Patterns and posters (no real camera): keep today's behaviour.
+
+## Suggested order
+
+1. Direction-field sheets for all 204 pictures from the shipped depth (no shader work). Owner
+   eyeballs whether the directions are right.
+2. Parametrisation and a shader branch behind a setting; renders of about ten pictures
+   (mountain, cars, faces, street, ship) against today.
+3. Only if 1 shows soft or wrong normals: trial MoGe-2 ViT-S normal or Metric3D v2-S.
+
+## Ten random pictures (8 Dec), fall line from shipped depth
+
+Sheets `build/rain-direction/random-1.png` and `random-2.png` (picks 3, 8, 52, 71, 109, 118,
+123, 125, 146, 147, seed 10). Sky masking works.
+
+Right: upright figures run straight down; rounded tops (helmet, peaks, rocks under the moon,
+icebergs, car body) splay down each side, which is the multi-direction look wanted. Normal maps
+are clean enough to tell objects and facets apart on nearly every picture.
+
+Wrong, by cause:
+- Flat ground and water (icebergs, road): fall line undefined, streaks point anywhere. Needs the
+  vanishing-point rays there, as planned.
+- Zigzag on busy surfaces (city blocks, figures' lower halves): the field changes faster than a
+  stream can follow. Needs smoothing over a larger area, edge-aware so ridges still break.
+- Steep or top-down camera (city blocks): gravity wrong, so directions wrong. Needs the
+  normal-tilt fallback, gated like the vanishing point.
+- No real camera (text poster): invented structure. Keep today's behaviour (pattern gate).
+- Blurred backdrops (behind the helmet): get streaks they should not. Use the existing subject
+  and open-background masks.
+
+## Round 2: the five fixes on the same ten (8 Dec)
+
+Sheets `build/rain-direction/fixed-1.png`, `fixed-2.png` (same ten), `fixed-3.png` (city and
+cape again, plus the top-down cars 179 and 19). Script `fall2.py`.
+
+- Flat to vanishing-point rays: works. Iceberg water and the road now converge cleanly on the
+  horizon; objects on them keep their own directions.
+- Edge-aware smoothing: works. Peaks (rocks under the moon), helmet and icebergs read as clean
+  facets; streams still break at silhouettes.
+- Run-off for top-down: works. Both top-down cars: roof flat, streams run off over the sides,
+  bonnet and boot forward.
+- Run-off for narrow lens (isometric city, cape): wrong, radial starbursts. Narrow lens keeps
+  the fall line; run-off only for steep and top-down.
+- Backdrops: partly. Plain studio backdrops and some blur go; light beams in a night sky and
+  the far half of busy scenes still get streaks.
+- Text poster (109): not caught. GeoCalib calls it "unsure" with high structure, so the pattern
+  gate never fires; needs its own check.
+- Still busy: dense scenes (neon group, city, cape) have many small facets; at stream scale they
+  may read as noise. Only a render will tell.
+
+## Round 3: real renders (8 Dec), prototype branch rain-flow-prototype
+
+Worktree `.claude/worktrees/rain-flow`, uncommitted. `digital_rain/flow_field.py` builds the
+direction field and a stream grid (V along, U across, least squares, cut at depth breaks); the
+field texture carries it (FieldInfo mode 3), and scene.frag's grid perspective pass draws cells
+and rain lanes on it (img_flow). Switch: DIGITALRAIN_IMAGE_GRID_FLOW=1. About 0.2 s per picture.
+
+Sheets in `build/rain-direction/`: `flow-render-1/2.png` (today left, flow right, 12 pictures),
+`flow-gate-1/2.png` (today, flow, flow with squashed cells handed back to today's grid).
+
+- Clear wins: rocks under the moon (each rock wrapped, streams down every flank), neon figures,
+  the cape, the mountain, the Death Star (wraps the sphere). This is the look asked for.
+- Smearing: where streams fan out over a dome or swirl (car roof, helmet, X-wings, city block)
+  the grid squashes cells into slivers and glyphs smear into a liquid marbling. Plain least
+  squares cannot space streams evenly when the field diverges.
+- Backdrops: the plain studio backdrop round the car and a nebula sky get flow streams; the open
+  mask needs widening for flow.
+- The gate (hand squashed cells back to today's grid) removes the smear but leaves a patchwork,
+  and those patches come out much brighter than today. Not the answer as built.
+
+Next options, best first:
+1. Even stream spacing: a stripe-pattern style grid (streams added or dropped where the field
+   fans out) instead of one global U. Most work; the real fix.
+2. Locally rotated grid: square cells turned to the local direction, no global U; seams where the
+   direction turns, but glyphs never smear.
+3. Keep the global grid but smooth the field harder on curved objects (fewer, broader facets).
+
+## Round 4: fallback brightness fixed (8 Dec)
+
+The bright patchwork was a shader bug: on flow pictures the flat passes skipped the depth-class
+check, so all three drew every handed-back cell. Fixed in scene.frag; mean render brightness
+0.100 against today's 0.100 (was 0.156). Sheets `flow-gate-fixed-1/2.png` (today, flow, flow with
+fallback). Right column now: the rocks and mountain keep their flow; the car, X-wings, helmet and
+most of the cape fall back to today, with no smear and only faint seams.
+
+## Round 5: even stream spacing (8 Dec)
+
+flow_field.level: where the grid's columns or rows come out too narrow or too wide, they are
+rescaled by powers of two (every second stream dropped, or each split in two), levels smoothed so
+no band is a speck. V is now solved across the streams U actually got, so rows meet them square.
+Share of the non-sky picture the flow grid keeps (the rest falls back to today's grid): 64 to 84%
+on the test pictures, up from 24 to 43% with the gate alone (skew was the main loss).
+
+Sheets `flow-even-1/2.png` (today, flow with fallback, even spacing). Brightness unchanged (mean
+0.100). The car roof, helmet dome, city tower, cape and X-wing planet now keep curved streams with
+no marbling. Left: faint seams where streams split; rings on the car's right side at level edges;
+plain backdrops and some skies (car backdrop, 146 sky) still get streams.
+
+## Round 6: flat ground and backdrops back to today (8 Dec)
+
+The flow grid now also hands back near-flat surfaces (steepness under 0.4: ground, water, a roof
+seen level) and plain far backdrops (disparity under 0.35, little texture); the shader draws
+those exactly as today, floor fans included. Stream levels smoothed wider (LEVEL_BLUR 4) for
+fewer split seams. Sheets `flow-hand-1/2.png` (today, even spacing, this round). Iceberg water and
+the road are back to today's fans, the car's backdrop to today's columns; objects keep their
+flow. The sky round the lightsaber (146) still gets streams. Brightness unchanged (mean 0.100).
+
+## Round 7: the lightsaber picture's sky (8 Dec)
+
+The streaky areas were not sky the depth network missed: a dark out-of-focus rock in front of the
+lens (read as near, 0.52) and a lit hazy sky with snow (far, texture just over the backdrop
+limit). Depth relief and darkness do not separate them from wanted objects (the dark rocks under
+the moon have less relief than that sky). Added: very far with light texture (disparity under
+0.12, texture under 0.02) and badly out of focus (flow_field.sharpness, fine over coarse detail,
+under 0.09) go back to today's grid. On the test pictures: haze 33% to 4%, blurred top-left rock
+98% to 32%; cost, figures 66% to 58% and cape 44% to 33% coverage. The blurred rock at the bottom
+left (sharpness 0.13, like the helmet's 0.14) is not caught. Sheet `sky146-fixed.png` (before,
+after).
+
+## Round 8: all 204 pictures (8 Dec)
+
+`build/rain-direction/sweep-204/sweep-01..17.png` (each row: original, today, flow) and
+`changes.txt` (mean pixel change per picture, sorted). No render failures; mean brightness 0.105
+both ways. Median change 7.0 (0-255), 8 pictures under 1 (flow hands everything back).
+
+From a look at sheets 1, 6, 12 and 16 (48 pictures):
+- Wins: bodywork of cars (purple car 186, Porsche 185, Mini 181), ship hulls (Star Destroyer 006,
+  Millennium Falcon 132), the mountain 183, waterfall cliff 007, figures (Boba Fett 136, Vader
+  ink 140).
+- Unchanged: night city skylines, bridges, crowds; flat or small structure goes back to today.
+- Invented flow on pictures with no solid surface: the galaxy 002, the planet surface 000, the
+  aerial beach 190. The pattern gate does not catch them (real structure, no real camera).
+- Busy walls: the neon street's left wall 068, the TIE hangar's right wall 135 get wavy streams
+  where today's columns are calmer.
+
+## Round 9: no flow on pictures with no solid surface (8 Dec)
+
+flow_field.tables returns None (today's grid, whole picture) when GeoCalib reads the camera as
+rolled over 20 degrees and under 8% of the picture stands out as subject (surfaces.subject_mask).
+The three no-surface pictures had 0 to 6% subject and roll 29 to 34; the wins had 13% and up,
+except the mountain and waterfall (1 to 2%), whose cameras read level. Across the 204 it catches
+six pictures, all with invented flow: planet 000, galaxy 002, top-down desk 011, solar-system
+graphic 030, aerial dunes 173, aerial beach 190. Each now renders identically to today (mean
+change 0.00). Sheet `nosurface-fixed.png` (today, flow before, flow now). No other picture changes.
+
+## Round 10: busy walls
+
+- 068's sideways wall streams were not ripply normals (neighbouring normals agree, median 0.99). GeoCalib read pitch −20.13°, just past the detector's 20° trust limit, so the whole picture ran in run-off mode and walls streamed along their normal tilt. 32 of 204 pictures sat in that band (pitch 20 to 43°, roll under 10°, not top-down).
+- Fix kept: `camera_trusted` keeps gravity up to FLOW_PITCH 45° when GeoCalib's structure is at least 0.6 (VIEW_PITCH stays strict for the detector's floor). 068 now streams down its walls; 105, 115, 118, 167 and 039 are calmer. 153's background stays busy (it was before too).
+- Tried and dropped: normals from the detector's fitted planes (planarise), also gated on normal coherence. Walls are already coherent, so it changed little and it flattened 006's hull.
+- Tried and dropped: hand back texels whose fall line is within 8 to 16° of today's column. It flattened 125's mountain and 006's hull, the headline cases, and still missed 135's wall, whose wobble exceeds 16°.
+- Still open: 135's right wall streams run vertical (fall line, about 4° median) but wobble and pack tighter than today's columns.
+
+## Round 11: 135's wall
+
+- The busy look was the wall's lower half: streams bowed into S-curves and squashed where they converged. The wall is close to one plane (single-plane rms 0.012 over a 0.19 range), but the depth's broad bends rock the fall line by about 7°. A perfect plane gives 1°.
+- Didn't help enough: snapping near-vertical faces to gravity (the wall reads as leaning 30°); a wider normal blur (worse on 135); blending plane depths (adds slope where the weight changes). Blending the detector's plane normals and smoothing flat patches cut it to about 5°, still bowed.
+- Kept: a flatness measure. Over 8 texels, how much the slope varies against the slope itself. Walls score about 0.3; mountains and hulls 1.2 to 1.9. A face that measures flat and whose fall line is within 14 to 24° of upright keeps today's columns. On flat faces, normals come from the fitted plane, and the squash limit is down from 1.8 to 1.5.
+- Result: 135's right wall and 068's walls draw today's columns. 125's mountain (92% flow), 006's hull (87%) and the car slopes in 181 and 186 keep their flow. 183 loses some lower-left slope.
+
+## Tidy for the pull request
+
+- Unit tests (`tests/test_flow_field.py`) on synthetic maps: camera trust, flatness, mountain flanks running down and outward, an upright wall handed back, run-off from above, the (V, U) grid, distortion, the whole-picture gates, sharpness.
+- The run-off test found a sign error: the normals point into the surface, so run-off sent the rain toward an object's middle. It now runs off to the outline. Stills are unchanged (the streams are the same lines); only the direction the rain travels along them flips.

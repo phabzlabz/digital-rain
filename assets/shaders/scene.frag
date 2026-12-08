@@ -639,6 +639,31 @@ float fan_share(bool useA, vec2 p, vec2 ms) {
     return smoothstep(FAN_FADE.x, FAN_FADE.y, d.y / max(d.x, 1e-3));
 }
 
+// Flow grid (prototype, image_layer FLOW_MODE): the picture's field texture holds V (along the
+// rain's path down each surface), U (across it) and the glyph size, per texel (flow_field.py).
+// Returns false off the grid (open background): the flat passes draw there. g: cell coordinates,
+// pcc: the cell's centre (px), csz: its size (px). Derivatives are taken before any branch.
+bool img_flow(bool uA, vec2 mp, vec2 ms, vec2 base, out vec2 g, out vec2 pcc, out vec2 csz) {
+    vec2 isz = uA ? u_img_size0 : u_img_size1;
+    vec2 ic = img_cover(mp / ms, isz, ms);
+    vec3 F = uA ? texture(u_imgf0, ic).rgb : texture(u_imgf1, ic).rgb;
+    float sr = (isz.x / isz.y) / (ms.x / ms.y);
+    float kpx = sr > 1.0 ? ms.y : ms.y / sr;   // screen px per picture height
+    g = vec2(F.g, F.r) * kpx / base;
+    csz = max(F.b * base, vec2(3.0));
+    vec2 gx = dFdx(g), gy = dFdy(g);
+    float det = gx.x * gy.y - gx.y * gy.x;
+    vec2 dg = floor(g) + 0.5 - g;
+    // screen offset to the cell centre: the inverse of the grid's local Jacobian; at a cut (a seam
+    // between surfaces) the derivatives jump, so fall back to the pixel itself
+    vec2 off = abs(det) > 1e-6 ? vec2(gy.y * dg.x - gy.x * dg.y, -gx.y * dg.x + gx.x * dg.y) / det : vec2(0.0);
+    if (dot(off, off) > dot(csz, csz)) off = vec2(0.0);
+    pcc = mp + off;
+    return F.b > 0.0;
+}
+
+bool img_flow_on(bool uA) { return (uA ? u_img_fv0.z : u_img_fv1.z) > 2.5; }
+
 float g_lw = 1.0;   // layer_color: share of this pass in a floor fan's fade band (fan_share)
 
 vec3 layer_color(int L, vec2 mp, vec2 ms, float dpi, int mi, vec2 csm, int dcl) {
@@ -723,6 +748,22 @@ vec3 layer_color(int L, vec2 mp, vec2 ms, float dpi, int mi, vec2 csm, int dcl) 
         vec2 rp0 = image_reveal_a(clamp(mp, vec2(0.0), ms - 1.0), ms, dpi, mi, pa);
         if (rp0.x + rp0.y == 0.0) return vec3(0.0);
         bool uA = rp0.x > 0.0;
+        bool flowed = false;
+        vec2 g, csz;
+        if (img_flow_on(uA)) {
+            bool on = img_flow(uA, mp, ms, cell0 * u_img_gs1, g, pcc, csz);
+            if (on && (pcc.x < 0.0 || pcc.y < 0.0 || pcc.x >= ms.x || pcc.y >= ms.y)) return vec3(0.0);
+            flowed = on;
+        }
+        if (flowed) {
+            g_pkind = 0;
+            g_radial = false;
+            cr = floor(g);
+            f = g - cr;
+            cr += vec2(16384.0, 1024.0);   // keep lanes and rows positive
+            cell = csz;
+            rows = 2048.0;
+        } else {
         vec3 ivp = uA ? u_img_vp0 : u_img_vp1;
         if (ivp.z < 0.5 || u_img_persp.x <= 0.0) return vec3(0.0);
         g_radial = ivp.z > 1.5;
@@ -743,6 +784,7 @@ vec3 layer_color(int L, vec2 mp, vec2 ms, float dpi, int mi, vec2 csm, int dcl) 
         cr += vec2(4096.0 + 2048.0 * float(preg_), 128.0);   // rows run both ways from the vanishing point, keep them positive
         cell = csz;
         rows = 256.0;
+        }
     } else {
         if (q.x < 0.0 || q.x >= cols * cell.x || q.y >= rows * cell.y) return vec3(0.0);
         cr = floor(q / cell);
@@ -794,6 +836,12 @@ vec3 layer_color(int L, vec2 mp, vec2 ms, float dpi, int mi, vec2 csm, int dcl) 
             bool useA = pr.x > 0.0;
             vec2 cc = pcc0;
             uint pseed = uint(L * 64 + mi * 8 + 5);
+            if (fine && dcl >= 0 && dcl != 3 && img_flow_on(useA)) {
+                // a flow grid draws its own cells; what it hands back (flat ground, backdrops,
+                // squashed cells) is drawn as today, by the passes below
+                vec2 fg, fpc, fcs;
+                if (img_flow(useA, cc, ms, cell0 * u_img_gs1, fg, fpc, fcs)) return vec3(0.0);
+            }
             if (fine && dcl >= 0 && dcl != 3) {
                 // pictures with a confident vanishing point are drawn by the perspective pass
                 // (frontal parts of a detected picture are the flat passes' own)
