@@ -36,6 +36,12 @@ CODE_STEP = 50  # label texture value = kind * CODE_STEP; 255 means "no detectio
 NO_DETECTION = 255
 
 DISPARITY_SIZE = 256  # long side of the cached disparity map and of the label map
+# long side of the fine disparity map the flow grid is laid on (flow_field.tables `fine`), from
+# crops of the picture (read at FINE_READ on its long side) in the network's own shape, each
+# overlapping the next by FINE_OVERLAP of its width
+FINE_SIZE = 1024
+FINE_READ = 2048
+FINE_OVERLAP = 0.3
 NETWORK_THREADS = 1
 MODEL_SIZE = 518  # the network's square input
 PLANE_GRID = 96  # planes are found on this many points across and down
@@ -102,6 +108,8 @@ class Detected(NamedTuple):
     # the ceiling labels fit one plane in the network's own depth (see _one_plane); worked out in
     # detect(), before the open background is taken out of the depth
     flat_ceiling: bool = True
+    # the disparity at FINE_SIZE (see fine_disparity), padded like depth; None in older caches
+    fine: np.ndarray | None = None
 
 
 def cache_dir():
@@ -120,8 +128,9 @@ def cache_dirs():
     return [cache_dir()] + ([legacy] if legacy != cache_dir() else [])
 
 
-# bumped when the cached maps change meaning: 2 = from the upright picture (EXIF orientation)
-CACHE_VERSION = "2"
+# bumped when the cached maps change meaning: 2 = from the upright picture (EXIF orientation),
+# 3 = with the fine map
+CACHE_VERSION = "3"
 
 
 def _cache_name(path):
@@ -158,13 +167,27 @@ def _load_cached(path):
         return None
 
 
-def _store(path, disparity):
+def _load_fine(path):
+    found = _cached_file(path)
+    if found is None:
+        return None
+    try:
+        with np.load(found) as data:
+            return data["fine"].astype(np.float32) if "fine" in data.files else None
+    except OSError, ValueError, KeyError:
+        return None
+
+
+def _store(path, disparity, fine=None):
     os.makedirs(cache_dir(), exist_ok=True)
     target = cache_path(path)
     # unique per process and thread: several views write the same picture at once
     temp = "%s.%d.%d.tmp.npz" % (target, os.getpid(), threading.get_ident())
     try:
-        np.savez(temp, disparity=disparity.astype(np.float16))
+        maps = {"disparity": disparity.astype(np.float16)}
+        if fine is not None:
+            maps["fine"] = fine.astype(np.float16)
+        np.savez(temp, **maps)
         os.replace(temp, target)
     except BaseException:
         with contextlib.suppress(OSError):
@@ -340,13 +363,18 @@ def _get_session(model):
         return _session
 
 
-def estimate_disparity(rgb, model):
-    """Relative disparity (larger is nearer) of an RGB uint8 picture, at DISPARITY_SIZE on the
-    long side. Needs onnxruntime; raises ImportError without it."""
+def _onnx_predict(rgb, model):
+    """The network's own output for an RGB uint8 picture, squashed into its square input."""
     session = _get_session(model)
     x = resize(rgb.astype(np.float32) / 255.0, MODEL_SIZE, MODEL_SIZE)
     x = ((x - MEAN) / STD).transpose(2, 0, 1)[None].astype(np.float32)
-    out = session.run(None, {session.get_inputs()[0].name: x})[0][0]
+    return session.run(None, {session.get_inputs()[0].name: x})[0][0]
+
+
+def estimate_disparity(rgb, model):
+    """Relative disparity (larger is nearer) of an RGB uint8 picture, at DISPARITY_SIZE on the
+    long side. Needs onnxruntime; raises ImportError without it."""
+    out = _onnx_predict(rgb, model)
     height, width = rgb.shape[:2]
     scale = DISPARITY_SIZE / max(height, width)
     return resize(out, max(8, round(height * scale)), max(8, round(width * scale)))
@@ -387,6 +415,9 @@ def lookup(path, pad=None):
         centre_x = (cols[0] + cols[-1] + 1) / 2.0 / width
         disparity = pad(disparity, 0.0)
     found = apply_view(detect_stable(disparity), view, centre_x)
+    fine = _load_fine(path)
+    if fine is not None:
+        found = found._replace(fine=pad(fine, 0.0) if pad is not None else fine)
     if looking_down and found.vanishing is not None:
         found = found._replace(vanishing=None)
     with _lookups_lock:
@@ -439,15 +470,87 @@ def _backend():
     return None
 
 
+def _spans(length, tile):
+    """Starts of tiles of `tile` covering 0..length, each overlapping the next by FINE_OVERLAP."""
+    if tile >= length:
+        return [0]
+    n = math.ceil((length - tile * FINE_OVERLAP) / (tile * (1.0 - FINE_OVERLAP)))
+    return [round(x) for x in np.linspace(0, length - tile, max(2, n))]
+
+
+def _feather(n, before, after, ramp):
+    """1-D tile weight: rising over `ramp` texels where another tile lies before, falling after."""
+    w = np.ones(n, np.float32)
+    ramp = max(1, min(ramp, n // 2))
+    edge = (np.arange(ramp, dtype=np.float32) + 0.5) / ramp
+    if before:
+        w[:ramp] = np.minimum(w[:ramp], edge)
+    if after:
+        w[-ramp:] = np.minimum(w[-ramp:], edge[::-1])
+    return w
+
+
+def fine_disparity(rgb, predict, model_size, coarse):
+    """Disparity at FINE_SIZE on the long side: the network run on crops of the picture in its own
+    shape (`model_size` width, height), so it is never squashed and sees more of the picture's
+    detail, each crop's map fitted (scale and offset) to `coarse` (the whole picture's map) and
+    feathered into the next. Its broad shape is the whole picture's, which the planes and labels
+    were fitted to; the crops bring the detail finer than that map."""
+    height, width = rgb.shape[:2]
+    scale = FINE_SIZE / max(height, width)
+    fh, fw = max(8, round(height * scale)), max(8, round(width * scale))
+    whole = resize(np.asarray(coarse, np.float32), fh, fw)
+    aspect = model_size[0] / model_size[1]
+    tw, th = min(width, round(height * aspect)), min(height, round(width / aspect))
+    if width / height >= aspect:
+        th = height
+    else:
+        tw = width
+    xs, ys = _spans(width, tw), _spans(height, th)
+    total = np.zeros((fh, fw), np.float32)
+    weight = np.zeros((fh, fw), np.float32)
+    for y0 in ys:
+        for x0 in xs:
+            out = np.asarray(predict(rgb[y0 : y0 + th, x0 : x0 + tw]), np.float32)
+            fx0, fx1 = round(x0 * scale), min(fw, round((x0 + tw) * scale))
+            fy0, fy1 = round(y0 * scale), min(fh, round((y0 + th) * scale))
+            tile = resize(out, fy1 - fy0, fx1 - fx0)
+            ref = whole[fy0:fy1, fx0:fx1]
+            a, b = np.linalg.lstsq(
+                np.stack([tile.ravel(), np.ones(tile.size, np.float32)], 1), ref.ravel(), rcond=None
+            )[0]
+            ramp = round(FINE_OVERLAP * (fx1 - fx0 if len(xs) > 1 else fy1 - fy0))
+            w = (
+                _feather(fy1 - fy0, y0 > 0, y0 + th < height, ramp)[:, None]
+                * _feather(fx1 - fx0, x0 > 0, x0 + tw < width, ramp)[None, :]
+            )
+            total[fy0:fy1, fx0:fx1] += (a * tile + b) * w
+            weight[fy0:fy1, fx0:fx1] += w
+    tiled = total / np.maximum(weight, 1e-6)
+    # the broad shape from the whole picture's map and the detail above it from the crops, split by
+    # one blur so no detail is counted twice
+    broad = 2.0 * fw / np.asarray(coarse).shape[1]
+    return (_blur2(whole, broad) + tiled - _blur2(tiled, broad)).astype(np.float32)
+
+
 def _estimate(rgb, backend):
+    """(disparity at DISPARITY_SIZE, disparity at FINE_SIZE) of an RGB uint8 picture."""
+    height, width = rgb.shape[:2]
     if backend == "coreml":
         from digital_rain.mac import depth_coreml
 
-        out = depth_coreml.predict(rgb)
-        height, width = rgb.shape[:2]
+        predict, model_size = depth_coreml.predict, depth_coreml.INPUT_SIZE
         scale = DISPARITY_SIZE / max(height, width)
-        return resize(out, max(8, round(height * scale)), max(8, round(width * scale)))
-    return estimate_disparity(rgb, model_path())
+        coarse = resize(predict(rgb), max(8, round(height * scale)), max(8, round(width * scale)))
+    else:
+        model = model_path()
+
+        def predict(part):
+            return _onnx_predict(part, model)
+
+        model_size = (MODEL_SIZE, MODEL_SIZE)
+        coarse = estimate_disparity(rgb, model)
+    return coarse, fine_disparity(rgb, predict, model_size, coarse)
 
 
 def fill_cache(path, load_rgb):
@@ -465,8 +568,9 @@ def fill_cache(path, load_rgb):
         if backend is None:
             return False
         try:
-            rgb = load_rgb(path, 1024)
-            _store(path, _estimate(rgb, backend))
+            rgb = load_rgb(path, FINE_READ)
+            _store(path, *_estimate(rgb, backend))
+            rgb = None  # the view network reads the picture at 1024, as before
         except ImportError, OSError:  # no runtime, a failed model, a read-only or sandboxed folder
             return False
     if view_backend is not None:

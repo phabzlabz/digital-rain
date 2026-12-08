@@ -1471,6 +1471,7 @@ def analyse(path, max_size, detail, cell_px, detect=False):
                     surfaces.resize(np.clip(lum, 0.0, 1.0), fh, fw),
                     flow_field.sharpness(np.clip(lum, 0.0, 1.0), (fh, fw)),
                     found.planes,
+                    found.fine,
                 )
             except Exception as exc:
                 osapi.log("image layer: no flow grid for %s (%s)" % (os.path.basename(path), exc))
