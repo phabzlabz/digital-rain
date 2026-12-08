@@ -236,6 +236,9 @@ def _store_view(path, view):
 # real ground or eye level came in under about 5 degrees and abstract, painted or close-up
 # pictures over it. A lens narrower than NARROW_LENS degrees (vertical field of view) makes lines
 # barely converge: an isometric or long-lens view has no vanishing point to fan toward.
+# 18 rather than 12: dense cities seen from high up with a long lens (14.5 degrees) fitted one
+# floor plane over every building, and the fan raked rays across them; the 30 matrix-rain
+# pictures run 12.3 to 15.2 and then 23 up, so nothing real sits near the line.
 # A sweep of 204 wallpapers found GeoCalib confident but wrong on three kinds of picture with no
 # real camera, which keep the planes' point: all-over repeating patterns (view_angle.structure
 # under PATTERN_STRUCTURE; the two doodle wallpapers scored 0.04 and 0.08, real scenes 0.41 and
@@ -243,7 +246,7 @@ def _store_view(path, view):
 # VIEW_PITCH or roll beyond VIEW_ROLL degrees; level real scenes stayed within 10 and 8). A point
 # off the frame is held within VIEW_CLAMP picture heights of it, so fans stay off the vertical.
 VIEW_TRUST = 5.0
-NARROW_LENS = 12.0
+NARROW_LENS = 18.0
 PATTERN_STRUCTURE = 0.2
 VIEW_PITCH = 20.0
 VIEW_ROLL = 10.0
