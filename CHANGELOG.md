@@ -4,6 +4,10 @@ Notable changes to Digital Rain. Versions follow [semantic versioning](https://s
 
 ## Unreleased
 
+### Added
+
+- Grid pictures (the rain mode), opt-in with `DIGITALRAIN_IMAGE_GRID_FLOW=1`: glyph streams run down each surface of the picture the way rain would, so a mountain's flanks, a car's bonnet or a ship's hull each get their own direction instead of one for the whole picture. Directions come from the depth map's surface slopes and the camera's tilt (GeoCalib). From straight above, rain runs off an object to its outline. Streams stay evenly spaced, splitting as they fan out. Flat ground, upright walls, plain or hazy backdrops, out-of-focus areas and places where the streams would squash keep the usual grid. So do pictures with no solid surface to follow (a galaxy, a flat graphic).
+
 ### Changed
 
 - Grid pictures (the rain mode): the height of the vanishing point now comes from the camera's tilt and lens, read from the picture by GeoCalib's network, instead of being guessed from the depth planes. Fans stay level (the camera's roll is ignored). When the network is unsure (pitch uncertainty above 5 degrees, as on drawings and abstract art) the old placement is kept. A very narrow lens (under 12 degrees, such as an isometric city view) has no single vanishing point, so those pictures draw no fans. Pictures with no real camera keep the old placement too: all-over repeating patterns (doodle wallpapers) and close-ups or posters that read as a camera tilted more than 10 degrees or pitched more than 20. A picture looking straight down at flat ground (a car from above) draws no fans: the depth map stops getting nearer toward the bottom. A point above or below the frame is held within a third of the picture height of it. The view is cached beside the depth map, so each picture is read once.

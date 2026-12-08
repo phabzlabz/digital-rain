@@ -162,6 +162,7 @@ These are for development and diagnosis. None changes a normal install.
 | `DIGITALRAIN_IMAGE_SYNC=1` | Prepares background pictures inline instead of on a worker thread, so frames do not depend on timing. The frame renderer for the checks sets it by default. |
 | `DIGITALRAIN_IMAGE_DIR` | Picture folder used when `image_dir` is blank. |
 | `DIGITALRAIN_IMAGE_PERIOD`, `DIGITALRAIN_IMAGE_DETAIL` | Override `image_period` and the picture detail. |
+| `DIGITALRAIN_IMAGE_GRID_FLOW=1` | Grid pictures (the rain mode): glyph streams run down each surface of the picture the way rain would (mountain flanks, a car bonnet), instead of straight down or toward one vanishing point. Flat ground, upright walls, open background and pictures with no solid surface keep the usual grid. Off by default. |
 | `DIGITALRAIN_IMAGE_<NAME>` | Every tuning field of the picture layer (`ImageTuning` in `digital_rain/image_layer.py`) can be overridden this way, for example `DIGITALRAIN_IMAGE_BLACK` and `DIGITALRAIN_IMAGE_EDGE`. |
 | `DIGITALRAIN_DEPTH_MODEL` | Path to an ONNX depth model instead of the bundled `assets/models/depth_anything_v2_small_q.onnx`. The Windows build runs it on a background thread and caches each picture's depth map. |
 | `DIGITALRAIN_SURFACE_CACHE` | Folder for the cached surface and depth maps of pictures. Default is a `surfaces` folder inside the settings folder. |

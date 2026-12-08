@@ -27,7 +27,7 @@ import moderngl
 import numpy as np
 import pygame
 
-from digital_rain import osapi, resources, surfaces
+from digital_rain import flow_field, osapi, resources, surfaces
 
 IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
 # Limits of the walk through subfolders (image_subfolders): the listing runs before the first
@@ -291,6 +291,9 @@ class ImageTuning:
     # Depth field: on (0 gives the older grids), glyph size (rain cells) near the viewer, far
     # away and with no perspective found, structure scale per height above the horizon, and
     # the depth below the horizon over which standing structures fade out.
+    # Flow grid (grid mode, opt-in): glyph streams run down each surface the way rain would
+    # (flow_field.py); 0 keeps today's grid.
+    grid_flow: float = 0.0
     field_on: float = 1.0
     field_near: float = 0.7
     field_far: float = 0.18
@@ -1371,6 +1374,9 @@ def _detect_surfaces(path, pad=False):
         return None
 
 
+FLOW_MODE = 3.0  # FieldInfo.mode of a flow grid (scene.frag img_flow)
+
+
 def analyse(path, max_size, detail, cell_px, detect=False):
     """Decode and analyse one picture on the CPU. The texture packs luminance (R), open
     background (G), surface tone (B) and dark open background (A). With `detect` (grid mode) the
@@ -1398,6 +1404,7 @@ def analyse(path, max_size, detail, cell_px, detect=False):
         glyph_size, vanishing.x if mode == 2 else 0.5, horizon_y, width / height
     )
     labels = NO_LABELS
+    flow = None
     found = _detect_surfaces(path, pad=True) if detect else None
     if found is not None:
         h, w = found.labels.shape
@@ -1430,6 +1437,20 @@ def analyse(path, max_size, detail, cell_px, detect=False):
         open_area = surfaces.grow_open(open_area, surfaces.resize(np.clip(lum, 0.0, 1.0), h, w))
         # open area is at infinity whatever the depth network made of it (it reads black space as
         # ground)
+        if tune.grid_flow > 0.0:
+            try:
+                fh, fw = found.depth.shape
+                flow = flow_field.tables(
+                    found.depth,
+                    open_area,
+                    surfaces._load_view(path),
+                    found.vanishing,
+                    surfaces.resize(np.clip(lum, 0.0, 1.0), fh, fw),
+                    flow_field.sharpness(np.clip(lum, 0.0, 1.0), (fh, fw)),
+                    found.planes,
+                )
+            except Exception as exc:
+                osapi.log("image layer: no flow grid for %s (%s)" % (os.path.basename(path), exc))
         found = found._replace(depth=found.depth * (1.0 - open_area))
         if near is not None:
             near = near * (1.0 - open_area)
@@ -1490,6 +1511,15 @@ def analyse(path, max_size, detail, cell_px, detect=False):
         tables.tobytes(),
         FieldInfo(v_min, v_max, float(mode), float(glyph_size.min())),
     )
+    if flow is not None:
+        # flow grid: the field texture carries (V, U, size) per texel; mode 3 tells the shader
+        flow_tab, (fv_min, fv_max) = flow
+        field = PreparedField(
+            flow_tab.shape[1],
+            flow_tab.shape[0],
+            flow_tab.tobytes(),
+            FieldInfo(fv_min, fv_max, FLOW_MODE, float(flow_tab[..., 2].max())),
+        )
     return PreparedImage(width, height, texels, vanishing, field, labels)
 
 
