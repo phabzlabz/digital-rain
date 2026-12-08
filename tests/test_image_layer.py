@@ -1061,3 +1061,19 @@ def test_a_sky_that_reaches_the_edge_is_not_a_horizon():
         sky_top = np.full(80, bottom, np.float32)
         small = np.random.default_rng(0).random((height, 80)).astype(np.float32)
         assert il.horizon(small, sky_top)[1] <= 0.0
+
+
+def test_lit_sky_cut_off_from_the_top_is_not_sky():
+    # open sky over a bridge deck (row 4), lit far shore under it, a dark gap that is real sky
+    sky = np.zeros((12, 10), np.float32)
+    sky[:4] = 1.0
+    sky[5:9] = 1.0
+    lum = np.full((12, 10), 0.05, np.float32)
+    lum[4] = 0.5
+    lum[5:9, :5] = 0.2  # the lit shore
+    lum[9:] = 0.3
+    out = il._lit_enclosed_sky(sky, lum, 0.04)
+    assert out[:4].max() == 0.0  # the open sky stays sky
+    assert out[5:9, :5].min() == 1.0  # the lit shore is not sky
+    assert out[5:9, 5:].max() == 0.0  # as dark as the open sky: still sky
+    assert il._lit_enclosed_sky(sky[:4], lum[:4], 0.04).max() == 0.0

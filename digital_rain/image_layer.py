@@ -173,6 +173,10 @@ class ImageTuning:
     grid_sky_detail: float = 1.0
     # grid mode: the luminance (0..1) above which the sky's glow gets glyphs; 1 keeps it black
     grid_sky_glow: float = 0.16
+    # grid mode: sky cut off from the top edge (under a bridge deck, round a car) lit this much
+    # (0..1 luminance) above the open sky is a far shore or a lit object the depth network put at
+    # infinity, and gets glyphs; 0 keeps all of it sky
+    grid_sky_enclosed: float = 0.04
     # grid mode: ceiling glyphs are this share of the size the floor would give at the same edge
     # distance (the fan keeps its convergence; full size gives a few giant glyphs near the top)
     grid_ceiling_scale: float = 0.55
@@ -563,6 +567,22 @@ def _wide_blur(values, factor=24):
     small = pygame.transform.smoothscale(surface, small_size)
     blurred = pygame.transform.smoothscale(small, (width, height))
     return _red_plane(blurred).astype(np.float32) / 255.0
+
+
+def _lit_enclosed_sky(sky, lum, lift):
+    """Share (0..1) of each cell of `sky` (0..1) that is not sky after all: cut off from the top
+    edge by structure and lit more than `lift` above the open sky's median luminance (the whole
+    picture's darkest when no sky reaches the top)."""
+    is_sky = sky > 0.5
+    seed = np.zeros_like(is_sky)
+    seed[0, :] = True
+    top = _flood(seed, is_sky)
+    enclosed = is_sky & ~top
+    if not enclosed.any():
+        return np.zeros_like(sky, dtype=np.float32)
+    ref = float(np.median(lum[top])) if top.any() else 0.0
+    lit = np.clip((lum - ref - 0.5 * lift) / lift, 0.0, 1.0)
+    return (enclosed * lit).astype(np.float32)
 
 
 def _flood(seed, passable):
@@ -1428,6 +1448,9 @@ def analyse(path, max_size, detail, cell_px, detect=False):
             # and drawn black it reads as a dark band across it
             glow = np.clip((_wide_blur(lum_small, 3) - tune.grid_sky_glow) / 0.14, 0.0, 1.0)
             sky = sky * (1.0 - glow)
+        if tune.grid_sky_enclosed > 0.0:
+            lum_small = surfaces.resize(np.clip(lum, 0.0, 1.0), h, w)
+            sky = sky * (1.0 - _lit_enclosed_sky(sky, lum_small, tune.grid_sky_enclosed))
         if tune.grid_subject > 0.0:
             # what stands out in front (a person) is never flat backdrop, however plain its hair
             near = surfaces.subject_mask(found.depth, np.maximum(space, sky))
