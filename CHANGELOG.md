@@ -15,6 +15,7 @@ Notable changes to Digital Rain. Versions follow [semantic versioning](https://s
 
 ### Fixed
 
+- In the rain pictures: where the flow grid's streams split in two (or two merge into one) there is no longer a jagged seam of tiny glyph cells. The grid's levels are now applied per pixel on the GPU instead of being blended between table entries.
 - Grid pictures (the rain mode): floors and ceilings no longer fan from a hard-edged wedge under the vanishing point, which put the same block in the middle of most pictures. The whole floor now recedes, and the fan fades into the flat rows where its rays get close to horizontal.
 - Mac Options: the Message page no longer shows a blank block when Show in the rain is Off or Your text. The rows below the hidden clock rows move up.
 

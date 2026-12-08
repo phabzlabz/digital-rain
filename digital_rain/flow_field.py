@@ -44,6 +44,8 @@ MAX_SKEW = 0.5
 MAX_LEVEL = 3
 LEVEL_BLUR = 4.0
 LEVEL_PASSES = 3
+# tables' A channel: (V level + MAX_LEVEL) * LEVEL_CODE + (U level + MAX_LEVEL), read unfiltered
+LEVEL_CODE = 8  # scene.frag img_flow decodes it with these numbers (8, MAX_LEVEL 3)
 DEFAULT_VFOV = 50.0
 # what the flow grid hands back to today's grid besides squashed cells: near-flat surfaces (ground,
 # water, a roof seen level: today's floor fans or columns already suit them) under FLAT_HANDBACK
@@ -360,9 +362,10 @@ def sharpness(lum, shape, width=1024):
 
 
 def tables(disparity, open_mask, view, vanishing, lum=None, sharp=None, planes=None):
-    """Field tables for the shader (rows, cols, 3) float32: R = V, G = U, B = glyph size (0 where
-    today's grid draws instead: open background, flat ground, plain backdrops, squashed cells), and
-    (v_min, v_max). `lum` (0..1, the map's size) finds the plain backdrops and haze, `sharp` (see
+    """Field tables for the shader (rows, cols, 4) float32: R = V, G = U (both before their levels),
+    B = glyph size (0 where today's grid draws instead: open background, flat ground, plain
+    backdrops, squashed cells), A = the two levels (see LEVEL_CODE), and (v_min, v_max) after
+    levels. `lum` (0..1, the map's size) finds the plain backdrops and haze, `sharp` (see
     sharpness) what is out of focus, `planes` (the detector's) the flat faces. None for a picture
     with no real camera (a repeating pattern) or no solid surface (see NO_SUBJECT), which keeps
     today's grid."""
@@ -377,9 +380,10 @@ def tables(disparity, open_mask, view, vanishing, lum=None, sharp=None, planes=N
     size = SIZE_FAR + (SIZE_NEAR - SIZE_FAR) * np.clip(_blur(disparity, 4.0), 0.0, 1.0)
     v, u = grid(vx, vy, size, disparity, open_mask)
     lv, kv = level(v, size)
-    lu, ku = level(u, size)
+    _, ku = level(u, size)
     bad = distortion(v, u, size, kv, ku)[0]
-    v, u = lv, lu
+    # the shader scales V and U by their levels itself: scaled here, a level's edge would be a jump
+    # the field texture's linear filter blends into a strip of wrong cells (a seam)
     good = (open_mask < 0.5) & (bad <= 1.0) & (_blur(steep, 2.0) >= FLAT_HANDBACK)
     if lum is not None:
         gy, gx = np.gradient(_blur(lum, 0.7))
@@ -392,5 +396,6 @@ def tables(disparity, open_mask, view, vanishing, lum=None, sharp=None, planes=N
     # no specks of either grid inside the other
     good = _blur(good.astype(np.float32), 1.5) >= 0.5
     size = np.where(good, size, 0.0).astype(np.float32)
-    out = np.ascontiguousarray(np.stack([v, u, size], 2), np.float32)
-    return out, (float(v.min()), float(v.max()))
+    code = ((kv + MAX_LEVEL) * LEVEL_CODE + (ku + MAX_LEVEL)).astype(np.float32)
+    out = np.ascontiguousarray(np.stack([v, u, size, code], 2), np.float32)
+    return out, (float(lv.min()), float(lv.max()))

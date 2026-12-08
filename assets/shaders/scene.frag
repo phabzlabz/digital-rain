@@ -647,9 +647,15 @@ bool img_flow(bool uA, vec2 mp, vec2 ms, vec2 base, out vec2 g, out vec2 pcc, ou
     vec2 isz = uA ? u_img_size0 : u_img_size1;
     vec2 ic = img_cover(mp / ms, isz, ms);
     vec3 F = uA ? texture(u_imgf0, ic).rgb : texture(u_imgf1, ic).rgb;
+    // the levels (flow_field LEVEL_CODE) unfiltered: V and U are stored before them, so the linear
+    // filter never blends across a level's edge, where the streams halve or double cleanly
+    ivec2 tsz = uA ? textureSize(u_imgf0, 0) : textureSize(u_imgf1, 0);
+    ivec2 tc = clamp(ivec2(ic * vec2(tsz)), ivec2(0), tsz - 1);
+    float code = uA ? texelFetch(u_imgf0, tc, 0).a : texelFetch(u_imgf1, tc, 0).a;
+    float kv = floor(code / 8.0 + 0.01) - 3.0, ku = mod(floor(code + 0.5), 8.0) - 3.0;
     float sr = (isz.x / isz.y) / (ms.x / ms.y);
     float kpx = sr > 1.0 ? ms.y : ms.y / sr;   // screen px per picture height
-    g = vec2(F.g, F.r) * kpx / base;
+    g = vec2(F.g * exp2(-ku), F.r * exp2(-kv)) * kpx / base;
     csz = max(F.b * base, vec2(3.0));
     vec2 gx = dFdx(g), gy = dFdy(g);
     float det = gx.x * gy.y - gx.y * gy.x;

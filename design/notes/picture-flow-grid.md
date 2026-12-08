@@ -243,6 +243,25 @@ change 0.00). Sheet `nosurface-fixed.png` (today, flow before, flow now). No oth
 - Kept: a flatness measure. Over 8 texels, how much the slope varies against the slope itself. Walls score about 0.3; mountains and hulls 1.2 to 1.9. A face that measures flat and whose fall line is within 14 to 24° of upright keeps today's columns. On flat faces, normals come from the fitted plane, and the squash limit is down from 1.8 to 1.5.
 - Result: 135's right wall and 068's walls draw today's columns. 125's mountain (92% flow), 006's hull (87%) and the car slopes in 181 and 186 keep their flow. 183 loses some lower-left slope.
 
+## Round 12: seams where streams split (8 Dec)
+
+The seams came from the tables, not the levels. flow_field.tables stored V and U already scaled
+by their power-of-two levels, so at a level's edge the stored value jumped (say 40 to 20), and
+the field texture's linear filter blended across that jump: a strip a texel wide (about 6 px on
+a 1440 px screen) where the cell index ran through every value in between, drawn as a thick,
+jagged line of tiny cells. Now the tables keep V and U before their levels and carry the two
+levels in the A channel (LEVEL_CODE); the shader reads the levels unfiltered (texelFetch) and
+scales per pixel. Across a level's edge every second stream simply ends. Smeared pixels (two
+neighbours in a row each more than a quarter cell apart) on the eight check pictures: down 55%
+to 91% (the car 210k to 56k, 068 63k to 6k); what is left is real steep change inside a level.
+
+146's blurred foreground rock (round 7's leftover) stays parked: none of six picture-only cues
+separate it from in-focus soft surfaces. Speck-cleaned sharpness, fine detail relative to the
+picture, edge re-blur defocus (the 4K wallpapers are upscaled, so every edge reads soft),
+nearer-than-focus depth (snow and stars read as the sharpest thing: 105 of 204 pictures hit),
+no crisp detail anywhere (173 of 204) and BLUR_SHARPNESS raised to 0.12 to 0.2 (1% to 46% of
+the rock, 25 to 113 pictures) all fail. A learned defocus network would be the next step.
+
 ## Tidy for the pull request
 
 - Unit tests (`tests/test_flow_field.py`) on synthetic maps: camera trust, flatness, mountain flanks running down and outward, an upright wall handed back, run-off from above, the (V, U) grid, distortion, the whole-picture gates, sharpness.
