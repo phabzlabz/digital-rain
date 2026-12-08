@@ -15,6 +15,7 @@ Notable changes to Digital Rain. Versions follow [semantic versioning](https://s
 
 ### Fixed
 
+- Grid pictures (the rain mode): lit haze, fog and light rays in a dark picture keep their glyphs. A bright smooth area at the picture's edge was taken for a plain backdrop and drawn black, which tore a ragged hole out of the picture. In a dark picture it is now drawn like the rest, so a sky over a dark scene gets glyphs too. Elsewhere the backdrop fades out at its edge instead of stopping at a torn line.
 - In the rain pictures: the flow grid is now laid at 1024 texels on the picture's long side instead of 256, on a depth map read from overlapping crops of the picture in the depth network's own shape, so streams stop at an object's real outline rather than a blocky one. Streams also keep their intended spacing: the grid was squeezed to about 0.8 of it. Each picture's depth is worked out again once (about 3 seconds more per picture).
 - In the rain pictures: glyph streams no longer wave along every panel and bump of the picture's depth. They bend with a surface's broad shape and keep their ridges, and where a surface's direction changes every few glyphs (a distant city) the rain falls straight instead
 - Grid pictures (the rain mode): a lit far shore or object that the depth network puts at infinity, cut off from the open sky (under a bridge deck, round a car), is no longer drawn as empty sky. It showed as a black band across the picture. It now gets glyphs when it is lit more than the open sky (grid_sky_enclosed)

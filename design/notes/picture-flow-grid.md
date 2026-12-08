@@ -320,6 +320,21 @@ about 12 s for detail smaller than a glyph (at 3440 wide a 1024 texel is about 3
 Not resolution: 26's car is near black in the picture, and the network draws a whole body there
 whose outline it guesses. The streams follow that body correctly by depth.
 
+## Round 16: ragged black holes (8 Dec)
+
+Sweep of the 30 after round 15: 10, 16 and 22 have ragged black holes where the picture is lit
+(haze between towers, fog behind the creature, light rays). Not the sky mask: the flat backdrop
+mask (background_mask: bright, smooth, joined to the frame edge), meant for a studio backdrop or
+a plain day sky. A glow has no edge, so its hard bars tear a ragged line through the noisy pixels.
+
+Grid mode only (classic mode keeps background_mask): soft_background_mask puts both bars on ramps
+(grid_backdrop_soft 0.15 in luminance) and keeps what joins the edge. Soft edges alone left the
+holes. In a picture whose rest is dark (median luminance under grid_backdrop_dark 0.15) the bright
+smooth area is a light or haze, not a backdrop, and there is no backdrop at all. That fills all
+three and changes no other matrix picture; in the wider library, dark pictures with a sky (Vader,
+the star destroyer, the Bugattis at dusk) now draw that sky in glyphs instead of torn black.
+Owner: ship it.
+
 ## Tidy for the pull request
 
 - Unit tests (`tests/test_flow_field.py`) on synthetic maps: camera trust, flatness, mountain flanks running down and outward, an upright wall handed back, run-off from above, the (V, U) grid, distortion, the whole-picture gates, sharpness.

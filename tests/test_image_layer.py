@@ -169,6 +169,39 @@ def test_background_mask_ignores_a_bright_area_not_connected_to_the_border():
     assert mask[60, 80] < 0.1
 
 
+def test_soft_background_mask_keeps_a_backdrop_and_fades_a_glow_without_tearing_it():
+    lum = np.full((120, 160), 0.95, np.float32)
+    lum[40:80, 60:100] = 0.1
+    mask = il.soft_background_mask(lum, 0.15)
+    assert mask[2, 2] > 0.9 and mask[60, 80] < 0.1
+    # a noisy glow from the top edge fading into a dark picture: the hard mask is torn where
+    # its noisy pixels cross the bar, the soft one falls off smoothly down the glow
+    rng = np.random.default_rng(5)
+    ys = np.mgrid[0:120, 0:160][0].astype(np.float32)
+    glow = np.clip(0.9 - ys / 100.0 + rng.normal(0.0, 0.04, (120, 160)), 0.0, 1.0).astype(
+        np.float32
+    )
+    hard, soft = il.background_mask(glow), il.soft_background_mask(glow, 0.15)
+
+    def jumps(m):
+        return np.abs(np.diff(m, axis=1)).mean()
+
+    assert jumps(soft) < 0.5 * jumps(hard)
+    column = soft[:, 80]
+    assert column[5] > 0.8 and column[-5] < 0.1
+
+
+def test_grid_backdrop_is_none_in_a_dark_picture_but_kept_in_a_bright_one():
+    ys = np.mgrid[0:120, 0:160][0].astype(np.float32)
+    # a lit glow from the top edge over a dark scene (fog behind a figure)
+    dark = np.where(ys < 30, 0.85, 0.05).astype(np.float32)
+    assert il.grid_backdrop(dark, il.background_mask(dark)).max() == 0.0
+    # a pale sky over a lit landscape
+    day = np.where(ys < 30, 0.85, 0.4).astype(np.float32)
+    day[30:] += 0.3 * (np.indices((90, 160))[1] % 2)  # fields: textured, not backdrop
+    assert il.grid_backdrop(day, il.background_mask(day))[5, 80] > 0.8
+
+
 def test_surface_tone_returns_full_size_uint8_planes():
     lum = np.random.default_rng(3).random((90, 120)).astype(np.float32)
     tone, open_mask = il.surface_tone(lum)
@@ -1044,6 +1077,8 @@ def test_fan_regions_keep_floor_out_in_the_shallow_rays():
     found, _ = surfaces.fan_regions(_box(labels, (0.5, 0.4, surfaces.ESTIMATE_CONFIDENCE)))
     assert (found.labels[22:, 28:32] == surfaces.FLOOR).all()
     assert (found.labels[20:24, :6] == surfaces.FLOOR).all()
+
+
 def test_a_picture_with_no_structure_has_no_horizon_at_the_frame_edge():
     # a smooth picture has no structure to stop the sky, so it used to read as sky down to the
     # bottom edge and the whole frame got oversized glyphs
