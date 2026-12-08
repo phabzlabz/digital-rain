@@ -556,6 +556,9 @@ int img_depth_class(bool useA, vec2 cc, vec2 ms, vec2 cell0) {
 // Camera looking up (vanishing point z > 1.5): every surface below the point streams radially out of
 // it, rain coming from the sky at the camera. Set before each img_persp call.
 bool g_radial = false;
+// Flattest a floor (or ceiling) glyph gets, as a share of its own height to width, before the rows
+// shrink only as fast as the columns toward the horizon (perspective would make them streaks there).
+const float FLOOR_FLAT = 0.5;
 // The detector's surface kind at the point being drawn (img_label; -1 none). A floor label below the
 // vanishing point is drawn as floor, a wall label as wall, whichever side of the diagonals it lies on:
 // a wide floor (a road, a hall) reaches past them, and a wall can reach below them. Set with g_radial.
@@ -578,6 +581,9 @@ void img_persp0(vec2 mp, vec2 ms, vec2 vpm, vec2 cn, vec2 back, float minpx, vec
     float D = flr ? d.y : abs(d.x);
     // nearer the vanishing point the glyphs would get thinner than minpx
     float Dmin = R * sqrt(minpx / (flr ? cn.y : cn.x));
+    // a floor's rows flatten no further than FLOOR_FLAT of the glyph's own shape (see the floor below)
+    float Df = FLOOR_FLAT * R;
+    if (flr && cn.y * FLOOR_FLAT * FLOOR_FLAT > minpx) Dmin = minpx * R / (FLOOR_FLAT * cn.y);
     // looking up, the fan runs on into the sky strip (the rays converge there, so the cells get thin)
     if (g_radial) Dmin *= 0.35;
     float sg = d.x < 0.0 ? 1.0 : -1.0;
@@ -599,11 +605,15 @@ void img_persp0(vec2 mp, vec2 ms, vec2 vpm, vec2 cn, vec2 back, float minpx, vec
     } else {
         reg = 3;
         float cnx = cn.x;
-        g = vec2(d.x * R / (cnx * D), -R * R / (cn.y * D));
+        // rows are cn.y * D^2 / R^2 tall, down to FLOOR_FLAT of the glyph's own shape at Df; nearer the
+        // horizon they shrink with D, like the columns, so the far floor stays glyphs, not streaks
+        float gf = -R / (FLOOR_FLAT * cn.y);
+        float gy = D >= Df ? -R * R / (cn.y * D) : gf * (1.0 - log(D / Df));
+        g = vec2(d.x * R / (cnx * D), gy);
         gc = floor(g) + 0.5;
-        float Dc = R * R / (cn.y * abs(gc.y));
+        float Dc = gc.y >= gf ? R * R / (cn.y * abs(gc.y)) : Df * exp(1.0 - gc.y / gf);
         cc = vpm + vec2(gc.x * cnx * Dc / R, Dc);
-        csz = vec2(cnx * Dc / R, cn.y * Dc * Dc / (R * R));
+        csz = vec2(cnx * Dc / R, cn.y * Dc * max(Dc, Df) / (R * R));
     }
 }
 
