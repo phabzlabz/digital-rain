@@ -24,7 +24,12 @@ import numpy as np
 from digital_rain import surfaces
 
 STEEP = (0.3, 0.55)  # steepness (0 flat .. 1 vertical): VP rays below the first, fall line above
-SMOOTH_ITERS = 14  # cross-bilateral passes over the direction field
+COHERENT = (0.5, 0.85)  # fall line coherence (0..1, see coherence) below which it stops steering
+COHERENT_SPAN = 12.0  # texels over which it is measured
+# cross-bilateral passes over the direction field: many, so the streams bend with the surface's
+# broad shape, not with every panel and bump of the depth (wavy streams); about 0.3 s a picture
+SMOOTH_ITERS = 400
+RIDGE_POWER = 16.0  # how sharply the smoothing ignores neighbours running apart (cos^RIDGE_POWER)
 EDGE = 0.04  # disparity step (0..1) that cuts the field and the grid: a ridge or silhouette
 DEPTH_SHIFT = 0.08  # unknown shift of the relative disparity, guessed (bends the normals)
 NORMAL_BLUR = 3.0  # texels of blur on the disparity before the normals
@@ -117,8 +122,12 @@ def _edge_smooth(vx, vy, weight, d, iters):
         for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (-1, -1), (1, -1), (-1, 1)):
             nd = np.roll(d, (dy, dx), (0, 1))
             k = np.exp(-(((d - nd) / EDGE) ** 2)) * np.roll(weight, (dy, dx), (0, 1))
-            sx += np.roll(vx, (dy, dx), (0, 1)) * k
-            sy += np.roll(vy, (dy, dx), (0, 1)) * k
+            nx, ny = np.roll(vx, (dy, dx), (0, 1)), np.roll(vy, (dy, dx), (0, 1))
+            # a neighbour running well apart (across a ridge, the flanks fall away from each
+            # other) counts for little, so many passes calm the wobble but keep the ridge
+            k = k * np.clip(vx * nx + vy * ny, 0.0, 1.0) ** RIDGE_POWER
+            sx += nx * k
+            sy += ny * k
             sw += k
         vx, vy = sx / sw, sy / sw
         n = np.hypot(vx, vy) + 1e-9
@@ -174,6 +183,15 @@ def _plane_normals(n, disparity, planes, flat, vfov):
     return m / (np.linalg.norm(m, axis=-1, keepdims=True) + 1e-9)
 
 
+def coherence(fx, fy, weight):
+    """How far the unit directions (fx, fy) agree over COHERENT_SPAN texels, weighted by `weight`:
+    1 where they all run one way (or straight against it), 0 where they point every which way."""
+    c, s = fx * fx - fy * fy, 2.0 * fx * fy
+    w = weight + 1e-3
+    mw = _blur(w, COHERENT_SPAN)
+    return np.hypot(_blur(c * w, COHERENT_SPAN), _blur(s * w, COHERENT_SPAN)) / mw
+
+
 def directions(disparity, view, vanishing, planes=None):
     """(dx, dy, steepness) per texel: the unit screen direction the rain runs, and how much of it
     comes from the surface (1) rather than the vanishing point or the screen (0). Flat faces lying
@@ -212,6 +230,10 @@ def directions(disparity, view, vanishing, planes=None):
     norm = np.hypot(rx, ry) + 1e-9
     rx, ry = rx / norm, ry / norm
     t = _sstep(STEEP[0], STEEP[1], steep)
+    # the surface steers the rain only where its fall line holds one direction over COHERENT_SPAN
+    # texels: where it turns every few texels it follows noise in the depth (a city of buildings
+    # smaller than the map can resolve), and the rays or columns are drawn instead
+    t = t * _sstep(COHERENT[0], COHERENT[1], coherence(fx, fy, t))
     vx, vy = t * fx + (1 - t) * rx, t * fy + (1 - t) * ry
     norm = np.hypot(vx, vy) + 1e-9
     d = np.clip(disparity, 0.0, 1.0)

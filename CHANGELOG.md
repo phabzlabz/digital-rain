@@ -15,6 +15,7 @@ Notable changes to Digital Rain. Versions follow [semantic versioning](https://s
 
 ### Fixed
 
+- In the rain pictures: glyph streams no longer wave along every panel and bump of the picture's depth. They bend with a surface's broad shape and keep their ridges, and where a surface's direction changes every few glyphs (a distant city) the rain falls straight instead
 - Grid pictures (the rain mode): a lit far shore or object that the depth network puts at infinity, cut off from the open sky (under a bridge deck, round a car), is no longer drawn as empty sky. It showed as a black band across the picture. It now gets glyphs when it is lit more than the open sky (grid_sky_enclosed)
 - Grid pictures (the rain mode): a floor's glyph rows now reach the far end of the floor. Near the horizon they flattened into unreadable streaks, so the floor seemed to start well below where it does in the picture. Rows now flatten no further than half the glyph's own shape and then shrink only as fast as the columns. The same goes for ceilings
 - In the rain pictures: where the flow grid's streams split in two (or two merge into one) there is no longer a jagged seam of tiny glyph cells. The grid's levels are now applied per pixel on the GPU instead of being blended between table entries.

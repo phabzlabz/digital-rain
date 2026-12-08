@@ -160,3 +160,15 @@ def test_sharpness_is_low_where_the_picture_is_out_of_focus():
     lum[:, :64] = surfaces._blur2(lum[:, :64], 4.0)
     sharp = flow_field.sharpness(lum, (32, 32))
     assert sharp[:, 4:12].mean() < sharp[:, 20:28].mean()
+
+
+def test_coherence_is_high_for_one_direction_and_low_for_noise():
+    rng = np.random.default_rng(1)
+    ones = np.ones((40, 40), np.float32)
+    assert flow_field.coherence(0.0 * ones, ones, ones)[10:30, 10:30].min() > 0.99
+    # straight against itself is the same stream line
+    fy = np.where(rng.random((40, 40)) < 0.5, 1.0, -1.0).astype(np.float32)
+    assert flow_field.coherence(0.0 * ones, fy, ones)[10:30, 10:30].min() > 0.99
+    a = rng.random((40, 40)) * 2 * np.pi
+    noisy = flow_field.coherence(np.cos(a), np.sin(a), ones)[10:30, 10:30]
+    assert noisy.mean() < flow_field.COHERENT[0]
