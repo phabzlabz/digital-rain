@@ -35,9 +35,9 @@ The script:
 
 1. Creates `build/mac-venv` from scratch and installs the pinned `requirements/requirements-mac-build.txt`.
 2. Compiles the Core ML depth model with `tools/build/compile_coreml.py`.
-3. Runs `python setup_mac.py py2app`.
+3. Runs `python setup_mac.py py2app`, then trims what the saver never loads (about 57 MB): the packages' tests, docs and examples, setuptools, numpy's f2py, the TLS, curses and sqlite modules with the libraries only they link, and CPython's test extensions.
 4. Signs the bundle ad hoc with `codesign -s -`.
-5. Checks the bundle: the Info.plist, the bundled `assets/`, the math, moderngl and glcontext binaries and the signature. It also checks that `dialog_model`, `mac_settings` and `mac_options` are present and no Tk dialog module is.
+5. Checks the bundle: the Info.plist, that it loads and imports everything the saver uses from inside itself, the bundled `assets/`, the math, moderngl and glcontext binaries and the signature. It also checks that `dialog_model`, `mac_settings` and `mac_options` are present and no Tk dialog module is.
 6. Writes `dist/Digital Rain.saver` and `DigitalRain-mac.zip` (local only), then `DigitalRain.dmg` with `hdiutil create` (compressed UDZO, volume name Digital Rain). The image holds the saver and an `Install.txt` that says to double-click the saver and, if macOS blocks it, to click Open Anyway in System Settings, Privacy & Security, or run `xattr -dr com.apple.quarantine "Digital Rain.saver"` first. The build output and `checks.txt` go to `mac-build-results/`. The release workflow runs this on a macOS runner.
 
 With `--install` the script also copies the bundle to `~/Library/Screen Savers` and warms it up. The warm-up loads the installed bundle and the renderer's libraries once. macOS then runs its first-load checks on the new files at that point, not at the first screensaver start. `--reuse-venv` keeps the existing venv. The version number comes from `version_info.txt`, the same file the Windows build uses ([[Build-and-release]]).
