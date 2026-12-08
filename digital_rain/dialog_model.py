@@ -232,12 +232,25 @@ HELP = {
     "image_subfolders": "Also shows the pictures in every folder inside it. "
     "Hidden and system folders are skipped.",
     "image_gap": "0 means the next picture sweeps straight over.",
-    "image_mode": "In the rain: the falling characters brighten to draw the picture. "
-    "Over the rain: the picture forms from its own characters on top of the rain.",
-    "image_detail": "Higher draws a picture with smaller characters, for finer detail: distant "
-    "parts in the classic mode, every part of it in the rain mode.",
+    "image_mode": "Drawn by the rain: the rain's own characters light up to draw the picture. "
+    "Laid over the rain: the picture is built from characters of its own in front of the rain.",
+    "image_detail": "Higher draws a picture with smaller characters, for finer detail: only its "
+    "distant parts when laid over the rain, every part of it when drawn by the rain.",
     "image_rush": "How much faster the rain falls while a picture arrives and while it leaves, so "
     "it is there and gone quickly. 1 keeps the normal speed.",
+}
+# Help that follows the chosen value: the row shows the line for the selected option
+# (HELP stays the short version of both, for the docs).
+VALUE_HELP = {
+    "image_mode": {
+        "grid": "No picture is laid on top: the rain's own falling characters light up to draw "
+        "it, and their streams run down each surface the way water would, along a mountain's "
+        "flanks or over a car's bonnet. The first time a picture is shown it can take up to 10 "
+        "seconds while its depth is worked out. After that it appears straight away.",
+        "classic": "The picture is built from characters of its own, on a layer in front of the "
+        "rain, while the rain keeps falling behind it. It stays closer to the original photo "
+        "and needs no first-time wait.",
+    },
 }
 DISABLED_HELP = {
     "clock_position": "Only used when Keep clock on screen is on.",
@@ -302,7 +315,7 @@ SEGMENTS = {
     "live_target": (("speed", "Speed"), ("density", "Density"), ("both", "Both")),
     "renderer": (("auto", "Auto"), ("gpu", "GPU"), ("software", "CPU")),
     "hdr": (("auto", "Auto"), ("off", "Off")),
-    "image_mode": (("grid", "In the rain"), ("classic", "Over the rain")),
+    "image_mode": (("grid", "Drawn by the rain"), ("classic", "Laid over the rain")),
     "image_order": (("sequence", "Name order"), ("shuffle", "Shuffled")),
 }
 COLOR_LABELS = {name: name.capitalize() for name in settings.COLORS}
@@ -772,7 +785,7 @@ class Model:
             enabled = g["upscaling"] != "off" and g["renderer"] != "software"
         elif key == "image_subfolders":
             enabled = bool(g["image_dir"])
-        help_ = HELP.get(key, "")
+        help_ = VALUE_HELP[key].get(g[key], HELP[key]) if key in VALUE_HELP else HELP.get(key, "")
         if key == "message_text":
             help_ = ""  # the counter line under the box carries HELP["message_text"]
         if not enabled and key in DISABLED_HELP:
