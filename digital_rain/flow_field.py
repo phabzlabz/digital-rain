@@ -63,9 +63,14 @@ BLUR_SHARPNESS = 0.09
 # graphic) keep today's grid whole: almost nothing stands out in front (under NO_SUBJECT of the
 # picture, surfaces.subject_mask) and GeoCalib reads the camera as rolled over CONFUSED_ROLL
 # degrees. In the 204 sweep this caught six such pictures and no picture the flow grid improved
-# (landscapes have little subject too, but a level camera)
+# (landscapes have little subject too, but a level camera). A read unsure of the camera (pitch
+# uncertainty over surfaces.VIEW_TRUST) that also finds few lines (structure under
+# WEAK_STRUCTURE) counts as confused too: a text poster on black, a close-up of rock texture. Of
+# the 204, only those two have that and little subject; real scenes that low (a crowd, a city
+# model) have a subject
 NO_SUBJECT = 0.08
 CONFUSED_ROLL = 20.0
+WEAK_STRUCTURE = 0.4
 # camera_trusted(): a GeoCalib read this sure of its lines (structure) keeps gravity up to this
 # pitch; the detector's own VIEW_PITCH is for placing the floor and stays strict
 FLOW_PITCH = 45.0
@@ -361,6 +366,15 @@ def sharpness(lum, shape, width=1024):
     return surfaces.resize(fine / (coarse + 0.004), shape[0], shape[1])
 
 
+def _confused(view):
+    """GeoCalib's read gives no camera to trust for a picture with little subject: rolled over
+    CONFUSED_ROLL, or unsure of the pitch with few lines to go on."""
+    if abs(view.get("roll", 0.0)) > CONFUSED_ROLL:
+        return True
+    unsure = view.get("pitch_unc", 0.0) > surfaces.VIEW_TRUST
+    return unsure and view.get("structure", 1.0) < WEAK_STRUCTURE
+
+
 def tables(disparity, open_mask, view, vanishing, lum=None, sharp=None, planes=None):
     """Field tables for the shader (rows, cols, 4) float32: R = V, G = U (both before their levels),
     B = glyph size (0 where today's grid draws instead: open background, flat ground, plain
@@ -372,7 +386,7 @@ def tables(disparity, open_mask, view, vanishing, lum=None, sharp=None, planes=N
     if view is not None and view.get("structure", 1.0) < surfaces.PATTERN_STRUCTURE:
         return None
     disparity = np.asarray(disparity, np.float32)
-    if view is not None and abs(view.get("roll", 0.0)) > CONFUSED_ROLL:
+    if view is not None and _confused(view):
         subject = surfaces.subject_mask(disparity, open_mask) > 0.5
         if subject.mean() < NO_SUBJECT:
             return None

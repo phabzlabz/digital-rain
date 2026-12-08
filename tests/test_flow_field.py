@@ -143,6 +143,15 @@ def test_tables_keep_todays_grid_for_patterns_and_pictures_with_no_surface():
     flat = np.full((H, W), 0.3, np.float32)
     rolled = dict(LEVEL, roll=flow_field.CONFUSED_ROLL + 5.0)
     assert flow_field.tables(flat, open_mask, rolled, None) is None
+    # a text poster on black: GeoCalib unsure of the pitch and finding few lines
+    weak = surfaces.VIEW_TRUST + 1.0, flow_field.WEAK_STRUCTURE - 0.1
+    poster = dict(LEVEL, pitch_unc=weak[0], structure=weak[1])
+    assert flow_field.tables(flat, open_mask, poster, None) is None
+    # sure of the pitch, or finding lines enough, it is a real scene and keeps its flow
+    sure = dict(poster, pitch_unc=surfaces.VIEW_TRUST - 1.0)
+    lined = dict(poster, structure=flow_field.WEAK_STRUCTURE + 0.1)
+    assert flow_field.tables(flat, open_mask, sure, None) is not None
+    assert flow_field.tables(flat, open_mask, lined, None) is not None
 
 
 def test_sharpness_is_low_where_the_picture_is_out_of_focus():
