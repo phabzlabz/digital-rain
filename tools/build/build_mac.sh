@@ -188,6 +188,17 @@ rm -rf "$PKG/windows" "$PKG/osapi/windows.py" "$PKG/soft_renderer.py"
 find "$PKG" -name __pycache__ -prune -exec rm -rf {} +
 "$VENV/bin/python" -m compileall -q "$PKG" | tee -a "$LOG"
 
+# Dead weight the saver never loads (about 50 MB): the packages' own tests, docs and
+# examples, setuptools (a build tool numpy and py2app pull in), the network and terminal
+# modules (no sockets over TLS, no curses, no sqlite; hashlib falls back to its built-in
+# sha1) with the libraries only they link, and CPython's test extensions.
+LIB="$(dirname "$PKG")"
+find "$LIB" -type d \( -name tests -o -name examples -o -name docs \) -prune \
+    -exec rm -rf {} +
+rm -rf "$LIB/setuptools" "$LIB/_distutils_hack" "$LIB/pkg_resources" "$LIB/numpy/f2py"
+rm -f "$LIB"/lib-dynload/{_ssl,_hashlib,_curses,_curses_panel,_sqlite3,_testcapi,_testinternalcapi,_testlimitedcapi,_testmultiphase,_testsinglephase,_testbuffer,_testimportmultiple,_testexternalinspection,_xxtestfuzz,xxlimited,xxlimited_35}.so
+rm -f "$SAVER"/Contents/Frameworks/{libssl.3,libcrypto.3,libncurses.6}.dylib
+
 echo "== codesign -s -" | tee -a "$LOG"
 codesign --force --deep -s - "$SAVER" 2>&1 | tee -a "$LOG"
 
@@ -328,7 +339,21 @@ b = NSBundle.bundleWithPath_(sys.argv[1])
 ok, err = b.loadAndReturnError_(None)
 cls = b.principalClass()
 print("loaded", ok, "error", err, "principalClass", cls)
-sys.exit(0 if ok and cls is not None and cls.__name__ == "DigitalRainView" else 1)
+if not (ok and cls is not None and cls.__name__ == "DigitalRainView"):
+    sys.exit(1)
+# what the saver imports later (pictures, depth, the options sheet), from inside the
+# bundle: the trim after py2app must not take anything these need
+import hashlib, importlib
+hashlib.sha1(b"x").hexdigest()
+names = ["numpy", "pygame", "pygame.freetype", "PIL.Image", "moderngl", "glcontext", "psutil",
+         "digital_rain.image_layer", "digital_rain.surfaces", "digital_rain.flow_field",
+         "digital_rain.view_angle", "digital_rain.gl_renderer", "digital_rain.glyphs",
+         "digital_rain.rain_message", "digital_rain.mac.depth_coreml",
+         "digital_rain.mac.view_angle_coreml", "digital_rain.mac.mac_options"]
+outside = [n for n in names if not importlib.import_module(n).__file__.startswith(sys.argv[1])]
+if outside:
+    sys.exit("loaded from outside the bundle: %s" % ", ".join(outside))
+print("imports from the bundle: %d modules" % len(names))
 ' "$SAVER" > "$OUT/load-test.txt" 2>&1
 lrc=$?
 if [ "$lrc" -eq 0 ]; then
