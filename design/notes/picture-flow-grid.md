@@ -1,8 +1,8 @@
 # Rain direction on objects: research (8 Dec 2026)
 
-Research and tuning log for the flow grid (`digital_rain/flow_field.py`, opt-in with
-`DIGITALRAIN_IMAGE_GRID_FLOW=1`). The contact sheets and scripts it names lived in the local,
-untracked `build/rain-direction/` and are not part of the repo.
+Research and tuning log for the flow grid (`digital_rain/flow_field.py`), the In the rain grid
+by default (`DIGITALRAIN_IMAGE_GRID_FLOW=0` turns it off). The contact sheets and scripts it names
+lived in the local, untracked `build/rain-direction/` and are not part of the repo.
 
 ## Why "in the rain" looks wrong on non-box pictures
 

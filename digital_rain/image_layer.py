@@ -291,9 +291,9 @@ class ImageTuning:
     # Depth field: on (0 gives the older grids), glyph size (rain cells) near the viewer, far
     # away and with no perspective found, structure scale per height above the horizon, and
     # the depth below the horizon over which standing structures fade out.
-    # Flow grid (grid mode, opt-in): glyph streams run down each surface the way rain would
-    # (flow_field.py); 0 keeps today's grid.
-    grid_flow: float = 0.0
+    # Flow grid (grid mode): glyph streams run down each surface the way rain would
+    # (flow_field.py). 0 gives the older single-direction grid, deprecated and due to go.
+    grid_flow: float = 1.0
     field_on: float = 1.0
     field_near: float = 0.7
     field_far: float = 0.18

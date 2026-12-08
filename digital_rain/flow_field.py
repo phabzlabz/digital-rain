@@ -1,5 +1,5 @@
-"""Flow grid for grid mode (opt-in, ImageTuning.grid_flow): the picture's glyph streams run down
-each surface the way rain would, instead of down the screen or toward one vanishing point.
+"""Flow grid for grid mode (ImageTuning.grid_flow, on by default): the picture's glyph streams
+run down each surface the way rain would, instead of down the screen or toward one vanishing point.
 
 From the depth network's disparity and GeoCalib's camera (view_angle) every texel of the label map
 gets a direction:

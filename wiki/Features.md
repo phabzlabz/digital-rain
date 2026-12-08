@@ -40,7 +40,7 @@ A separate option types short messages from the film ("Wake up, Neo...", "The Ma
 
 ## Pictures
 
-The rain can form pictures from a folder of your own (JPG, PNG, WebP or BMP), one after another. Two styles exist. Over the rain, the picture forms from its own characters on top of the rain. In the rain, the falling characters brighten to draw the picture, so the rain keeps a single grid.
+The rain can form pictures from a folder of your own (JPG, PNG, WebP or BMP), one after another. Two styles exist. Over the rain, the picture forms from its own characters on top of the rain. In the rain, the falling characters brighten to draw the picture, so the rain keeps a single grid. Its streams follow each surface of the picture, running down a mountain's flanks or a car's bonnet the way rain would, while flat ground fans toward the vanishing point and walls keep straight columns.
 
 In-the-rain mode uses an estimate of each picture's depth and surfaces, so that figures, corridors and floors keep their perspective. The Windows build estimates depth with a bundled ONNX model and the macOS build with a bundled Core ML model. Each picture is analysed once, on a background thread, the first time it is shown, and the depth map is cached. On a first run a picture waits up to 10 seconds for its own map, and the network works on that picture first. The first pictures on a new install or a new folder are then not drawn flat. Later runs find the maps on disk and never wait. A picture whose map is still missing after the wait is drawn by an older vanishing-point path. Pictures need the GPU renderer, a film look, rain falling down and the same look on every monitor.
 

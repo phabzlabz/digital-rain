@@ -125,7 +125,7 @@ In-the-rain pictures on a canvas 2000 pixels wide or more render at Quality upsc
 | Picture folder | `image_dir` | folder path, or blank | blank | Any folder of JPG, PNG, WebP or BMP pictures. Blank turns pictures off. |
 | Include subfolders | `image_subfolders` | on or off | off | Also reads every folder inside it, each folder's pictures before its subfolders', in name order. Hidden and system folders, links and macOS packages such as a Photos library are skipped. The search stops 8 levels down, at 5,000 pictures, 2,000 folders or 2 seconds. |
 | Order | `image_order` | `sequence` (Name order), `shuffle` (Shuffled) | `sequence` | The order the folder's pictures form. |
-| How pictures appear | `image_mode` | `classic` (Over the rain), `grid` (In the rain) | `classic` | Over the rain forms the picture from its own characters on top of the rain. In the rain brightens the falling characters to draw the picture. |
+| How pictures appear | `image_mode` | `classic` (Over the rain), `grid` (In the rain) | `classic` | Over the rain forms the picture from its own characters on top of the rain. In the rain brightens the falling characters to draw the picture, with streams that follow each surface. |
 | Picture detail | `image_detail` | 0 to 1 | 0 | Higher draws a picture with smaller characters, for finer detail: distant parts in the classic mode, every part of it in the rain mode. |
 | Time per picture | `image_period` | 5 to 300 s | 30 | How long each picture is shown. |
 | Rain between pictures | `image_gap` | 0 to 30 s | 0 | Plain rain between pictures. 0 means the next picture sweeps straight over. |
@@ -162,7 +162,7 @@ These are for development and diagnosis. None changes a normal install.
 | `DIGITALRAIN_IMAGE_SYNC=1` | Prepares background pictures inline instead of on a worker thread, so frames do not depend on timing. The frame renderer for the checks sets it by default. |
 | `DIGITALRAIN_IMAGE_DIR` | Picture folder used when `image_dir` is blank. |
 | `DIGITALRAIN_IMAGE_PERIOD`, `DIGITALRAIN_IMAGE_DETAIL` | Override `image_period` and the picture detail. |
-| `DIGITALRAIN_IMAGE_GRID_FLOW=1` | Grid pictures (the rain mode): glyph streams run down each surface of the picture the way rain would (mountain flanks, a car bonnet), instead of straight down or toward one vanishing point. Flat ground, upright walls, open background and pictures with no solid surface keep the usual grid. Off by default. |
+| `DIGITALRAIN_IMAGE_GRID_FLOW=0` | In the rain pictures: turns off the flow grid (streams following each surface) and goes back to the older grid, where streams run straight down or toward one vanishing point. Deprecated: the older grid will be removed as a mode of its own. |
 | `DIGITALRAIN_IMAGE_<NAME>` | Every tuning field of the picture layer (`ImageTuning` in `digital_rain/image_layer.py`) can be overridden this way, for example `DIGITALRAIN_IMAGE_BLACK` and `DIGITALRAIN_IMAGE_EDGE`. |
 | `DIGITALRAIN_DEPTH_MODEL` | Path to an ONNX depth model instead of the bundled `assets/models/depth_anything_v2_small_q.onnx`. The Windows build runs it on a background thread and caches each picture's depth map. |
 | `DIGITALRAIN_SURFACE_CACHE` | Folder for the cached surface and depth maps of pictures. Default is a `surfaces` folder inside the settings folder. |
