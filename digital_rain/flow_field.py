@@ -36,6 +36,9 @@ NORMAL_BLUR = 3.0  # texels of blur on the disparity before the normals
 SIZE_NEAR, SIZE_FAR = 1.5, 0.6  # glyph size against the mid depth class's cell, near and far
 RUNOFF_GAIN = 1.4  # run-off: screen tilt of the normal that counts as fully steep
 SOLVE_ITERS = 400  # conjugate gradient steps per level
+# pull toward 0 in the solve, per label map texel: it only fixes each cut-off part's offset, but it
+# also squeezes the grid; the fit's own terms shrink with the texel squared, so the pull does too
+SOLVE_PULL = 1e-6
 # where the grid cannot follow the field (streams fanning out from a dome, swirls), its cells get
 # squashed into slivers and the glyphs smear: a cell whose sides are off their size by more than
 # MAX_STRETCH, or whose rows and columns meet at less than about 60 degrees, is left to the flat
@@ -245,10 +248,9 @@ def directions(disparity, view, vanishing, planes=None):
     return vx, vy, t
 
 
-def _solve(tx, ty, wx, wy, init, iters):
+def _solve(tx, ty, wx, wy, init, iters, eps=1e-4):
     """Least squares x with x[:, 1:] - x[:, :-1] ~ tx (weights wx) and x[1:] - x[:-1] ~ ty (wy),
-    by conjugate gradients, a little pull toward 0 fixing each cut-off part's offset."""
-    eps = 1e-4
+    by conjugate gradients, a little pull toward 0 (`eps`) fixing each cut-off part's offset."""
 
     def apply(x):
         out = eps * x
@@ -292,42 +294,54 @@ def _up(a, shape):
     return surfaces.resize(a.astype(np.float32), shape[0], shape[1])
 
 
-def _weights(d, keep):
+def _weights(d, keep, edge=EDGE):
     """Edge weights of the grid solve: next to nothing across a depth break or open background."""
-    wx = np.exp(-(((d[:, 1:] - d[:, :-1]) / EDGE) ** 2)) * (keep[:, 1:] * keep[:, :-1])
-    wy = np.exp(-(((d[1:] - d[:-1]) / EDGE) ** 2)) * (keep[1:] * keep[:-1])
+    wx = np.exp(-(((d[:, 1:] - d[:, :-1]) / edge) ** 2)) * (keep[:, 1:] * keep[:, :-1])
+    wy = np.exp(-(((d[1:] - d[:-1]) / edge) ** 2)) * (keep[1:] * keep[:-1])
     return wx + 1e-3, wy + 1e-3
 
 
-def _integrate(gx, gy, d, keep, levels=3):
+def _integrate(gx, gy, d, keep, levels=3, edge=EDGE):
     """x whose gradient (per texel) best fits (gx, gy), coarse to fine: the solve at half the
-    size (gradients per coarse texel are twice as big) starts the finer one."""
+    size (gradients per coarse texel are twice as big) starts the finer one. `edge`: the
+    disparity step between neighbours that cuts (EDGE on the label map; a finer map's steps are
+    smaller in proportion), doubled at each coarser level."""
     if levels > 0 and min(gx.shape) >= 16:
-        coarse = _integrate(2.0 * _down(gx), 2.0 * _down(gy), _down(d), _down(keep), levels - 1)
+        coarse = _integrate(
+            2.0 * _down(gx),
+            2.0 * _down(gy),
+            _down(d),
+            _down(keep),
+            levels - 1,
+            min(2.0 * edge, EDGE),
+        )
         init = _up(coarse, gx.shape)
     else:
         init = np.zeros_like(gx)
-    wx, wy = _weights(d, keep)
+    wx, wy = _weights(d, keep, edge)
     tx = 0.5 * (gx[:, 1:] + gx[:, :-1])
     ty = 0.5 * (gy[1:] + gy[:-1])
-    return _solve(tx, ty, wx, wy, init, SOLVE_ITERS)
+    return _solve(tx, ty, wx, wy, init, SOLVE_ITERS, SOLVE_PULL * (edge / EDGE) ** 2)
 
 
-def grid(vx, vy, size, disparity, open_mask):
+def grid(vx, vy, size, disparity, open_mask, scale=1.0):
     """(V, U) per texel in picture heights over glyph size: V grows along the streams, U across
-    them (to the right of a stream running down)."""
+    them (to the right of a stream running down). `scale`: texels per label map texel; the solve
+    then starts that many halvings coarser and cuts at proportionally smaller steps."""
+    levels = 3 + max(0, round(math.log2(scale)))
+    edge = EDGE / scale
     h, _w = vx.shape
     d = np.clip(np.asarray(disparity, np.float32), 0.0, 1.0)
     keep = (np.asarray(open_mask) < 0.5).astype(np.float32)
     inv = (1.0 / h) / size  # one texel in picture heights, over the glyph size
-    u = _integrate(vy * inv, -vx * inv, d, keep)
+    u = _integrate(vy * inv, -vx * inv, d, keep, levels, edge)
     # rows across the streams U actually got (not the ideal field), so they meet them square
     uy, ux = np.gradient(u)
     norm = np.hypot(ux, uy) + 1e-12
     sx, sy = -uy / norm, ux / norm
     flip = (sx * vx + sy * vy) < 0.0  # keep the field's sense: V grows the way the rain runs
     sx, sy = np.where(flip, -sx, sx), np.where(flip, -sy, sy)
-    v = _integrate(sx * inv, sy * inv, d, keep)
+    v = _integrate(sx * inv, sy * inv, d, keep, levels, edge)
     return v.astype(np.float32), u.astype(np.float32)
 
 
@@ -348,18 +362,19 @@ def _mode3(labels, passes):
     return shifted.astype(np.int32) + lo
 
 
-def level(x, size):
-    """x rescaled by powers of two so its cells are about their glyph size across: (x, level)."""
+def level(x, size, scale=1.0):
+    """x rescaled by powers of two so its cells are about their glyph size across: (x, level).
+    `scale`: texels of this map per texel of the label map (the blurs are in those)."""
     h = x.shape[0]
     gy, gx = np.gradient(x)
     spread = np.hypot(gx, gy) * h * size  # cells of x per glyph cell
-    lg = _blur(np.log2(np.maximum(spread, 1e-6)), LEVEL_BLUR)
+    lg = _blur(np.log2(np.maximum(spread, 1e-6)), LEVEL_BLUR * scale)
     k = np.clip(np.round(lg), -MAX_LEVEL, MAX_LEVEL).astype(np.int32)
-    k = _mode3(k, LEVEL_PASSES)
+    k = _mode3(k, round(LEVEL_PASSES * scale))
     return (x * np.exp2(-k)).astype(np.float32), k
 
 
-def distortion(v, u, size, kv, ku):
+def distortion(v, u, size, kv, ku, texel_scale=1.0):
     """Per texel, how far the grid's cells are from square glyph cells of their size, after the
     power-of-two levels kv, ku (taken from the unscaled grid, so a level's edge is no stretch): 1 at
     the MAX_STRETCH / MAX_SKEW limits, above it beyond them. Also (stretch part, skew part)."""
@@ -373,7 +388,7 @@ def distortion(v, u, size, kv, ku):
     skew = np.abs(vx * ux + vy * uy) / np.maximum(np.hypot(vx, vy) * np.hypot(ux, uy), 1e-9)
     a = np.log(stretch) / math.log(MAX_STRETCH)
     b = skew / MAX_SKEW
-    return _blur(np.maximum(a, b), 1.5), a, b
+    return _blur(np.maximum(a, b), 1.5 * texel_scale), a, b
 
 
 def sharpness(lum, shape, width=1024):
@@ -397,12 +412,15 @@ def _confused(view):
     return unsure and view.get("structure", 1.0) < WEAK_STRUCTURE
 
 
-def tables(disparity, open_mask, view, vanishing, lum=None, sharp=None, planes=None):
+def tables(disparity, open_mask, view, vanishing, lum=None, sharp=None, planes=None, fine=None):
     """Field tables for the shader (rows, cols, 4) float32: R = V, G = U (both before their levels),
     B = glyph size (0 where today's grid draws instead: open background, flat ground, plain
     backdrops, squashed cells), A = the two levels (see LEVEL_CODE), and (v_min, v_max) after
     levels. `lum` (0..1, the map's size) finds the plain backdrops and haze, `sharp` (see
-    sharpness) what is out of focus, `planes` (the detector's) the flat faces. None for a picture
+    sharpness) what is out of focus, `planes` (the detector's) the flat faces. `fine`: the same
+    disparity at more texels (surfaces.FINE_SIZE): the directions and what is handed back are
+    still worked out on `disparity`, but the grid is laid on `fine`, so it is cut at the real
+    silhouettes and the table has its size. None for a picture
     with no real camera (a repeating pattern) or no solid surface (see NO_SUBJECT), which keeps
     today's grid."""
     if view is not None and view.get("structure", 1.0) < surfaces.PATTERN_STRUCTURE:
@@ -414,13 +432,8 @@ def tables(disparity, open_mask, view, vanishing, lum=None, sharp=None, planes=N
             return None
     vx, vy, steep = directions(disparity, view, vanishing, planes)
     size = SIZE_FAR + (SIZE_NEAR - SIZE_FAR) * np.clip(_blur(disparity, 4.0), 0.0, 1.0)
-    v, u = grid(vx, vy, size, disparity, open_mask)
-    lv, kv = level(v, size)
-    _, ku = level(u, size)
-    bad = distortion(v, u, size, kv, ku)[0]
-    # the shader scales V and U by their levels itself: scaled here, a level's edge would be a jump
-    # the field texture's linear filter blends into a strip of wrong cells (a seam)
-    good = (open_mask < 0.5) & (bad <= 1.0) & (_blur(steep, 2.0) >= FLAT_HANDBACK)
+    # what today's grid draws instead (besides squashed cells, below), on the label map's scale
+    good = (open_mask < 0.5) & (_blur(steep, 2.0) >= FLAT_HANDBACK)
     if lum is not None:
         gy, gx = np.gradient(_blur(lum, 0.7))
         texture = _blur(np.hypot(gx, gy), 3.0)
@@ -429,8 +442,26 @@ def tables(disparity, open_mask, view, vanishing, lum=None, sharp=None, planes=N
         good &= ~((d < HAZE_DEPTH) & (texture < HAZE_TEXTURE))
     if sharp is not None:
         good &= _blur(sharp, 1.5) >= BLUR_SHARPNESS
+    scale = 1.0
+    if fine is not None and fine.shape[0] > disparity.shape[0]:
+        fh, fw = fine.shape
+        scale = fh / disparity.shape[0]
+        vx, vy = surfaces.resize(vx, fh, fw), surfaces.resize(vy, fh, fw)
+        norm = np.hypot(vx, vy) + 1e-9
+        vx, vy = vx / norm, vy / norm
+        size = surfaces.resize(size, fh, fw)
+        open_mask = surfaces.resize(np.asarray(open_mask, np.float32), fh, fw)
+        good = surfaces.resize(good.astype(np.float32), fh, fw) >= 0.5
+        disparity = np.asarray(fine, np.float32)
+    v, u = grid(vx, vy, size, disparity, open_mask, scale)
+    lv, kv = level(v, size, scale)
+    _, ku = level(u, size, scale)
+    bad = distortion(v, u, size, kv, ku, scale)[0]
+    # the shader scales V and U by their levels itself: scaled here, a level's edge would be a jump
+    # the field texture's linear filter blends into a strip of wrong cells (a seam)
+    good &= (open_mask < 0.5) & (bad <= 1.0)
     # no specks of either grid inside the other
-    good = _blur(good.astype(np.float32), 1.5) >= 0.5
+    good = _blur(good.astype(np.float32), 1.5 * scale) >= 0.5
     size = np.where(good, size, 0.0).astype(np.float32)
     code = ((kv + MAX_LEVEL) * LEVEL_CODE + (ku + MAX_LEVEL)).astype(np.float32)
     out = np.ascontiguousarray(np.stack([v, u, size, code], 2), np.float32)

@@ -293,6 +293,33 @@ Two changes, the stiffest of three levels the owner was shown:
 Wobble 6.2 to about 1.8 degrees, spacing wobble 0.076 to 0.033; about 0.8 s a picture. The flow
 grid now draws on 24 of the 30 pictures (28 before).
 
+## Round 15: resolution (8 Dec)
+
+Owner's hunch: the grid is worked out too coarsely. Depth is now also read from crops of the
+picture in the network's own shape (518x392 on Mac: the whole picture was squashed into it),
+overlapping by FINE_OVERLAP (0.3), each fitted (scale and offset) to the whole picture's map and
+feathered into the next. The broad shape comes from the whole picture's map and the detail above
+it from the crops, split by one blur (a first version added the crops' detail on top of the whole
+map's, so mid-sized relief was counted twice). Stored beside the coarse map as `fine`, 1024 on the
+long side (CACHE_VERSION 3).
+
+The (V, U) grid is solved on the fine map. Directions, labels, planes and the hand-backs stay at 256:
+all are tuned in texels, and a sharper direction field changed nothing measurable (refining it at
+512 or 1024 with the fine depth as edges: wobble within 0.05 degrees on 05, 13, 26, 30).
+
+The first fine grid was worse (26's car 17 to 8 per cent drawn). Cause: the solve's pull toward 0
+(it only fixes each cut-off part's offset) was a fixed 1e-4 per texel, while the fit's own terms
+shrink with the texel squared, so at four times the texels it was 16 times stronger and squeezed
+the grid (stream spacing 0.45 of its target). It now scales with the texel (SOLVE_PULL *
+(edge / EDGE)^2). The same pull squeezed today's grid too (spacing 0.77 to 0.90): SOLVE_PULL is now
+1e-6, so spacing is 0.98 to 1.0, with more of each picture drawn (13: 67 to 71 per cent).
+
+Cost: about 3 s more per picture, once, when its depth is worked out. Going to 2048 would take
+about 12 s for detail smaller than a glyph (at 3440 wide a 1024 texel is about 3.4 px).
+
+Not resolution: 26's car is near black in the picture, and the network draws a whole body there
+whose outline it guesses. The streams follow that body correctly by depth.
+
 ## Tidy for the pull request
 
 - Unit tests (`tests/test_flow_field.py`) on synthetic maps: camera trust, flatness, mountain flanks running down and outward, an upright wall handed back, run-off from above, the (V, U) grid, distortion, the whole-picture gates, sharpness.
