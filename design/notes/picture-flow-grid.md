@@ -349,3 +349,17 @@ this scale is texture, not buildings.
 
 - Unit tests (`tests/test_flow_field.py`) on synthetic maps: camera trust, flatness, mountain flanks running down and outward, an upright wall handed back, run-off from above, the (V, U) grid, distortion, the whole-picture gates, sharpness.
 - The run-off test found a sign error: the normals point into the surface, so run-off sent the rain toward an object's middle. It now runs off to the outline. Stills are unchanged (the streams are the same lines); only the direction the rain travels along them flips.
+
+## Round 18: soft backdrop edge taken out (9 Dec)
+
+Library sweep (30 pictures outside the matrix set, before round 13 against trunk): the waterfall
+under a cloudy sky got ragged black patches inside its clouds. The soft backdrop's ramps reach
+half a ramp under the brightness bar and half again over the flatness bar, so the smoother parts
+of a lit cloud joined the backdrop in part and were drawn black. Off, the patches go; on the matrix
+30 only 08 moves (0.5 per cent of pixels), so the soft edge bought nothing the dark rule had not
+already done. In the library 14 of 30 move: the hard edge is a little more ragged round other
+skies, with no torn clouds. Ramps only inside the bars (never past the hard mask) left dim blotches
+across most skies, worse than either. Removed, with grid_backdrop_soft. Also seen: the clay flat-lay streaks diagonally
+(GeoCalib pitch -40, structure 0.89, trusted; the network gives the ground a slope); the flow grid
+has done that since round 1, left as a known miss. The forest tunnel's streams follow its arches,
+as meant.

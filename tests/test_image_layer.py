@@ -169,28 +169,6 @@ def test_background_mask_ignores_a_bright_area_not_connected_to_the_border():
     assert mask[60, 80] < 0.1
 
 
-def test_soft_background_mask_keeps_a_backdrop_and_fades_a_glow_without_tearing_it():
-    lum = np.full((120, 160), 0.95, np.float32)
-    lum[40:80, 60:100] = 0.1
-    mask = il.soft_background_mask(lum, 0.15)
-    assert mask[2, 2] > 0.9 and mask[60, 80] < 0.1
-    # a noisy glow from the top edge fading into a dark picture: the hard mask is torn where
-    # its noisy pixels cross the bar, the soft one falls off smoothly down the glow
-    rng = np.random.default_rng(5)
-    ys = np.mgrid[0:120, 0:160][0].astype(np.float32)
-    glow = np.clip(0.9 - ys / 100.0 + rng.normal(0.0, 0.04, (120, 160)), 0.0, 1.0).astype(
-        np.float32
-    )
-    hard, soft = il.background_mask(glow), il.soft_background_mask(glow, 0.15)
-
-    def jumps(m):
-        return np.abs(np.diff(m, axis=1)).mean()
-
-    assert jumps(soft) < 0.5 * jumps(hard)
-    column = soft[:, 80]
-    assert column[5] > 0.8 and column[-5] < 0.1
-
-
 def test_grid_backdrop_is_none_in_a_dark_picture_but_kept_in_a_bright_one():
     ys = np.mgrid[0:120, 0:160][0].astype(np.float32)
     # a lit glow from the top edge over a dark scene (fog behind a figure)

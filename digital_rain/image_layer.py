@@ -177,10 +177,6 @@ class ImageTuning:
     # (0..1 luminance) above the open sky is a far shore or a lit object the depth network put at
     # infinity, and gets glyphs; 0 keeps all of it sky
     grid_sky_enclosed: float = 0.04
-    # grid mode: the open backdrop fades in over a luminance ramp this wide instead of a hard
-    # cut, so a glow with no edge (haze, fog, light rays) is not torn out of the picture; 0 keeps
-    # the hard edge (background_mask)
-    grid_backdrop_soft: float = 0.15
     # grid mode: in a picture whose rest is darker than this (median luminance), a bright smooth
     # area at the edge is lit haze or a light, not a backdrop, and keeps its glyphs; 0 off
     grid_backdrop_dark: float = 0.15
@@ -965,44 +961,16 @@ def background_mask(lum):
     return _red_plane(big).astype(np.float32) / 255.0
 
 
-def soft_background_mask(lum, ramp):
-    """background_mask with soft edges: how far each pixel is over the brightness bar and under
-    the flatness bar, each on a ramp (`ramp` wide in luminance), kept where it joins the frame
-    edge. A glow has no edge, so a hard bar cuts a ragged hole round its noisy pixels."""
-    height, width = lum.shape
-    step = max(1, max(height, width) // BACKGROUND_MASK_SIZE)
-    small = lum[::step, ::step]
-    mean = _wide_blur(small, 6)
-    deviation = np.sqrt(np.maximum(_wide_blur(small * small, 6) - mean * mean, 0.0))
-    flat = TUNING.background_flatness
-    bright = np.clip((_gaussian(small, 1.5) - TUNING.background_luminance) / ramp + 0.5, 0.0, 1.0)
-    smooth = np.clip((flat - deviation) / (0.5 * flat) + 0.5, 0.0, 1.0)
-    share = bright * smooth
-    border = np.zeros(share.shape, bool)
-    border[0, :] = border[-1, :] = True
-    border[:, 0] = border[:, -1] = True
-    share = _gaussian(share * _flood(border, share > 0.25), 1.0)
-    big = pygame.transform.smoothscale(
-        _gray_surface((np.clip(share, 0.0, 1.0) * 255).astype(np.uint8)), (width, height)
-    )
-    return _red_plane(big).astype(np.float32) / 255.0
-
-
 def grid_backdrop(lum, hard):
-    """Grid mode's open backdrop (0..1, full size): `hard` (background_mask), or its soft-edged
-    form, and none at all in a dark picture: there a bright smooth area at the edge is lit haze,
-    fog or a light, and drawn black it is a hole torn out of the picture."""
-    tune = TUNING
-    backdrop = (
-        soft_background_mask(lum, tune.grid_backdrop_soft)
-        if tune.grid_backdrop_soft > 0.0
-        else hard
-    )
-    if tune.grid_backdrop_dark > 0.0:
-        rest = lum[backdrop < 0.5]
-        if rest.size and float(np.median(rest)) < tune.grid_backdrop_dark:
-            return np.zeros_like(backdrop)
-    return backdrop
+    """Grid mode's open backdrop (0..1, full size): `hard` (background_mask), and none at all in
+    a dark picture: there a bright smooth area at the edge is lit haze, fog or a light, and drawn
+    black it is a hole torn out of the picture. (Soft-edged bars were tried: their ramps reach
+    past the bars into the textured parts of a lit cloud and tear holes there instead.)"""
+    if TUNING.grid_backdrop_dark > 0.0:
+        rest = lum[hard < 0.5]
+        if rest.size and float(np.median(rest)) < TUNING.grid_backdrop_dark:
+            return np.zeros_like(hard)
+    return hard
 
 
 def _water_candidates(small, sky, horizon_y):
