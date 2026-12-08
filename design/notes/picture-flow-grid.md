@@ -273,6 +273,26 @@ WEAK_STRUCTURE (0.4) counts as confused as well, still only for pictures with li
 Of the 204 that catches 109 and 89 (a dark close-up of rock texture, which barely changes: most
 of it was already on today's grid); 154 and 52 have a subject (44%, 21%) and keep their flow.
 
+## Round 14: wavy streams (8 Dec)
+
+Owner: some pictures brilliant, others hit and miss, lots of waviness. Measured on the 30
+matrix-rain pictures as the stream direction's wobble against its own 8-texel average (cells the
+flow grid draws): 6.2 degrees. Nearly all of it is in the direction field (6.5) rather than the
+grid fit, and none of it is fine noise: blurring the depth before the normals changed nothing.
+The fall line follows medium-sized relief in the depth (a car's panels and arches, a city of
+buildings smaller than the map resolves). More depth detail does not help: the network run on
+half-picture crops (twice the detail) gives the same or more wobble over the same picture span
+(26: 2.8-3.2 to 3.8-4.1 degrees; 05 and 18 alike).
+
+Two changes, the stiffest of three levels the owner was shown:
+- coherence gate: the surface steers only where its fall line keeps one direction over
+  COHERENT_SPAN (12) texels; elsewhere the rays or columns are drawn (05's buildings get columns);
+- SMOOTH_ITERS 14 to 400, with neighbours running apart counting cos^RIDGE_POWER (16): the plain
+  passes averaged a mountain's two flanks into each other across a smooth ridge (the flank test
+  failed), now the ridge stays.
+Wobble 6.2 to about 1.8 degrees, spacing wobble 0.076 to 0.033; about 0.8 s a picture. The flow
+grid now draws on 24 of the 30 pictures (28 before).
+
 ## Tidy for the pull request
 
 - Unit tests (`tests/test_flow_field.py`) on synthetic maps: camera trust, flatness, mountain flanks running down and outward, an upright wall handed back, run-off from above, the (V, U) grid, distortion, the whole-picture gates, sharpness.
