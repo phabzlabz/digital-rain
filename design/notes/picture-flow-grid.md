@@ -335,6 +335,16 @@ three and changes no other matrix picture; in the wider library, dark pictures w
 the star destroyer, the Bugattis at dusk) now draw that sky in glyphs instead of torn black.
 Owner: ship it.
 
+## Round 17: busy cities (9 Dec)
+
+Sweep misses 01, 06, 09, 12, 27, 28 (dense cities from above) read as mush. 01 and 06 are labelled
+97 per cent floor: from high up with a long lens (GeoCalib 14.5 degrees) the depth planes fit the
+whole city as one ground plane, and the fan toward a point above the frame raked rays across every
+building. NARROW_LENS 12 to 18: the 30 run 12.3 to 15.2 (27, 07, 06, 01, 29, 02) and then 23 up.
+01 and 06 lose the rays; 02, 07 and 29 lose a faint fan in their bottom rows; 27 barely changes.
+The rest of the mush is the glyph size: a lit window is half a glyph wide, so a dense city at
+this scale is texture, not buildings.
+
 ## Tidy for the pull request
 
 - Unit tests (`tests/test_flow_field.py`) on synthetic maps: camera trust, flatness, mountain flanks running down and outward, an upright wall handed back, run-off from above, the (V, U) grid, distortion, the whole-picture gates, sharpness.
