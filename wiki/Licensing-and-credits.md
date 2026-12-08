@@ -18,9 +18,9 @@ Digital Rain began as a fork of madkoding's matrix-screensaver (https://github.c
 |---|---|---|
 | Rezmason's matrix project | The Matrix Code font, the glyph atlases and the Resurrections glyphs, used at run time by the three film looks | MIT, Copyright (c) 2018 Rezmason |
 | AMD FidelityFX Super Resolution 1.0 | The GLSL port in `digital_rain/fsr.py` of the EASU and RCAS passes, for optional upscaling | MIT, Copyright (c) 2021 Advanced Micro Devices, Inc. |
-| Depth Anything V2 Small (Core ML conversion by Apple) | macOS only: depth estimate of background pictures in the In the rain mode | Apache-2.0 |
-| Depth Anything V2 Small (quantised ONNX, onnx-community) | Windows only: depth estimate of background pictures in the In the rain mode | Apache-2.0 |
-| GeoCalib camera network (Core ML and ONNX conversions of the ETH Zurich weights) | Places the vanishing point of background pictures in the In the rain mode from the camera's tilt and lens | Code Apache-2.0, weights CC BY 4.0 |
+| Depth Anything V2 Small (Core ML conversion by Apple) | macOS only: depth estimate of background pictures drawn by the rain | Apache-2.0 |
+| Depth Anything V2 Small (quantised ONNX, onnx-community) | Windows only: depth estimate of background pictures drawn by the rain | Apache-2.0 |
+| GeoCalib camera network (Core ML and ONNX conversions of the ETH Zurich weights) | Places the vanishing point of background pictures drawn by the rain from the camera's tilt and lens | Code Apache-2.0, weights CC BY 4.0 |
 | ONNX Runtime | Windows only: runs the ONNX depth and camera models | MIT |
 | Python (CPython) | The interpreter inside the `.scr` | PSF License |
 | pygame-ce and SDL2 | Window, input and CPU drawing | LGPL-2.1 for pygame-ce, zlib for SDL2 |

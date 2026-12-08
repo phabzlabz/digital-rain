@@ -72,7 +72,7 @@ Full document: [film-reference-resurrections.md](https://github.com/phabzlabz/di
 
 ## Pictures in the rain
 
-Three design notes in `design/notes/` record the work on pictures that the rain draws (the In the rain mode):
+Three design notes in `design/notes/` record the work on pictures that the rain draws (the Drawn by the rain style):
 
 * [picture-in-rain-grid.md](https://github.com/phabzlabz/digital-rain/blob/main/design/notes/picture-in-rain-grid.md) explains why the picture should live in the rain's own grid. Two grids that disagreed about what is revealed, how much rain is dimmed and which glyph is on top caused visible artefacts such as cut-off glyphs and black boxes.
 * [rain-motion-in-picture.md](https://github.com/phabzlabz/digital-rain/blob/main/design/notes/rain-motion-in-picture.md) diagnoses why the rain stopped moving once a picture was shown. It lays out plans to keep the rain falling inside the picture, following perspective. A flow-field variant was built from one of those plans and rejected in favour of the existing perspective pass.

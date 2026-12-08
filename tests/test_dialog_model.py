@@ -126,3 +126,16 @@ def test_include_subfolders_sits_under_the_folder_and_needs_one():
     m.control_set("image_subfolders", True)
     assert m.to_cfg()["image_subfolders"] is True
     assert m.summary("images")[0].startswith("Your folder and subfolders")
+
+
+def test_picture_style_help_describes_the_selected_style():
+    m = dm.Model(settings.clean(None), ())
+    assert dict(dm.SEGMENTS["image_mode"]) == {
+        "grid": "Drawn by the rain",
+        "classic": "Laid over the rain",
+    }
+    m.set("image_mode", "grid")
+    assert m.row("image_mode").help == dm.VALUE_HELP["image_mode"]["grid"]
+    assert "10 seconds" in m.row("image_mode").help
+    m.set("image_mode", "classic")
+    assert m.row("image_mode").help == dm.VALUE_HELP["image_mode"]["classic"]

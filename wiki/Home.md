@@ -51,7 +51,7 @@ The Windows download is `DigitalRain-Setup.exe` and the Mac one is `DigitalRain.
 
 | Picture | Message |
 |---|---|
-| ![A picture formed by the rain in the Over the rain style, of a cat portrait](https://github.com/phabzlabz/digital-rain/raw/main/docs/picture.png) | ![Wake up, Neo... forming out of rain glyphs, set on the Message and clock page with Your text](https://github.com/phabzlabz/digital-rain/raw/main/docs/message.png) |
+| ![A picture formed by the rain in the Laid over the rain style, of a cat portrait](https://github.com/phabzlabz/digital-rain/raw/main/docs/picture.png) | ![Wake up, Neo... forming out of rain glyphs, set on the Message and clock page with Your text](https://github.com/phabzlabz/digital-rain/raw/main/docs/message.png) |
 
 ![The default look, The Matrix (1999), on one 3440 by 1440 ultrawide monitor](https://github.com/phabzlabz/digital-rain/raw/main/docs/screenshot.png)
 

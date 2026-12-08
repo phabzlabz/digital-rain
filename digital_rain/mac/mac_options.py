@@ -220,6 +220,13 @@ def tab_segment_width():
     return tab_view_width() / len(dm.PAGES)
 
 
+def segmented_width(opts, room):
+    """Width of a segmented control: equal segments, 90 points each or wide enough for
+    the longest label (CHAR_W per character, plus padding), within `room`."""
+    longest = max(len(label) for _v, label in opts)
+    return min(len(opts) * max(90, longest * CHAR_W + 20), room)
+
+
 def text_lines(text, width, small=False):
     """Lines `text` wraps to in a label `width` points wide (word wrap with the
     conservative CHAR_W / SMALL_CHAR_W), at least 1."""
@@ -252,6 +259,7 @@ def help_texts(key):
     for text in (
         dm.HELP.get(key, "") if key != "message_text" else "",
         dm.DISABLED_HELP.get(key, ""),
+        *dm.VALUE_HELP.get(key, {}).values(),
     ):
         if key in MAC_HELP:
             text = (text + " " + MAC_HELP[key]).strip()
@@ -466,7 +474,7 @@ class OptionsSheet:
         ak = self.ak
         opts = self.model.options(key)
         seg = ak.NSSegmentedControl.alloc().initWithFrame_(
-            self._rect(x + LABEL_W, y, min(90 * len(opts), width - LABEL_W), 26)
+            self._rect(x + LABEL_W, y, segmented_width(opts, width - LABEL_W), 26)
         )
         seg.setSegmentCount_(len(opts))
         for i, (_v, label) in enumerate(opts):

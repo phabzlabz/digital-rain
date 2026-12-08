@@ -40,9 +40,9 @@ A separate option types short messages from the film ("Wake up, Neo...", "The Ma
 
 ## Pictures
 
-The rain can form pictures from a folder of your own (JPG, PNG, WebP or BMP), one after another. Two styles exist. Over the rain, the picture forms from its own characters on top of the rain. In the rain, the falling characters brighten to draw the picture, so the rain keeps a single grid. Its streams follow each surface of the picture, running down a mountain's flanks or a car's bonnet the way rain would, while flat ground fans toward the vanishing point and walls keep straight columns.
+The rain can form pictures from a folder of your own (JPG, PNG, WebP or BMP), one after another. Two styles exist. Laid over the rain, the picture is built from characters of its own on a layer in front of the rain, which keeps falling behind it. Drawn by the rain, the rain's own falling characters light up to draw the picture, so the rain keeps a single grid. Its streams follow each surface of the picture, running down a mountain's flanks or a car's bonnet the way rain would, while flat ground fans toward the vanishing point and walls keep straight columns.
 
-In-the-rain mode uses an estimate of each picture's depth and surfaces, so that figures, corridors and floors keep their perspective. The Windows build estimates depth with a bundled ONNX model and the macOS build with a bundled Core ML model. Each picture is analysed once, on a background thread, the first time it is shown, and the depth map is cached. On a first run a picture waits up to 10 seconds for its own map, and the network works on that picture first. The first pictures on a new install or a new folder are then not drawn flat. Later runs find the maps on disk and never wait. A picture whose map is still missing after the wait is drawn by an older vanishing-point path. Pictures need the GPU renderer, a film look, rain falling down and the same look on every monitor.
+Drawn by the rain uses an estimate of each picture's depth and surfaces, so that figures, corridors and floors keep their perspective. The Windows build estimates depth with a bundled ONNX model and the macOS build with a bundled Core ML model. Each picture is analysed once, on a background thread, the first time it is shown, and the depth map is cached. On a first run a picture waits up to 10 seconds for its own map, and the network works on that picture first. The first pictures on a new install or a new folder are then not drawn flat. Later runs find the maps on disk and never wait. A picture whose map is still missing after the wait is drawn by an older vanishing-point path. Pictures need the GPU renderer, a film look, rain falling down and the same look on every monitor.
 
 Subfolders can be included, with limits on depth, picture count, folder count and search time so that pointing the saver at a whole drive cannot stall its start.
 
@@ -64,7 +64,7 @@ The GPU renderer is the default. When OpenGL is unavailable (a Remote Desktop se
 
 Optional AMD FSR 1.0 upscaling renders at 67%, 59% or 50% of the resolution per axis (the Quality, Balanced and Performance modes) and upscales with a GLSL port of AMD's EASU and RCAS passes. It is off by default. The rain shader is cheap, so on a fast GPU FSR costs more than it saves. It is meant for weak or integrated GPUs and very high resolutions. Scanlines, interlacing and flicker are applied after upscaling so they stay one real pixel row thick.
 
-In-the-rain pictures on a display 2000 pixels wide or more render at Quality upscaling at least, whatever the setting says, because their picture passes held the frame rate near 20 FPS at full resolution.
+Pictures drawn by the rain on a display 2000 pixels wide or more render at Quality upscaling at least, whatever the setting says, because their picture passes held the frame rate near 20 FPS at full resolution.
 
 HDR output lets the brightest characters go above SDR white on an HDR display. Windows caps highlights at eight times your SDR content brightness.
 
