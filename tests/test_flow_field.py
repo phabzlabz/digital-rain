@@ -111,11 +111,28 @@ def test_tables_draw_the_mountain_and_hand_back_open_background():
     out = flow_field.tables(disparity, open_mask, LEVEL, None)
     assert out is not None
     table, (v_min, v_max) = out
-    assert table.shape == (H, W, 3) and table.dtype == np.float32
+    assert table.shape == (H, W, 4) and table.dtype == np.float32
     assert v_max > v_min
     size = table[..., 2]
     assert (size[open_mask > 0.5] == 0.0).all()
     assert (size > 0.0).mean() > 0.2
+
+
+def test_tables_keep_the_grid_before_its_levels_and_the_levels_apart():
+    # scaled in the table, a level's edge is a jump the texture filter smears into a seam
+    disparity = _mountain()
+    disparity[: H // 6] = 0.0
+    open_mask = (disparity <= 0.0).astype(np.float32)
+    table, _ = flow_field.tables(disparity, open_mask, LEVEL, None)
+    code = table[..., 3]
+    assert (code == np.round(code)).all()
+    kv = code // flow_field.LEVEL_CODE - flow_field.MAX_LEVEL
+    ku = code % flow_field.LEVEL_CODE - flow_field.MAX_LEVEL
+    assert (np.abs(kv) <= flow_field.MAX_LEVEL).all() and (np.abs(ku) <= flow_field.MAX_LEVEL).all()
+    on = table[..., 2] > 0.0
+    for raw in (table[..., 0], table[..., 1]):
+        step = np.abs(np.diff(raw, axis=1))[on[:, 1:] & on[:, :-1]]
+        assert step.max() < 20.0 * np.median(step) + 1e-6
 
 
 def test_tables_keep_todays_grid_for_patterns_and_pictures_with_no_surface():

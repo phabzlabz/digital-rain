@@ -1512,7 +1512,7 @@ def analyse(path, max_size, detail, cell_px, detect=False):
         FieldInfo(v_min, v_max, float(mode), float(glyph_size.min())),
     )
     if flow is not None:
-        # flow grid: the field texture carries (V, U, size) per texel; mode 3 tells the shader
+        # flow grid: the field texture carries (V, U, size, levels) per texel, mode 3 for the shader
         flow_tab, (fv_min, fv_max) = flow
         field = PreparedField(
             flow_tab.shape[1],
@@ -1741,7 +1741,9 @@ class ImageLayer:
             return False
         field = image.field
         if field_texture is None:
-            field_texture = self.ctx.texture((field.width, field.height), 3, field.data, dtype="f4")
+            parts = len(field.data) // (field.width * field.height * 4)  # flow grid tables: 4
+            size = (field.width, field.height)
+            field_texture = self.ctx.texture(size, parts, field.data, dtype="f4")
             field_texture.filter = (moderngl.LINEAR, moderngl.LINEAR)
             field_texture.repeat_x = field_texture.repeat_y = False
             self.staged[pic][3] = field_texture
