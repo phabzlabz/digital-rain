@@ -262,6 +262,17 @@ nearer-than-focus depth (snow and stars read as the sharpest thing: 105 of 204 p
 no crisp detail anywhere (173 of 204) and BLUR_SHARPNESS raised to 0.12 to 0.2 (1% to 46% of
 the rock, 25 to 113 pictures) all fail. A learned defocus network would be the next step.
 
+## Round 13: the text poster (109) (8 Dec)
+
+109 (a disc of text on black) drew arcs round an invented dome. It passed both gates: structure
+0.31 is over PATTERN_STRUCTURE, and the no-subject gate (2% subject, 77% open) only fired for a
+camera rolled over CONFUSED_ROLL (109: 6 degrees). GeoCalib is unsure of its pitch (5.6, over
+VIEW_TRUST), but so are 86 of the 204, and structure alone sits too near real scenes (city
+model 52 at 0.34, stormtrooper crowd 154 at 0.36). Now an unsure read with structure under
+WEAK_STRUCTURE (0.4) counts as confused as well, still only for pictures with little subject.
+Of the 204 that catches 109 and 89 (a dark close-up of rock texture, which barely changes: most
+of it was already on today's grid); 154 and 52 have a subject (44%, 21%) and keep their flow.
+
 ## Tidy for the pull request
 
 - Unit tests (`tests/test_flow_field.py`) on synthetic maps: camera trust, flatness, mountain flanks running down and outward, an upright wall handed back, run-off from above, the (V, U) grid, distortion, the whole-picture gates, sharpness.
