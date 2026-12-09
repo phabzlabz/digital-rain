@@ -2,6 +2,13 @@
 
 Notable changes to Digital Rain. Versions follow [semantic versioning](https://semver.org/).
 
+## 2.3.0 (2026-12-09)
+
+### Added
+
+- Wallpaper Engine: pictures Laid over the rain. Pick a Picture folder in the wallpaper's panel and its pictures form over the rain one after another, as in the saver, with Order, Picture detail, Time per picture, Rain between pictures, Transition speed-up and Keep clock over pictures. Each picture is analysed in the page by a port of the saver's analysis that gives the same result. Drawn by the rain stays saver-only. Checked in Wallpaper Engine on Windows: the folder is read and pictures form and sweep over the rain.
+- Wallpaper Engine: the Workshop description and the update steps are in the wiki page, for the owner to paste into the editor.
+
 ## 2.2.0 (2026-12-09)
 
 ### Changed

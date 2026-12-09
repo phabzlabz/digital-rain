@@ -2,7 +2,7 @@
 
 A web (WebGL2) wallpaper for Wallpaper Engine that runs the same rain as the saver. It lives in this repository so the looks, shaders and glyph assets stay single-source.
 
-Status: v1 renders. All three film looks and Custom run in a browser (WebGL2) with the shaders unchanged apart from the header, at 1 to 3 ms a frame on an RTX 4080. Pixel parity: the three film looks match the saver's golden frames to within 2 units a channel (`parity.py`), and the message golden matches outside the clock's own box. Pictures are omitted on purpose. Releases attach the build as `DigitalRain-Wallpaper.zip`; the Workshop upload is manual. The wiki page [Wallpaper Engine](../wiki/Wallpaper-Engine.md) is the overview.
+Status: v2.3.0 renders, with pictures Laid over the rain. All three film looks and Custom run in a browser (WebGL2) with the shaders unchanged apart from the header, at 1 to 3 ms a frame on an RTX 4080. Pixel parity: the three film looks match the saver's golden frames to within 2 units a channel (`parity.py`), and the message golden matches outside the clock's own box. Pictures are Laid over the rain only (`image_mode` classic), analysed in the page by a port of the saver's analysis that matches it exactly on the parity pictures (`parity.py analysis`). Releases attach the build as `DigitalRain-Wallpaper.zip`; the Workshop upload is manual. The wiki page [Wallpaper Engine](../wiki/Wallpaper-Engine.md) is the overview.
 
 ## Layout
 
@@ -13,7 +13,10 @@ Status: v1 renders. All three film looks and Custom run in a browser (WebGL2) wi
 | `index.html`, `src/main.js` | The page: Wallpaper Engine properties, canvas size, frame loop. `?preset=reloaded&speed=1.5` sets properties in a plain browser. |
 | `src/looks.js` | Hand port of `looks.resolve`, `settings.active_layers` and the time helpers. |
 | `src/message.js` | Hand port of `rain_message.py`: the message and clock. |
-| `src/rain.js` | Hand port of the pass structure and uniform planning in `gl_renderer.py`. |
+| `src/rain.js` | Hand port of the pass structure and uniform planning in `gl_renderer.py`, the picture reveal pass included. |
+| `src/analysis.js` | Hand port of the brightness-only picture analysis in `image_layer.py` (`analyse` with `detect=False`), with `pygame.transform.smoothscale` ported bit for bit. Runs in a worker built from its own source, or on the page when a worker cannot start. |
+| `src/pictures.js` | Hand port of `image_layer.ImageLayer`: the order, timing, sweep and speed-up of the show, and the texture upload. |
+| `parity_analysis.js` | Runs `src/analysis.js` in node for `parity.py analysis`. Not shipped. |
 
 `bundle.js` holds the shaders, presets, constants and atlases, so the page never needs `fetch()` on a local file.
 
@@ -27,7 +30,8 @@ The saver (Windows and Mac) and the wallpaper render the same rain. A change tha
 | A preset in `assets/presets/` | Copied as is. Nothing else to do. |
 | A glyph atlas or the film font | Copied as is. |
 | `SCENE_PARAMS` or the pass structure in `gl_renderer.py` | Mirror it in `wallpaper/src/` (the JS renderer). |
-| Uniform planning in `gl_renderer.py` (`_scene_plan`, `_final_plan`, `_frame_scene_uniforms`) or the look logic in `looks.py` | Mirror it in `wallpaper/src/`. This is the code that is duplicated by hand. |
+| Uniform planning in `gl_renderer.py` (`_scene_plan`, `_final_plan`, `_frame_scene_uniforms`, `_init_image_static`, `_image_frame`) or the look logic in `looks.py` | Mirror it in `wallpaper/src/`. This is the code that is duplicated by hand. |
+| The classic picture analysis in `image_layer.py` (`analyse` without `detect`, and the helpers it calls) or the show in `ImageLayer` | Mirror it in `src/analysis.js` or `src/pictures.js`, then run `python wallpaper/parity.py analysis` (CI runs it too). `ImageTuning` values reach the page through `bake.py`, so a tuning change needs nothing more. |
 | A setting in `settings.DEFAULTS`, `RANGES` or `ENUMS` | Add, or deliberately omit, the matching property in `wallpaper/project.json` (table below). |
 | A look or a setting's behaviour in `README.md` or `wiki/` | Update the wallpaper column of the table below and the Workshop description. |
 
@@ -35,7 +39,7 @@ Both renderers are checked against the same golden frames (`tools/checks/golden/
 
 ## Settings
 
-The panel follows the saver's settings dialog: the same pages as header rows, the same order inside each page, and the saver's labels (`dialog_model.PAGES`, `PAGE_ROWS`, `LABELS`; `bake.py` reads them, and `tests/test_wallpaper_project.py` fails if they drift). Wallpaper Engine has no real sections, so each page header is a label-only text property (`group_look` and so on). Pages with no wallpaper counterpart, React to computer load and Pictures, are omitted (table below).
+The panel follows the saver's settings dialog: the same pages as header rows, the same order inside each page, and the saver's labels (`dialog_model.PAGES`, `PAGE_ROWS`, `LABELS`; `bake.py` reads them, and `tests/test_wallpaper_project.py` fails if they drift). Wallpaper Engine has no real sections, so each page header is a label-only text property (`group_look` and so on). The page with no wallpaper counterpart, React to computer load, is omitted (table below).
 
 | Panel group | Properties, in panel order |
 |---|---|
@@ -43,6 +47,11 @@ The panel follows the saver's settings dialog: the same pages as header rows, th
 | Motion and layout | `direction`, `speed`, `pulse` (Stutter), `density`, `glyph_scale` (Character size), `depth` |
 | Message and clock | `message` (Show in the rain), `clock_position`, `clock_layout`, `clock_font_size`, `clock_24h`, `message_text` (Your text), `message_font` (Letter font), `message_bold`, `message_italic`, `message_font_size`, `message_position`, `easter_egg` |
 | Graphics | `render_scale` (wallpaper-only) |
+| Pictures | `image_dir` (Picture folder), `image_order`, `image_detail`, `image_period`, `image_gap`, `image_rush` |
+
+`clock_over_pictures` (Keep clock over pictures) sits in Message and clock, shown only for the always-on clock.
+
+Pictures: `image_dir` is a Wallpaper Engine directory property in `fetchall` mode. Wallpaper Engine sends the page every file in the folder and its subfolders, and later additions and removals, through `userDirectoryFilesAddedOrChanged` and `userDirectoryFilesRemoved` (`src/main.js`); the page keeps the JPG, PNG, WebP and BMP files. In a plain browser `?pictures=pics/a.jpg,pics/b.png` lists pictures by URL instead. Each picture is decoded to at most 4096 px on its long side, analysed in a worker and uploaded a step per frame, while the previous one shows. The picture path of the scene shader (`u_img_on`, `u_rev_pass`) is compiled in only while there are pictures, so the rain alone keeps its short compile. Only the film looks falling straight down show pictures, as in the saver. Tried in Wallpaper Engine on Windows: its browser lets the page read the pixels of a picture loaded from the folder, so the analysis runs and pictures form over the rain. If a picture ever fails to read (a tainted canvas), it is skipped and the rain carries on plain; the console says `picture skipped:`.
 
 Wording that differs from the saver, because the saver has no label for it: the font picker's bold, italic and size become their own rows here (Bold letters, Italic letters, Letter size). They are `LABEL_OVERRIDES` in `bake.py`. The saver's Keep clock on screen switch is the `clock_fixed` choice of Show in the rain here.
 
@@ -65,7 +74,8 @@ Left out, with the reason:
 | `live_source`, `live_target`, `live_strength` | A web page can't read CPU or GPU load. |
 | `monitors` | Wallpaper Engine runs one instance per monitor with its own profile. |
 | `font_path` | A web page can't read an arbitrary file from disk. The film font is bundled. |
-| `image_*` (pictures) | Omitted. A picture needs a folder the user picks, which a web page cannot scan, and nothing in the wallpaper asks for one. Not planned. |
+| `image_mode` | Laid over the rain only. Drawn by the rain needs the depth networks, which a web page does not run. |
+| `image_subfolders` | Wallpaper Engine always includes a directory property's subfolders. |
 
 Keep this table and `project.json` in step with `digital_rain/settings.py`.
 

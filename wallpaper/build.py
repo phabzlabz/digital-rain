@@ -54,12 +54,13 @@ COPY = {
 }
 
 
-# Features v1 never uses, fixed to 0 so the compiler drops their code. ANGLE compiles the scene
-# shader through HLSL, and with the picture and message paths left in it took 22 s on a cold
-# start (3 s without). Each becomes a constant instead of a uniform; rain.js ignores the
-# uniform setting for it. Re-enable one here when the wallpaper gains that feature. u_msg_on is
-# fixed per load in rain.js instead: 0 unless the message setting is on.
-OFF_FLAGS = ("u_img_on", "u_img_grid", "u_rev_pass")
+# Features the wallpaper never uses, fixed to 0 so the compiler drops their code. ANGLE compiles
+# the scene shader through HLSL, and with the picture and message paths left in it took 22 s on a
+# cold start (3 s without). Each becomes a constant instead of a uniform; rain.js ignores the
+# uniform setting for it. Pictures are Laid over the rain only, so the grid path (Drawn by the
+# rain) stays out. u_msg_on, u_img_on and u_rev_pass are fixed per load in rain.js instead: 0
+# unless the message is on or there are pictures to show.
+OFF_FLAGS = ("u_img_grid",)
 
 
 def specialise(name, source):

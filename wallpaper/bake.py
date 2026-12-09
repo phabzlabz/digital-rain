@@ -5,13 +5,14 @@ Everything here reuses digital_rain code, so the wallpaper's glyph tiles and num
 saver's, not a copy.
 """
 
+import dataclasses
 import json
 import os
 
 import numpy as np
 import pygame
 
-from digital_rain import dialog_model, glyphs, looks, settings
+from digital_rain import dialog_model, glyphs, image_layer, looks, settings
 from digital_rain import gl_renderer as gr
 
 
@@ -79,6 +80,8 @@ def constants(atlases):
         "preset_names": list(settings.PRESET_NAMES),
         "atlases": atlases,
         "phrases": list(settings.PHRASES),
+        # the picture analysis and show (src/analysis.js, src/pictures.js) read the saver's tuning
+        "image_tuning": dataclasses.asdict(image_layer.TUNING),
         "defaults": {
             **{key: settings.DEFAULTS[key] for key, *_ in PROPERTIES},
             **{key: spec["value"] for key, spec in WALLPAPER_ONLY.items()},
@@ -102,10 +105,10 @@ def bake(out_dir):
     return data
 
 
-# Panel pages kept from the saver's dialog (dialog_model.PAGES). React to computer load and
-# Pictures have no wallpaper counterpart (wallpaper/README.md). Graphics holds the wallpaper-only
-# render_scale, since the saver's Graphics page is otherwise all omitted settings.
-PANEL_PAGES = ("look", "motion", "message", "rendering")
+# Panel pages kept from the saver's dialog (dialog_model.PAGES). React to computer load has no
+# wallpaper counterpart (wallpaper/README.md). Graphics holds the wallpaper-only render_scale,
+# since the saver's Graphics page is otherwise all omitted settings.
+PANEL_PAGES = ("look", "motion", "message", "rendering", "images")
 # Control kind and slider step of each kept key. Everything else about a row, its page, its
 # position and its label, comes from dialog_model so the two panels cannot drift apart.
 CONTROLS = {
@@ -136,6 +139,15 @@ CONTROLS = {
     "message_italic": ("bool", None),
     "message_font_size": ("slider", 1),
     "easter_egg": ("bool", None),
+    "clock_over_pictures": ("bool", None),
+    # Pictures: Laid over the rain only (image_mode classic), so How pictures appear is left out;
+    # Wallpaper Engine always reads a directory property's subfolders, so Include subfolders is too
+    "image_dir": ("directory", None),
+    "image_order": ("combo", None),
+    "image_detail": ("slider", 0.05),
+    "image_period": ("slider", 5),
+    "image_gap": ("slider", 1),
+    "image_rush": ("slider", 0.1),
 }
 # Wording that differs from dialog_model.LABELS, and why. The saver's font picker holds bold,
 # italic and size inside one dialog, so those three have no saver label; Wallpaper Engine has
@@ -207,6 +219,7 @@ MESSAGE_ONLY = {
     "message_font_size": "message.value != 'off' || easter_egg.value == true",
     "message_bold": "message.value != 'off' || easter_egg.value == true",
     "message_italic": "message.value != 'off' || easter_egg.value == true",
+    "clock_over_pictures": "message.value == 'clock_fixed'",
 }
 LABELS = {
     "custom": "Custom",
@@ -243,6 +256,10 @@ def project_json(defaults):
         if ptype == "slider":
             lo, hi = settings.RANGES[key]
             prop.update(min=lo, max=hi, step=step, editable=True)
+        elif ptype == "directory":
+            # fetchall: the page gets every file of the folder, and later changes, through
+            # userDirectoryFilesAddedOrChanged / userDirectoryFilesRemoved (src/main.js)
+            prop["mode"] = "fetchall"
         elif ptype == "combo":
             values = settings.PRESET_NAMES if key == "preset" else settings.ENUMS[key]
             prop["options"] = [
@@ -260,7 +277,8 @@ def project_json(defaults):
         "type": "web",
         "preview": "preview.png",
         "description": "The Matrix digital rain, rendered on the GPU. Film looks measured "
-        "against the films. Glyphs by Rezmason (Matrix-Code font, see fonts/LICENSE).",
+        "against the films. Your own pictures can form over the rain: pick a Picture folder. "
+        "Glyphs by Rezmason (Matrix-Code font, see fonts/LICENSE).",
         "tags": ["Abstract", "Sci-Fi"],
         "general": {"properties": props},
     }
