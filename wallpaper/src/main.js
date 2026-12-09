@@ -17,13 +17,28 @@
   let dirty = true;
   let t0 = performance.now();
 
-  // Wallpaper Engine calls this with only the properties that changed.
+  // Wallpaper Engine calls this with only the properties that changed. The picture folder
+  // (image_dir, a directory property) also sends its files through the two directory calls;
+  // they can arrive before the renderer exists, so they wait in `files` until then.
+  const files = { added: [], removed: [] };
+  const pictures = () => rain && rain.pictures;
   window.wallpaperPropertyListener = {
     applyUserProperties(props) {
       for (const [key, p] of Object.entries(props)) {
         if (key in cfg && p.value !== undefined) cfg[key] = p.value;
       }
+      if (props.image_dir && !props.image_dir.value && pictures()) pictures().clear();
       dirty = true;
+    },
+    userDirectoryFilesAddedOrChanged(name, changed) {
+      if (name !== "image_dir") return;
+      if (pictures()) pictures().add(changed);
+      else files.added.push(...changed);
+    },
+    userDirectoryFilesRemoved(name, removed) {
+      if (name !== "image_dir") return;
+      if (pictures()) pictures().remove(removed);
+      else files.removed.push(...removed);
     },
   };
 
@@ -110,6 +125,12 @@
   try {
     resize();
     rain = window.rain = new Rain(canvas, cfg); // window.rain: for debugging in a browser
+    rain.pictures.onChange = () => (dirty = true); // the picture path is compiled in or out
+    rain.pictures.add(files.added);
+    rain.pictures.remove(files.removed);
+    // A plain browser lists pictures by URL instead, relative to the page:
+    // ?pictures=pics/a.jpg,pics/b.png
+    if (params.has("pictures")) rain.pictures.add(params.get("pictures").split(",").filter(Boolean), "");
     if (debug) errBox.textContent = "Digital Rain: loading glyphs...";
     rain.ready.then(() => (params.has("golden") ? golden() : requestAnimationFrame(frame))).catch(fail);
   } catch (e) {

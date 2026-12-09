@@ -26,7 +26,13 @@ def test_pages_in_saver_order(props):
     groups = [k for k in panel(props) if k.startswith("group_")]
     kept = [f"group_{p}" for p in dialog_model.PAGES if f"group_{p}" in groups]
     assert groups == kept
-    assert set(groups) == {"group_look", "group_motion", "group_message", "group_rendering"}
+    assert set(groups) == {
+        "group_look",
+        "group_motion",
+        "group_message",
+        "group_rendering",
+        "group_images",
+    }
     for page in bake.PANEL_PAGES:
         assert props[f"group_{page}"]["text"].count(dialog_model.PAGE_TITLES[page])
         assert props[f"group_{page}"]["type"] == "text"
@@ -67,3 +73,15 @@ def test_every_kept_key_is_on_a_saver_page(props):
     saver = {k for page in dialog_model.PAGE_KEYS.values() for k in page}
     for key in props:
         assert key.startswith("group_") or key in saver or key in bake.WALLPAPER_ONLY
+
+
+def test_picture_folder_is_a_fetchall_directory(props):
+    # Wallpaper Engine sends a fetchall directory's files to userDirectoryFilesAddedOrChanged;
+    # any other mode value makes it refuse the property
+    folder = props["image_dir"]
+    assert folder["type"] == "directory"
+    assert folder["mode"] == "fetchall"
+    assert folder["value"] == ""
+    # Laid over the rain only: How pictures appear and Include subfolders are not offered
+    assert "image_mode" not in props
+    assert "image_subfolders" not in props

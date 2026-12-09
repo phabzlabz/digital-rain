@@ -1,5 +1,5 @@
-// Port of the pass structure of digital_rain/gl_renderer.py for one monitor (no pictures, no
-// message, no HDR, no FSR): scene -> bloom -> final, straight to the canvas.
+// Port of the pass structure of digital_rain/gl_renderer.py for one monitor (no HDR, no FSR, and
+// pictures Laid over the rain only): [reveal cache ->] scene -> bloom -> final, to the canvas.
 // Uniform planning below mirrors _scene_plan, _final_plan and _frame_scene_uniforms; keep it
 // in step with the Python (wallpaper/README.md).
 "use strict";
@@ -19,7 +19,12 @@ class Rain {
     }));
     if (!gl) throw new Error("WebGL2 is not available");
     this.aniso = gl.getExtension("EXT_texture_filter_anisotropic");
+    // the reveal cache is a float render target; without this extension there are no pictures
+    this.floatTargets = !!gl.getExtension("EXT_color_buffer_float");
+    this.rainOff = 0; // rain clock minus wall clock: the speed-up while a picture comes and goes
+    this.lastT = null;
     this.cfg = settings;
+    this.pictures = new Pictures.Show(gl, () => this.cfg, B.data.image_tuning);
     this.run = (Math.random() * 0xffffffff) >>> 0 || 1;
     this.frame = 0;
     this.programs = {};
@@ -153,11 +158,22 @@ class Rain {
     });
   }
 
-  target(w, h) {
+  target(w, h, float = false) {
     const gl = this.gl;
     w = Math.max(1, w);
     h = Math.max(1, h);
-    const tex = this.texture(w, h, null);
+    let tex;
+    if (float) {
+      tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, w, h, 0, gl.RGBA, gl.FLOAT, null);
+      for (const [k, v] of [
+        [gl.TEXTURE_MIN_FILTER, gl.NEAREST],
+        [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
+        [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+        [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+      ]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    } else tex = this.texture(w, h, null);
     const fbo = gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
@@ -197,6 +213,20 @@ class Rain {
 
     this.freeTargets();
     this.sceneT = this.target(RW, RH);
+    // Pictures, Laid over the rain: film looks falling down only, as in the saver (the shader's
+    // classic picture path needs u_film 1 and u_dirmode 0).
+    this.picturesOn =
+      this.pictures.on && this.floatTargets && !!this.look.film && (this.look.direction || "down") === "down";
+    this.pictures.reset();
+    this.rainOff = 0;
+    this.revT = null;
+    if (this.picturesOn) {
+      // GLRenderer._build_reveal_cache: one RGBA32F texel per main-layer cell, two cells of margin
+      const [cols, rows, , ch] = this.revGrid();
+      this.revRows = rows + 2;
+      this.revT = this.target(cols + 2, rows + 2, true);
+      this.pictures.cellPx = ch; // ImageLayer.cell_px: the rain cell height in render pixels
+    }
     this.q = [
       this.target(RW >> 2, RH >> 2),
       this.target(RW >> 2, RH >> 2),
@@ -219,7 +249,7 @@ class Rain {
 
   freeTargets() {
     const gl = this.gl;
-    const all = [this.sceneT, ...(this.q || []), ...(this.pyr || []).flat()];
+    const all = [this.sceneT, this.revT, ...(this.q || []), ...(this.pyr || []).flat()];
     for (const t of all) {
       if (!t) continue;
       gl.deleteTexture(t.tex);
@@ -249,6 +279,8 @@ class Rain {
     const scene = (this.programs.scene = this.sceneVariant({
       u_nmon: ["int", 1],
       ...(msgOff ? { u_msg_on: ["int", 0] } : {}), // the message path costs compile time
+      // and so does the picture path: compiled in only while there are pictures to show
+      ...(this.picturesOn ? {} : { u_img_on: ["int", 0], u_rev_pass: ["int", 0] }),
 
       u_film: ["int", look.film ? 1 : 0],
       u_set: ["int", resurrections ? 1 : stretched ? 2 : 0],
@@ -287,7 +319,8 @@ class Rain {
       u_surf1: 11,
       u_rev: 12,
       u_rev_pass: 0,
-      u_rev_rh: 1,
+      u_rev_rh: this.picturesOn ? this.revRows : 1,
+      u_msg_keep: cfg.message === "clock_fixed" && cfg.clock_over_pictures ? 1 : 0,
       u_msg_on: 0,
       u_msg_new: 1,
       u_msg_hold: D.msg_hold,
@@ -335,6 +368,8 @@ class Rain {
       u_pjit: slices ? look.depth_jitter : 0.0,
     });
 
+    if (this.picturesOn) this.setPictureStatic(scene);
+
     // _final_plan
     gl.useProgram(final.p);
     const bloom = look.bloom;
@@ -380,6 +415,88 @@ class Rain {
     this.apply(this.programs.down, { u_tex: 0 });
     this.apply(this.programs.blur, { u_tex: 0 });
     this.bloomOn = look.bloom > 0;
+  }
+
+  // GLRenderer._init_image_static, the scene part: picture uniforms that never change.
+  setPictureStatic(scene) {
+    const tu = this.D.image_tuning;
+    const [octaves, thinnest] = this.pictures.detailUniforms();
+    this.apply(scene, {
+      u_img_oct: octaves,
+      u_img_detail: thinnest,
+      u_img_lv: [tu.black_point, tu.level_gain, tu.edge_gain],
+      u_img_dim: tu.dim,
+      u_img_surf: [tu.surface_level, tu.surface_floor, tu.surface_edge],
+      u_img_sdens: [tu.surface_density_low, tu.surface_density_high],
+      u_img_sopen: [tu.open_edge_low, tu.open_edge_high, tu.water_edge],
+      u_img_depthbias: tu.depth_bias,
+      u_img_orient: tu.orient,
+      u_img_persp: [tu.persp_on, tu.persp_reference, tu.persp_near],
+      u_img_tone: tu.tone,
+      u_img_settle: [tu.settle_rows, tu.settle_burst],
+      u_img_move: tu.move,
+      u_img_fill: tu.fill,
+      u_img_rain: tu.rain,
+      u_img_hold: tu.grid_hold,
+      u_img_split: [tu.grid_split_rows, tu.grid_split_jitter],
+      u_img_bk: [tu.grid_backstop, tu.grid_backstop_jitter],
+      u_img_nfill: [tu.near_fill_amount, tu.near_fill_low, tu.near_fill_high],
+      // grid mode (u_img_grid) is compiled out of the wallpaper, and its uniforms with it
+    });
+  }
+
+  // The shader's rev_grid (GLRenderer.rain_grid): [cols, rows, cellW, cellH] of the main rain
+  // layer in render pixels.
+  revGrid() {
+    const [RW, RH] = this.rsize;
+    const look = this.look;
+    const main = this.layers[this.cfg.depth ? 1 : 0] || this.layers[0];
+    const f = Math.fround;
+    const gscale = f(this.cfg.glyph_scale * look.cell_scale);
+    let cw;
+    let ch;
+    if (look.columns > 0) {
+      cw = ch = Math.max(4, Math.floor(f(f(f(RW / look.columns) * f(main.scale)) * gscale) + 0.5));
+    } else {
+      const sc = f(f(f(main.scale) * f(this.dpi * this.k)) * gscale);
+      cw = Math.floor(f(this.D.cell[0] * sc) + 0.5);
+      ch = Math.floor(f(this.D.cell[1] * sc) + 0.5);
+    }
+    return [Math.floor(RW / cw), Math.floor(RH / ch), cw, ch];
+  }
+
+  // GLRenderer._image_frame: the show's per-frame uniforms and textures. True with a picture up.
+  pictureUniforms(t) {
+    const { scene } = this.programs;
+    const pics = this.pictures;
+    let state;
+    try {
+      state = pics.update(t, this.rainOff);
+    } catch (e) {
+      console.warn("pictures off:", e); // a bad picture must never stop the rain
+      pics.dead = true;
+      state = { mode: 0 };
+    }
+    this.set(scene, "u_img_on", state.mode);
+    if (!state.mode) return false;
+    this.set(scene, "u_img_par", state.parity);
+    this.set(scene, "u_img_rt", [state.start, state.previousStart]);
+    this.set(scene, "u_img_end", state.end);
+    this.set(scene, "u_img_pend", state.previousEnd);
+    const [a, b] = pics.channels().map((pic) => pics.uploaded[pic]);
+    this.set(scene, "u_img_fv0", a.info);
+    this.set(scene, "u_img_fv1", b.info);
+    this.set(scene, "u_img_size0", a.size);
+    this.set(scene, "u_img_size1", b.size);
+    this.set(scene, "u_img_vp0", a.vp);
+    this.set(scene, "u_img_vp1", b.vp);
+    this.bind(6, a.tex);
+    this.bind(7, b.tex);
+    this.bind(8, a.field);
+    this.bind(9, b.field);
+    this.bind(10, pics.noLabels);
+    this.bind(11, pics.noLabels);
+    return true;
   }
 
   // ---- drawing ----------------------------------------------------------------------------
@@ -522,6 +639,10 @@ class Rain {
     const { scene, final } = this.programs;
     const [RW, RH] = this.rsize;
     gl.disable(gl.BLEND);
+    // the rain clock runs ahead of the wall clock while a picture arrives or leaves
+    const dt = this.lastT === null ? 0 : Math.max(0, t - this.lastT);
+    this.lastT = t;
+    if (this.picturesOn) this.rainOff += dt * (this.pictures.boostFactor(t) - 1);
 
     // A look that steps its rain (film_1999, 24 fps) only changes the scene and bloom when the
     // step changes, so in between they are reused and only the final pass (grain, flicker,
@@ -531,20 +652,34 @@ class Rain {
     if (fps <= 0 || key !== this.sceneKey) {
       this.sceneKey = key;
       const ts = fps > 0 ? Looks.stepTime(t, fps) : t; // stepped, so the slow drifts hold too
-      this.use(scene, this.sceneT);
+      const rain = t + this.rainOff;
+      const rs = fps > 0 ? Looks.stepTime(rain, fps) : rain;
+      gl.useProgram(scene.p);
       this.bind(0, this.atlasTex.classic);
       this.bind(4, this.atlasTex.resurrections);
       this.bind(5, this.atlasTex.fill);
       for (const u of [3, 6, 7, 8, 9, 10, 11, 12]) this.bind(u, this.dummy);
       this.set(scene, "u_time", ts);
-      this.set(scene, "u_rain_time", ts);
+      this.set(scene, "u_rain_time", rs);
       const mtex = this.messageUniforms(ts);
       if (mtex) this.bind(3, mtex);
-      this.set(scene, "u_ptime", Looks.stepTime(Looks.pulseTime(ts, look.pulse), fps));
+      this.set(scene, "u_ptime", Looks.stepTime(Looks.pulseTime(rs, look.pulse), fps));
       const [slot, prev, mix] = Looks.glyphPhase(ts, look.cycle[0], fps, look.crossfade);
       this.set(scene, "u_gslot", slot);
       this.set(scene, "u_gprev", prev);
       this.set(scene, "u_gmix", mix);
+      if (this.picturesOn) {
+        this.set(scene, "u_dens_boost", this.pictures.boostDensity(t));
+        if (this.pictureUniforms(t)) {
+          // GLRenderer._reveal_pass: the reveal of every main-layer cell, once a frame
+          this.use(scene, this.revT);
+          this.set(scene, "u_rev_pass", 1);
+          this.fullscreen();
+          this.set(scene, "u_rev_pass", 0);
+          this.bind(12, this.revT.tex);
+        }
+      }
+      this.use(scene, this.sceneT);
       this.fullscreen();
 
       // bloom: the pyramid, or the older two-level blur for looks without one

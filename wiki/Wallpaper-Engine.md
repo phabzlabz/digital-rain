@@ -6,6 +6,7 @@ Digital Rain also exists as a Wallpaper Engine wallpaper. It is a web page (WebG
 
 - All three film looks and Custom, with the saver's presets, colours, bloom, scanlines, interlace, vignette, flicker, speed, density, glyph size, trail falloff and depth.
 - The clock, your own text and the film lines, formed by the rain exactly as in the saver, with the same Clock layout, Message position and Letter font settings.
+- Pictures Laid over the rain: pick a Picture folder in the panel and its pictures are formed over the rain one after another, with the saver's Order, Picture detail, Time per picture, Rain between pictures and Transition speed-up, and the same sweep from one picture to the next. Each picture is analysed in the page by a port of the saver's analysis, which gives the same result as the saver's (`wallpaper/parity.py analysis`). As in the saver, pictures show with the film looks falling straight down.
 - Render scale (0.5 to 1.0), which only the wallpaper has. The scene and bloom render at that fraction of the canvas and the final pass stretches them, so it trades sharpness for GPU time. Glyphs keep their on-screen size.
 
 It is a single instance per monitor. Wallpaper Engine gives each monitor its own profile, so the saver's per-monitor looks have no counterpart.
@@ -14,7 +15,8 @@ It is a single instance per monitor. Wallpaper Engine gives each monitor its own
 
 | Saver feature | Why the wallpaper does not have it |
 |---|---|
-| Pictures in the rain | A picture needs a folder the user picks, which a web page cannot scan, and nothing in the wallpaper asks for one. Not planned. |
+| Pictures drawn by the rain | That style needs the depth networks, which run in the saver's Python and not in a web page. Laid over the rain is supported. A later step could analyse pictures ahead of time; nothing is planned yet. |
+| Include subfolders | Wallpaper Engine always reads the folder's subfolders too. |
 | HDR | Chromium's WebGL has no HDR output. |
 | Upscaling (FSR), sharpness | Wallpaper Engine sets the render quality. |
 | Frame cap | Wallpaper Engine's FPS setting does this. |
@@ -50,7 +52,7 @@ The wallpaper is not installed by `DigitalRain-Setup.exe`, because Wallpaper Eng
 
 1. Get `DigitalRain-Wallpaper.zip` from a [release](https://github.com/phabzlabz/digital-rain/releases/latest), or build it with `python wallpaper/build.py`.
 2. Unzip it (or copy `dist/wallpaper`) into Wallpaper Engine's projects folder, normally `steamapps\common\wallpaper_engine\projects\myprojects\DigitalRain`, then pick it in Wallpaper Engine. Or open the folder from the Wallpaper Engine editor.
-3. Adjust the properties in the panel. They are grouped like the saver's settings window: Look, Motion and layout, Message and clock, then Graphics (the wallpaper-only Render scale), with the saver's labels and order. React to computer load and Pictures have no wallpaper counterpart and are left out. Properties that do not apply are hidden, for example the film-fixed effects until the look is Custom.
+3. Adjust the properties in the panel. They are grouped like the saver's settings window: Look, Motion and layout, Message and clock, Graphics (the wallpaper-only Render scale), then Pictures, with the saver's labels and order. React to computer load has no wallpaper counterpart and is left out. Properties that do not apply are hidden, for example the film-fixed effects until the look is Custom.
 
 ## Publishing to the Workshop
 
