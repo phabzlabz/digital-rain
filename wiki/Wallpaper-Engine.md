@@ -11,6 +11,16 @@ Digital Rain also exists as a Wallpaper Engine wallpaper. It is a web page (WebG
 
 It is a single instance per monitor. Wallpaper Engine gives each monitor its own profile, so the saver's per-monitor looks have no counterpart.
 
+## How pictures work
+
+The Picture folder is a Wallpaper Engine directory property (`image_dir`, `fetchall` mode). Wallpaper Engine sends the page every file in the folder, subfolders included, and tells it when files are added, changed or removed, so the show follows the folder while it runs. The page keeps the JPG, PNG, WebP and BMP files, puts them in the saver's Order (sequence or shuffle) and shows each for Time per picture.
+
+For each picture the page decodes it (to at most 4096 px on the long side), analyses it in a background worker, and uploads the result to the GPU a step per frame, while the previous picture is still showing. The analysis is a port of the saver's Laid over the rain analysis, with the saver's image scaling ported bit for bit, so the page and the saver read a picture the same way (`python wallpaper/parity.py analysis` checks it). The picture then forms out of the rain and the next one sweeps over it, as in the saver. An empty folder, or Custom, gives plain rain. A picture that cannot be read is skipped.
+
+Only this one style is in the wallpaper. Drawn by the rain needs the depth networks, which run in the saver's Python. The wallpaper's rain shader only includes the picture code while there are pictures, so the rain alone starts as fast as before; with pictures it compiles once more, and the driver caches it.
+
+Checked in Wallpaper Engine on Windows with a folder of pictures: they form over the rain and sweep one after another.
+
 ## What it leaves out
 
 | Saver feature | Why the wallpaper does not have it |
@@ -52,11 +62,31 @@ The wallpaper is not installed by `DigitalRain-Setup.exe`, because Wallpaper Eng
 
 1. Get `DigitalRain-Wallpaper.zip` from a [release](https://github.com/phabzlabz/digital-rain/releases/latest), or build it with `python wallpaper/build.py`.
 2. Unzip it (or copy `dist/wallpaper`) into Wallpaper Engine's projects folder, normally `steamapps\common\wallpaper_engine\projects\myprojects\DigitalRain`, then pick it in Wallpaper Engine. Or open the folder from the Wallpaper Engine editor.
-3. Adjust the properties in the panel. They are grouped like the saver's settings window: Look, Motion and layout, Message and clock, Graphics (the wallpaper-only Render scale), then Pictures, with the saver's labels and order. React to computer load has no wallpaper counterpart and is left out. Properties that do not apply are hidden, for example the film-fixed effects until the look is Custom.
+3. For pictures, set Picture folder to a folder of your own images. Pictures show with the three film looks, not Custom.
+4. Adjust the properties in the panel. They are grouped like the saver's settings window: Look, Motion and layout, Message and clock, Graphics (the wallpaper-only Render scale), then Pictures, with the saver's labels and order. React to computer load has no wallpaper counterpart and is left out. Properties that do not apply are hidden, for example the film-fixed effects until the look is Custom.
 
 ## Publishing to the Workshop
 
 Publishing is manual, through the Wallpaper Engine editor's Share Wallpaper. Credit Rezmason for the film font and atlases in the description (the licence file is already bundled as `fonts/LICENSE-Rezmason.txt`), set the tags and visibility, and keep the same project folder for later updates so the editor reuses the Workshop item. The Matrix imagery carries a trademark risk ([[Licensing-and-credits]]) that the owner decides on before a public Workshop or release upload.
+
+### Updating a published item (2.3.0, pictures)
+
+1. Unzip the new `DigitalRain-Wallpaper.zip` over the project folder you first published from, so the editor still finds the Workshop item. Do not make a new folder.
+2. Open the project in the Wallpaper Engine editor, check `preview.png`, and check the properties panel shows the Pictures page.
+3. Open Share Wallpaper, choose Update (not Publish new), paste the description below, and add a change note such as: "New: pick a picture folder and your pictures form over the rain, one after another."
+4. Confirm the item's visibility is unchanged.
+
+### Workshop description
+
+> The Matrix digital rain, drawn on your GPU. Three film looks, measured against the films: The Matrix (1999), Reloaded (2003) and Resurrections (2021), plus a Custom look with colour, bloom, scanlines, grain, vignette and flicker.
+>
+> New: pictures. Pick a Picture folder and your own images form out of the rain, one after another. Set how long each stays, the order (sequence or shuffle), the picture detail, and how much rain falls between pictures. Pictures show with the film looks.
+>
+> Also: a clock, your own text and the film's lines, all formed by the rain; speed, density, character size, trail length and depth; and a Render scale to trade sharpness for GPU time.
+>
+> Same rain as the Digital Rain screensaver for Windows and macOS: https://github.com/phabzlabz/digital-rain
+>
+> Glyphs and font by Rezmason (Matrix-Code font). Unofficial fan project, not affiliated with Warner Bros. or any official Matrix product.
 
 ## The release asset
 

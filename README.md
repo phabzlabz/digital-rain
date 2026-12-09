@@ -44,7 +44,7 @@ It also fits its rain to every monitor's size and scaling, lets one monitor use 
 
 ## Wallpaper Engine
 
-The same rain also runs as a [Wallpaper Engine](https://www.wallpaperengine.io/) wallpaper: a WebGL2 web page in `wallpaper/` that shares the saver's film looks, shaders and glyph atlases, with the same clock, text and film-line messages. It has no pictures, HDR, upscaling or load response, because a web page cannot do them. Each release carries it as `DigitalRain-Wallpaper.zip`. Unzip it into Wallpaper Engine's projects folder, or build it with `python wallpaper/build.py`. Uploading to the Workshop is manual. See [Wallpaper Engine](https://phabzlabz.github.io/digital-rain/wallpaper-engine.html).
+The same rain also runs as a [Wallpaper Engine](https://www.wallpaperengine.io/) wallpaper: a WebGL2 web page in `wallpaper/` that shares the saver's film looks, shaders and glyph atlases, with the same clock, text and film-line messages. It shows your own pictures over the rain, in the Laid over the rain style: pick a Picture folder in its panel. It has no Drawn by the rain pictures, HDR, upscaling or load response, because a web page cannot do them. Each release carries it as `DigitalRain-Wallpaper.zip`. Unzip it into Wallpaper Engine's projects folder, or build it with `python wallpaper/build.py`. Uploading to the Workshop is manual. See [Wallpaper Engine](https://phabzlabz.github.io/digital-rain/wallpaper-engine.html).
 
 ## Install
 

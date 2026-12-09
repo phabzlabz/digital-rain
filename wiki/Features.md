@@ -70,7 +70,7 @@ HDR output lets the brightest characters go above SDR white on an HDR display. W
 
 ## Wallpaper Engine
 
-The rain also runs as a Wallpaper Engine wallpaper with the same film looks, clock and messages. It has no pictures, HDR, upscaling or load response, and adds a render scale setting. [[Wallpaper-Engine]] has the details.
+The rain also runs as a Wallpaper Engine wallpaper with the same film looks, clock and messages. It also shows pictures Laid over the rain from a folder you pick. It has no Drawn by the rain pictures, HDR, upscaling or load response, and adds a render scale setting. [[Wallpaper-Engine]] has the details.
 
 ## Settings window
 

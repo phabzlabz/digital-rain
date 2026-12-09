@@ -277,7 +277,8 @@ def project_json(defaults):
         "type": "web",
         "preview": "preview.png",
         "description": "The Matrix digital rain, rendered on the GPU. Film looks measured "
-        "against the films. Glyphs by Rezmason (Matrix-Code font, see fonts/LICENSE).",
+        "against the films. Your own pictures can form over the rain: pick a Picture folder. "
+        "Glyphs by Rezmason (Matrix-Code font, see fonts/LICENSE).",
         "tags": ["Abstract", "Sci-Fi"],
         "general": {"properties": props},
     }
