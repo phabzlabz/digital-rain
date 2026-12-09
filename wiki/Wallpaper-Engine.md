@@ -78,15 +78,23 @@ Publishing is manual, through the Wallpaper Engine editor's Share Wallpaper. Cre
 
 ### Workshop description
 
-> The Matrix digital rain, drawn on your GPU. Three film looks, measured against the films: The Matrix (1999), Reloaded (2003) and Resurrections (2021), plus a Custom look with colour, bloom, scanlines, grain, vignette and flicker.
+> Digital Rain is a Matrix-style falling green code wallpaper with the glyph rain from the Matrix films, drawn on the GPU. Now with your own pictures: choose a folder and your images form out of the falling code, one after another. It is the Wallpaper Engine edition of the free Digital Rain screensaver for Windows and macOS, and it shares the saver's looks, shaders and glyph atlases.
 >
-> New: pictures. Pick a Picture folder and your own images form out of the rain, one after another. Set how long each stays, the order (sequence or shuffle), the picture detail, and how much rain falls between pictures. Pictures show with the film looks.
+> NEW in 2.3.0: Pictures. Pick a Picture folder and your own photos, art or wallpapers (JPG, PNG, WebP, BMP) appear as if made of green code, then the next one sweeps over the last. Choose the order (sequence or shuffle), the picture detail, how long each picture stays, how much rain falls between pictures, and the transition speed-up. Add or remove pictures while it runs and it follows the folder. Keep the clock on screen over your pictures if you like. Pictures show with the three film looks.
 >
-> Also: a clock, your own text and the film's lines, all formed by the rain; speed, density, character size, trail length and depth; and a Render scale to trade sharpness for GPU time.
+> Looks: pick The Matrix (1999), Reloaded (2003), Resurrections (2021) or Custom. Each film look is measured against the films. Custom opens the colour, bloom, scanlines, interlace, vignette, flicker, film grain, speed, density, glyph size, trail falloff and depth settings.
 >
-> Same rain as the Digital Rain screensaver for Windows and macOS: https://github.com/phabzlabz/digital-rain
+> Messages: the clock, your own text and lines from the film form out of the falling code itself. Choose the clock layout (stacked, time first, two lines or one line), its size, and where messages appear on screen.
 >
-> Glyphs and font by Rezmason (Matrix-Code font). Unofficial fan project, not affiliated with Warner Bros. or any official Matrix product.
+> Performance: render scale (0.5 to 1.0) trades sharpness for GPU time. Each monitor uses its own Wallpaper Engine profile.
+>
+> Left out: pictures drawn by the rain's depth networks, HDR, upscaling and load response. A web wallpaper cannot do them. The screensaver has them.
+>
+> Credits: glyphs and font atlases by Rezmason, with the licence in the package at fonts/LICENSE-Rezmason.txt. Based on madkoding's matrix-screensaver. Free software under GPL-3.0, with source, screensaver downloads and release notes at https://github.com/phabzlabz/digital-rain
+>
+> Digital Rain is an unofficial fan project and is not affiliated with Warner Bros. The Matrix is a trademark of Warner Bros. Entertainment Inc.
+>
+> Also known as: digital rain, matrix rain, matrix code, falling code, green code, code rain, matrix wallpaper, matrix screensaver, hacker wallpaper, cyberpunk, sci-fi, terminal, photo wallpaper, picture slideshow, custom image wallpaper.
 
 ## The release asset
 
