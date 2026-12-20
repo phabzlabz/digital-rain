@@ -2,6 +2,12 @@
 
 Notable changes to Digital Rain. Versions follow [semantic versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+
+- Pull requests merge through a Mergify merge queue: a maintainer adds the `queue` label, and Mergify merges `main` in, runs `checks` on that head and squash-merges, one at a time. CI stays on GitHub-hosted runners, because the repository is public.
+
 ## 2.3.0 (2026-12-09)
 
 ### Added
