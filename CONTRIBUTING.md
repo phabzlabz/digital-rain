@@ -55,5 +55,6 @@ The Wallpaper Engine wallpaper in `wallpaper/` renders the same rain. A change t
 2. Branch from `main` and keep each pull request to one purpose.
 3. Say what changed, why, and how you tested it. Attach a screenshot (or `--shot` output) for visual changes.
 4. Update `README.md` and the documentation pages in `wiki/` when you change a setting, a look or the install steps. The documentation site is built from those files. Update the project website page (`docs/index.html`) too if it mentions the change.
+5. Once the `checks` job is green and review is done, a maintainer adds the `queue` label. Mergify merges `main` into the branch, runs `checks` again on that head and squash-merges it, one pull request at a time. Do not merge `main` in only to stay current.
 
 By contributing you agree that your work is released under the project's licence, the [GNU GPL v3](LICENSE). Please follow the [code of conduct](CODE_OF_CONDUCT.md).

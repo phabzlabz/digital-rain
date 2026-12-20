@@ -1,0 +1,42 @@
+# Merge queue. One serial queue, checked in place: Mergify merges main into the pull request at
+# the front, waits for the checks below on that head, then squash-merges it, one pull request at
+# a time. Inert until Mergify is turned on for this repository. The same set-up as the owner's
+# other repositories (engineering-standards ADR 0007, docs/how-to/merge-through-a-merge-queue.md).
+# Jobs stay on GitHub-hosted runners: this repository is public, and a self-hosted runner would
+# run code from fork pull requests.
+merge_queue:
+  mode: serial
+  max_parallel_checks: 1
+  # No labels of Mergify's own: the queue label is the signal.
+  queued_label: null
+  dequeued_label: null
+  # The tick-box comment duplicates the queue label.
+  queue_controls_comment: false
+
+queue_rules:
+  - name: default
+    batch_size: 1
+    max_checks_retries: 0
+    merge_method: squash
+    update_method: merge
+    # Squash title "<pull request title> (#<number>)", as a squash merge on GitHub gives.
+    commit_message_format:
+      title: pr-title
+      body: pr-body
+    # Every check the "Protect main" ruleset requires. In-place checks need merge_conditions
+    # empty or identical to queue_conditions; the anchor keeps them identical, so the list is
+    # checked again after main is merged in. Keep this list equal to the ruleset's.
+    queue_conditions: &required
+      - label = queue
+      - check-success = checks
+    merge_conditions: *required
+
+# queue_conditions only gate entry: without this rule a labelled pull request waits for an
+# "@mergifyio queue" comment.
+pull_request_rules:
+  - name: queue on the queue label
+    conditions:
+      - label = queue
+    actions:
+      queue:
+        name: default
