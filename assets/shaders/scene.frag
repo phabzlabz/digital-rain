@@ -97,6 +97,9 @@ uniform float u_img_gedgecap;  // outline pass: at most this much brighter than 
 uniform float u_img_gpar;              // grid mode: parallax, near parts of the picture fall faster than far ones
 uniform float u_img_gsgam;             // grid mode: string envelope gamma (higher: short bright head, long dark tail)
 uniform float u_img_gboost;
+uniform float u_img_pcell;             // picture cells: cell scale they are sized from (0: the look's own rain cell)
+uniform int u_img_pset;                // picture cells: 2 draws classic glyphs from the stretched sheet whatever the look's own
+uniform vec2 u_img_look;               // the look's own picture tone: level scale, gamma (1, 1: the 1999 tone)
 uniform vec2 u_img_gpart;
 // brightness a letter cell holds once the first stream has landed on it
 uniform float u_msg_hold;
@@ -691,6 +694,15 @@ vec3 layer_color(int L, vec2 mp, vec2 ms, float dpi, int mi, vec2 csm, int dcl) 
     // grid mode: the picture's own cells over the main layer's lanes, picture only (the depth passes
     // always, whatever their cell size: a near class at 1.0 or more drew nothing otherwise)
     bool fine = csm.y < 1.0 || dcl >= 0;
+    // picture cells are sized from one cell for every look (u_img_pcell), so a picture is drawn in
+    // glyphs of the same size whatever the look's own rain cell; pspd keeps the rain's pixel speed
+    float pspd = 1.0;
+    if (fine && u_img_pcell > 0.0) {
+        vec2 rcell = cell;
+        cell = floor(vec2(%(CELL_W)f, %(CELL_H)f) * (u_lay0[L].x * dpi * u_img_pcell) + 0.5);
+        cell0 = cell;
+        pspd = rcell.y / cell.y;
+    }
     if (fine) cell = max(vec2(3.0), floor(cell * csm + 0.5));
     // dcl -2: the perspective pass (pictures with a confident vanishing point): wall and floor
     // cells of the picture's perspective box, columns and rows of one grid that recedes.
@@ -973,7 +985,7 @@ vec3 layer_color(int L, vec2 mp, vec2 ms, float dpi, int mi, vec2 csm, int dcl) 
     float speed = mix(u_speed.x, u_speed.y, h1(laneu, seed, 1u)) * u_lay0[L].z;
     if (u_slices > 0.5) speed /= pj;
     // picture passes count rows in their own (smaller) cells: same pixel speed as the rain around them
-    if (fine) speed /= csm.y;
+    if (fine) speed *= pspd / csm.y;
     // parallax on the flat depth passes: near parts fall faster than the wall behind them
     if (fine && dcl >= 0 && pdn >= 0.0) speed *= max(0.2, 1.0 + u_img_gpar * (pdn - 0.5));
     float col_r = 0.0, col_g = 0.0;      // film: brightness, leader flag
@@ -1026,7 +1038,7 @@ vec3 layer_color(int L, vec2 mp, vec2 ms, float dpi, int mi, vec2 csm, int dcl) 
         float base = 0.0, ldf = 1.0;
         bool leader = false;
         float T = u_saw.x * u_lay1[L].x;
-        if (fine) T /= csm.y;   // and the same trail length in pixels
+        if (fine) T *= pspd / csm.y;   // and the same trail length in pixels
         float o = h1(laneu, seed, 4u) * 1000.0;
         float w = 0.0, k = 0.0;
         float dfr = 0.0, dfp = 0.0;   // smooth per-lane speed drift (rain and pulse clocks)
@@ -1142,13 +1154,16 @@ vec3 layer_color(int L, vec2 mp, vec2 ms, float dpi, int mi, vec2 csm, int dcl) 
             float lanef = mix(1.0 - u_img_glane, 1.0, h1(laneu, seed, 21u));
             float pgain = (persp && g_pkind == 4) ? u_img_cextra.x : 1.0;
             float lv = min(1.0, plv * lanef * u_img_gboost * pgain);
+            // each look's palette and glow read brightness differently: the look's own scale and gamma
+            // bring the picture to the tone the 1999 look draws it at
+            lv = u_img_look.x * pow(lv, u_img_look.y);
             // highlights (the brightest picture cells: lit windows, eyes) glow steadily, not only under a string
             float gstr = u_img_gstr * (1.0 - u_img_gglow * smoothstep(0.55, 0.95, plv));
             col_r = max(col_r, lv * mix(1.0, pstr, gstr) * u_msg_hold);
         }
         // rain through the subject and dripping below it: the string itself, on the picture's lanes
         // (down the faces, or along the perspective lines), whatever the picture's light there
-        if (prm > 0.0 && !leader && h1(laneu, seed, 23u) < u_img_grain.z) col_r = max(col_r, prm * rstr * u_msg_hold);
+        if (prm > 0.0 && !leader && h1(laneu, seed, 23u) < u_img_grain.z) col_r = max(col_r, u_img_look.x * prm * rstr * u_msg_hold);
         // letters read by a pale cursor tint
         col_g = leader ? ldf : ((mlat && mcell) ? %(MSG_WHITE)f : 0.0);
         if (soft) col_g = max(col_g, ldf * wk);
@@ -1184,6 +1199,7 @@ vec3 layer_color(int L, vec2 mp, vec2 ms, float dpi, int mi, vec2 csm, int dcl) 
     if (u_defocus > 0.0) blur = max(blur, u_defocus * cell.x);
     float g;
     float glint_cov = 0.0;
+    bool fill = u_set == 2 || (fine && u_img_pset == 2);   // the stretched classic sheet
     if (u_set == 1) {   // resurrections tile; glint is read from this tap only
         uint gx2 = uint(u_atl2.x);
         vec2 gcell2 = vec2(float(gid %% gx2), float(gid / gx2));
@@ -1200,11 +1216,11 @@ vec3 layer_color(int L, vec2 mp, vec2 ms, float dpi, int mi, vec2 csm, int dcl) 
         vec2 uv = (gcell + u_atl.zw + f * inner) / u_atl.xy;
         vec2 gx = vec2(inner.x / (u_atl.x * cell.x), 0.0) * blur * mgr.x;
         vec2 gy = vec2(0.0, inner.y / (u_atl.y * cell.y)) * blur * mgr.y;
-        g = (u_set == 2) ? textureGrad(u_atlas3, uv, gx, gy).r : textureGrad(u_atlas, uv, gx, gy).r;
+        g = fill ? textureGrad(u_atlas3, uv, gx, gy).r : textureGrad(u_atlas, uv, gx, gy).r;
         if (xfade) {   // one 50 percent frame of the old and new glyph
             vec2 ocell = vec2(float(gid_old %% gxu), float(gid_old / gxu));
             vec2 ouv = (ocell + u_atl.zw + f * inner) / u_atl.xy;
-            float g_old = (u_set == 2) ? textureGrad(u_atlas3, ouv, gx, gy).r : textureGrad(u_atlas, ouv, gx, gy).r;
+            float g_old = fill ? textureGrad(u_atlas3, ouv, gx, gy).r : textureGrad(u_atlas, ouv, gx, gy).r;
             g = (1.0 - u_gmix) * g + u_gmix * g_old;
         }
     }
@@ -1257,6 +1273,8 @@ vec2 img_glyphs(vec2 mp, vec2 ms, float dpi, int mi) {
     float sc = u_lay0[L].x * dpi * u_gscale;
     vec2 mcell_ = floor(vec2(%(CELL_W)f, %(CELL_H)f) * sc + 0.5);
     if (u_cols > 0.0) mcell_ = vec2(max(4.0, floor(ms.x / u_cols * u_lay0[L].x * u_gscale + 0.5)));
+    // the picture's glyphs are sized from one cell for every look (see layer_color)
+    if (u_img_pcell > 0.0) mcell_ = floor(vec2(%(CELL_W)f, %(CELL_H)f) * (u_lay0[L].x * dpi * u_img_pcell) + 0.5);
     float age;
     vec2 rp = image_reveal_a(clamp(mp, vec2(0.0), ms - 1.0), ms, dpi, mi, age);
     // just behind the head the glyphs are big and sharply tilted, and settle to their depth as the head moves on
@@ -1376,9 +1394,11 @@ vec2 img_glyphs(vec2 mp, vec2 ms, float dpi, int mi) {
     // per-cell flicker, re-rolled nine times a second
     float shim = 1.0 - 0.3 * u_img_move * h1(cx * 7u + cy, uint(floor(u_time * 9.0)), seed + 320u);
     uint gid = min(uint(h1(cx * 4099u + cy, slot, seed + 400u) * float(u_nglyph)), uint(u_nglyph - 1));
-    uint gxu = uint(u_atl.x);
+    // the look's own glyph sheet: the Resurrections tiles have their own grid (u_atl2)
+    vec4 atl = u_set == 1 ? u_atl2 : u_atl;
+    uint gxu = uint(atl.x);
     vec2 gcell = vec2(float(gid %% gxu), float(gid / gxu));
-    vec2 inner = vec2(1.0) - 2.0 * u_atl.zw;
+    vec2 inner = vec2(1.0) - 2.0 * atl.zw;
     // flat grids and the back wall: the glyph follows the local surface direction, rotated by the
     // edge deviation from the axes, scaled by coherence (walls and floor already follow the perspective)
     float ang = 0.0;
@@ -1393,11 +1413,13 @@ vec2 img_glyphs(vec2 mp, vec2 ms, float dpi, int mi) {
     pq = vec2(ca * pq.x + sa * pq.y, -sa * pq.x + ca * pq.y) / cell * (abs(ca) + abs(sa));
     vec2 fr = pq + 0.5;
     float inside = (fr.x >= 0.0 && fr.x <= 1.0 && fr.y >= 0.0 && fr.y <= 1.0) ? 1.0 : 0.0;
-    vec2 uv = (gcell + u_atl.zw + clamp(fr, 0.0, 1.0) * inner) / u_atl.xy;
-    vec2 k = inner / u_atl.xy * (abs(ca) + abs(sa));
+    vec2 uv = (gcell + atl.zw + clamp(fr, 0.0, 1.0) * inner) / atl.xy;
+    vec2 k = inner / atl.xy * (abs(ca) + abs(sa));
     vec2 gx = clamp(dgx, -1.0, 1.0) * k, gy = clamp(dgy, -1.0, 1.0) * k;
-    float gl = inside * ((u_set == 2) ? textureGrad(u_atlas3, uv, gx, gy).r : textureGrad(u_atlas, uv, gx, gy).r);
-    return vec2(min(1.0, gl * (abs(ca) + abs(sa)) * lv * u_msg_hold * 1.2 * streak * shim * (0.4 + 0.6 * cover)), cover);
+    float gt = u_set == 1 ? textureGrad(u_atlas2, uv, gx, gy).r
+             : ((u_set == 2 || u_img_pset == 2) ? textureGrad(u_atlas3, uv, gx, gy).r : textureGrad(u_atlas, uv, gx, gy).r);
+    float gl = inside * gt;
+    return vec2(min(1.0, u_img_look.x * gl * (abs(ca) + abs(sa)) * lv * u_msg_hold * 1.2 * streak * shim * (0.4 + 0.6 * cover)), cover);
 }
 
 // Sparse large soft particles drifting down over the picture (the film's snow). Each is a soft

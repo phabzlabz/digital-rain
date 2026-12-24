@@ -95,3 +95,32 @@ The reference images (`picture-targets.md`) now decide the look, and some of the
 - Streams follow the camera position (`surfaces.CAMERA_UP`, `grid_wall_dir` 0).
 
 The details are in `picture-targets.md`, under "How it is drawn".
+
+## Update, 24 Dec 2026 (pictures in every look)
+
+The picture layer was tuned on `film_1999` alone. In Reloaded and Resurrections the same picture came
+out as bright haze with no readable glyphs, in both picture styles. Measured on 52 reference pictures
+and one made-up room, the causes were, in order of weight:
+
+1. Glyphs. `film_1999` stretches its glyphs to fill the cell (`ink_fill`). Reloaded draws the classic
+   glyph small in the middle of the cell, so at picture size (0.35 to 0.9 of a cell high, half as
+   wide) it is a dash, and only the glow makes it visible.
+2. Cell size. Picture cells were shares of the look's rain cell: 26 by 36 px in `film_1999`, 23 by 32
+   in Reloaded and 21 px square in Resurrections (70 columns across), at 1440 px wide. A
+   Resurrections picture glyph was 58 percent of the 1999 size.
+3. Glow. The bloom weights on brightness (`glow_r`) sum to 1.1 in `film_1999` and 2.77 in the later
+   looks. Their rain is sparse (gamma 2.8 and 4.0 leave only the heads bright), a picture is dense,
+   so the glow of every cell adds up to a flat haze.
+4. Palette. Reloaded's stops are the 1999 positions times 0.65: any level above 0.62 is the top
+   colour, so the upper third of a picture's tones was one flat brightness.
+5. Classic mode read every look's glyphs from the classic sheet with the look's own glyph count.
+   Resurrections has 135 tiles and the classic sheet 57, so more than half the picture cells were empty.
+
+What was built: four optional preset keys (`picture_cell_scale`, `picture_ink_fill`, `picture_tone`,
+`picture_glow`, explained in `looks.NEUTRAL`), neutral in `film_1999`, so its pictures are unchanged
+bit for bit. Level and glow were chosen by matching mean brightness, the 90th percentile and glyph
+contrast of the 1999 frame on a garage and a night city (distance 1.4 to 1.6 before, 0.06 to 0.14
+after). Scaling the level alone, or level and gamma, was tried first and left the haze: the glyph
+and glow changes carry the result.
+
+`tools/checks/check_pictures.py` holds the three looks to each other from here on.

@@ -7,6 +7,7 @@ flicker, trail_falloff); `custom` passes the user's sliders through unchanged.
 
 import json
 import math
+import os
 
 import numpy as np
 
@@ -94,6 +95,19 @@ NEUTRAL = dict(
     toe=0.0,
     # grid exit: no churn drops and trails held at top * b^exit_hold while the picture leaves
     exit_hold=0.0,
+    # Pictures drawn by the rain, per look (all neutral: the look draws them with its own rain's
+    # cell, glyphs, tone and glow, which is right for film_1999, the look they were tuned on).
+    # picture_cell_scale: cell scale the picture's cells are sized from, in place of cell_scale or
+    # columns, so a picture's glyphs are the same size in every look.
+    picture_cell_scale=0.0,
+    # picture_ink_fill: an ink_fill for the picture's glyphs alone (classic set), so they fill their
+    # small cells instead of sitting as dots in the middle.
+    picture_ink_fill=None,
+    # picture_tone: (scale, gamma) on the picture's cell level, for the look's palette.
+    picture_tone=(1.0, 1.0),
+    # picture_glow: glow_r where a picture is revealed. A picture is dense where rain is sparse, so
+    # a wide glow that suits the rain washes a picture into haze.
+    picture_glow=None,
 )
 # Preset keys a preset may leave out.
 OPTIONAL_KEYS = (
@@ -106,7 +120,30 @@ OPTIONAL_KEYS = (
     "depth_jitter",
     "toe",
     "exit_hold",
+    "picture_cell_scale",
+    "picture_ink_fill",
+    "picture_tone",
+    "picture_glow",
 )
+
+
+def picture_tone(look):
+    """(level scale, gamma) of the look's picture cells. DIGITALRAIN_IMAGE_LOOK_LEVEL and
+    DIGITALRAIN_IMAGE_LOOK_GAMMA override the preset's own, for tuning runs."""
+    level, gamma = look.get("picture_tone") or (1.0, 1.0)
+    return (
+        float(os.environ.get("DIGITALRAIN_IMAGE_LOOK_LEVEL", level)),
+        float(os.environ.get("DIGITALRAIN_IMAGE_LOOK_GAMMA", gamma)),
+    )
+
+
+def picture_glow(look):
+    """Glow weights where a picture is revealed: the look's picture_glow, else its glow_r.
+    DIGITALRAIN_IMAGE_LOOK_GLOW ("a,b,c,d") overrides it, for tuning runs."""
+    raw = os.environ.get("DIGITALRAIN_IMAGE_LOOK_GLOW")
+    if raw:
+        return tuple(float(v) for v in raw.split(","))
+    return tuple(look.get("picture_glow") or look["glow_r"])
 
 
 def cell_px(look, width_px, layer_scale, glyph_scale, dpi_k):

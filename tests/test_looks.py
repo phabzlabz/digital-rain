@@ -251,3 +251,58 @@ def test_a_corrupt_bundled_preset_logs_its_name(monkeypatch):
     with pytest.raises(ZeroDivisionError):
         looks._load_bundled("film_1999")
     assert "film_1999.json" in logged[0]
+
+
+# Pictures drawn by the rain: what each look sets for them (looks.NEUTRAL explains the keys).
+PICTURE_KEYS = ("picture_cell_scale", "picture_ink_fill", "picture_tone", "picture_glow")
+
+
+def test_film_1999_draws_pictures_with_its_own_rain_look():
+    # the look the picture layer was tuned on: it sets none of the picture keys, so its uniforms
+    # are the neutral ones and its pictures stay exactly as they were
+    assert not set(PICTURE_KEYS) & set(looks.PRESETS["film_1999"])
+    look = resolved("film_1999")
+    assert look["picture_cell_scale"] == 0.0
+    assert look["picture_ink_fill"] is None
+    assert looks.picture_tone(look) == (1.0, 1.0)
+    assert looks.picture_glow(look) == tuple(look["glow_r"])
+
+
+@pytest.mark.parametrize("name", ("reloaded", "resurrections"))
+def test_later_looks_draw_pictures_in_the_1999_cell_and_glow(name):
+    look, film = resolved(name), resolved("film_1999")
+    # glyphs of the same size as the 1999 look's, whatever the look's own rain cell
+    assert look["picture_cell_scale"] == film["cell_scale"]
+    level, gamma = looks.picture_tone(look)
+    assert 0.0 < level <= 1.0
+    assert gamma >= 1.0
+    # less glow over a picture than over the rain, and less of it near the glyph
+    glow = looks.picture_glow(look)
+    assert len(glow) == 4
+    assert glow[0] < look["glow_r"][0]
+    assert sum(glow) < sum(look["glow_r"])
+    # after the look's bloom the first glow level is close to the 1999 look's own
+    assert look["bloom"] * glow[0] == pytest.approx(film["bloom"] * film["glow_r"][0], abs=0.15)
+
+
+def test_reloaded_fills_its_picture_glyphs_like_the_1999_look():
+    # classic glyphs sit small in the middle of the cell unless stretched: in picture cells they
+    # would turn to dashes. The renderer builds one stretched sheet, so the values must agree.
+    assert resolved("reloaded")["picture_ink_fill"] == resolved("film_1999")["ink_fill"]
+    # Resurrections has its own glyph tiles, which fill their cell already
+    assert resolved("resurrections")["picture_ink_fill"] is None
+
+
+def test_custom_look_has_neutral_picture_keys():
+    look = resolved("custom")
+    for key in PICTURE_KEYS:
+        assert look[key] == looks.NEUTRAL[key], key
+
+
+def test_picture_tone_and_glow_tuning_overrides(monkeypatch):
+    look = resolved("reloaded")
+    monkeypatch.setenv("DIGITALRAIN_IMAGE_LOOK_LEVEL", "0.25")
+    monkeypatch.setenv("DIGITALRAIN_IMAGE_LOOK_GAMMA", "1.5")
+    monkeypatch.setenv("DIGITALRAIN_IMAGE_LOOK_GLOW", "0.1,0.2,0.3,0.4")
+    assert looks.picture_tone(look) == (0.25, 1.5)
+    assert looks.picture_glow(look) == (0.1, 0.2, 0.3, 0.4)

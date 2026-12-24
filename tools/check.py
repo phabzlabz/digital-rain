@@ -9,7 +9,7 @@ Tiers (a tier includes the ones above it):
   fast  windowless, dummy video driver, no GPU: byte-compile, check_assets, check_looks,
         check_monitors, check_dialog, check_mac_options. This is what CI runs.
   gpu   the default: adds the checks that open hidden windows and render on the GPU:
-        check_live, check_launch, check_film.
+        check_live, check_launch, check_film, check_pictures.
   perf  --perf adds check_perf (timed runs and the frozen build), which a loaded machine can
         fail on its own.
 --fast stops after the fast tier. --show opens real windows in the checks that take it
@@ -38,6 +38,7 @@ SUBCHECKS = (
     ("live", "check_live.py", "gpu", False, ()),
     ("launch", "check_launch.py", "gpu", False, ()),
     ("film", "check_film.py", "gpu", False, ()),
+    ("pictures", "check_pictures.py", "gpu", False, ()),
     ("perf", "check_perf.py", "perf", False, ()),
 )
 SHOW_AWARE = ("check_launch.py", "check_film.py")

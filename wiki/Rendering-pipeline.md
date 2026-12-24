@@ -125,6 +125,17 @@ There are two modes.
 
 In grid mode a cell takes the picture when the first lit head after the picture's start reaches it. A backstop of 6 to 9 seconds per lane covers lanes with no head. The `image_period` setting sets how long each picture shows, from 5 to 300 seconds.
 
+The picture layer was tuned on `film_1999`, and a preset can say how its own look draws a picture with four optional keys (`looks.NEUTRAL` holds the neutral values, which `film_1999` keeps):
+
+| Key | What it does |
+| --- | --- |
+| `picture_cell_scale` | The cell scale the picture's cells are sized from, in place of the look's `cell_scale` or `columns`, so a picture's glyphs are the same size in every look. The strings keep the rain's pixel speed. |
+| `picture_ink_fill` | An `ink_fill` for the picture's glyphs alone (classic set). Without it a classic glyph sits small in the middle of its cell and reads as a dash at picture size. |
+| `picture_tone` | Scale and gamma on the picture's cell level, for the look's palette. Reloaded's palette reaches its top at 0.62 of the brightness range, so an unscaled picture is clipped flat. |
+| `picture_glow` | The `glow_r` weights used where a picture is revealed (the final pass reads the reveal from the scene's blue and alpha). A picture is dense where rain is sparse, so a glow that suits the rain washes a picture into haze. |
+
+Classic mode draws its glyphs from the look's own sheet, so Resurrections reads its own tiles through `u_atl2`.
+
 The layer needs the GPU renderer, a film preset, downward direction and a single shared look (no split mode). A picture that fails to load is skipped, and the layer turns itself off if none are usable.
 
 The design notes in `design/notes/` (`picture-in-rain-grid.md`, `picture-targets.md` and `rain-motion-in-picture.md`) record why grid mode exists. In classic mode two grids disagreed about reveal, dimming and which glyph was on top. The notes judge the look against the film's corridor shot and three reference images.
