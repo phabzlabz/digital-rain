@@ -4,8 +4,14 @@ Notable changes to Digital Rain. Versions follow [semantic versioning](https://s
 
 ## Unreleased
 
+### Fixed
+
+- Pictures in the Reloaded and Resurrections looks: a picture is now drawn as clearly as in the 1999 look, in both picture styles. Before, the glyphs ran together into bright haze, because the picture's brightness and glow were set for the 1999 look alone, Reloaded's small glyphs shrank to dashes, and Resurrections drew the picture in glyphs a little over half the size. Each look now sets its own picture brightness and glow, and both draw the picture in glyphs of the 1999 look's size. The 1999 look is unchanged.
+- Pictures Laid over the rain in the Resurrections look were close to invisible: the picture's glyphs were read from the wrong glyph sheet. They now use the look's own glyphs.
+
 ### Changed
 
+- Checks: `check_pictures.py` joins the GPU tier of the gate. It draws one picture in every film look and both picture styles and holds Reloaded and Resurrections to the 1999 look's tone and glyph contrast.
 - Pull requests merge through a Mergify merge queue: a maintainer adds the `queue` label, and Mergify merges `main` in, runs `checks` on that head and squash-merges, one at a time. CI stays on GitHub-hosted runners, because the repository is public.
 
 ## 2.3.0 (2026-12-09)

@@ -356,6 +356,10 @@ class Rain {
       u_cycle: [period, sequential, sync, 0],
       u_rip_lay: cfg.depth ? 1 : 0,
       u_gamma: look.gamma,
+      // pictures, per look (looks.NEUTRAL in the saver explains the keys)
+      u_img_look: look.picture_tone || [1.0, 1.0],
+      u_img_pcell: cfg.glyph_scale * (look.picture_cell_scale || 0.0),
+      u_img_pset: !resurrections && look.picture_ink_fill != null ? 2 : 0,
       u_exit_hold: look.exit_hold,
       u_lanes: look.lanes,
       u_clus: [cluster[0], cluster[1]],
@@ -404,6 +408,8 @@ class Rain {
       u_toe: look.toe,
       u_pyr_on: look.pyramid ? 1 : 0,
       u_wr: look.glow_r.map((w) => bloom * w),
+      u_wrp: (look.picture_glow || look.glow_r).map((w) => bloom * w),
+      u_pic_glow: 0,
       u_wg: look.glow_g.map((w) => bloom * w),
       u_lcore: look.lead_core,
       u_lglow: look.lead_glow,
@@ -478,6 +484,7 @@ class Rain {
       state = { mode: 0 };
     }
     this.set(scene, "u_img_on", state.mode);
+    this.picGlow = state.mode ? 1 : 0; // set on the final program when that pass is drawn
     if (!state.mode) return false;
     this.set(scene, "u_img_par", state.parity);
     this.set(scene, "u_img_rt", [state.start, state.previousStart]);
@@ -701,6 +708,7 @@ class Rain {
     this.set(final, "u_gain", 1.0 + look.flicker * (r - 0.5) * 2.0);
     this.set(final, "u_field", look.interlace ? this.frame % 2 : 0.0);
     this.set(final, "u_seed", this.frame % 997);
+    this.set(final, "u_pic_glow", this.picGlow || 0);
     this.fullscreen();
     this.frame++;
   }

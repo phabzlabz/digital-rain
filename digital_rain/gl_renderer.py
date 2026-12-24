@@ -253,9 +253,10 @@ class GLRenderer:
         # classic tiles with the ink stretched, for looks that set ink_fill
         self.atlas_fill = self.atlas_fill_info = None
         fills = {
-            tuple(lk["ink_fill"])
+            tuple(lk[key])
             for lk in self.looks
-            if lk.get("ink_fill") is not None and lk["glyph_set"] == "classic"
+            for key in ("ink_fill", "picture_ink_fill")
+            if lk.get(key) is not None and lk["glyph_set"] == "classic"
         }
         if len(fills) > 1:
             raise ValueError("looks with different ink_fill values: %s" % sorted(fills))
@@ -678,6 +679,7 @@ class GLRenderer:
                 self.uniforms[key].set("u_img_on", 0)
             return False
         scene.set("u_img_on", state.mode)
+        self.uniforms["final"].set("u_pic_glow", 1 if state.mode else 0)
         scene.set("u_img_par", state.parity)
         scene.set("u_img_rt", (float(state.current_start), float(state.previous_start)))
         scene.set("u_img_end", float(state.end))
@@ -716,6 +718,11 @@ class GLRenderer:
         stretched = (
             not resurrections and look.get("ink_fill") is not None and self.atlas_fill is not None
         )
+        picture_fill = (
+            not resurrections
+            and look.get("picture_ink_fill") is not None
+            and self.atlas_fill is not None
+        )
         # depth slices (screen blend, per-lane jitter) when depth is on and the look has them
         slices = bool(self.mon_cfgs[i]["depth"] and look.get("depth_slices"))
         atlas_info = self.atlas2_info if resurrections else self.atlas_info
@@ -739,6 +746,9 @@ class GLRenderer:
             "u_cycle": (float(period), float(sequential), float(sync), 0.0),
             "u_rip_lay": main_layer_index(self.mon_cfgs[i]),
             "u_gamma": float(look["gamma"]),
+            "u_img_look": looks.picture_tone(look),
+            "u_img_pcell": float(self.cfg["glyph_scale"]) * float(look["picture_cell_scale"]),
+            "u_img_pset": 2 if picture_fill else 0,
             "u_exit_hold": float(look["exit_hold"]),
             "u_lanes": float(look["lanes"]),
             "u_clus": (float(cluster[0]), float(cluster[1])),
@@ -782,6 +792,7 @@ class GLRenderer:
             "u_pyr_on": 1 if (look["pyramid"] and self.pyr is not None) else 0,
             "u_pyr_taps": 1 if bloom > 0 else 0,
             "u_wr": tuple(bloom * float(w) for w in look["glow_r"]),
+            "u_wrp": tuple(bloom * float(w) for w in looks.picture_glow(look)),
             "u_wg": tuple(bloom * float(w) for w in look["glow_g"]),
             "u_lcore": float(look["lead_core"]),
             "u_lglow": float(look["lead_glow"]),

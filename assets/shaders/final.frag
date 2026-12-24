@@ -23,6 +23,8 @@ uniform sampler2D u_pyr2;
 uniform sampler2D u_pyr3;
 uniform sampler2D u_pyr4;
 uniform vec4 u_wr;         // pyramid weights on brightness (R)
+uniform int u_pic_glow;    // 1 while a picture is up (scene blue and alpha hold its reveal)
+uniform vec4 u_wrp;        // pyramid weights on brightness where a picture is revealed (u_wr: none of its own)
 uniform vec4 u_wg;         // pyramid weights on the leader flag (G)
 uniform int u_pyr_on;
 uniform int u_pyr_taps;   // 0: bloom is off, the pyramid is not filled and not read
@@ -56,7 +58,11 @@ void main() {
             p1 = texture(u_pyr1, uv).rgb; p2 = texture(u_pyr2, uv).rgb;
             p3 = texture(u_pyr3, uv).rgb; p4 = texture(u_pyr4, uv).rgb;
         }
-        float x = s.r + dot(u_wr, vec4(p1.r, p2.r, p3.r, p4.r))
+        // a picture is dense where the rain is sparse, so a look with a wide glow would wash it into
+        // a haze: where the picture is revealed (scene blue and alpha) the glow takes its own weights
+        vec4 sa = texture(u_scene, uv);
+        vec4 wr = u_pic_glow != 0 ? u_wr + (u_wrp - u_wr) * clamp(sa.b + sa.a, 0.0, 1.0) : u_wr;
+        float x = s.r + dot(wr, vec4(p1.r, p2.r, p3.r, p4.r))
                       + dot(u_wg, vec4(p1.g, p2.g, p3.g, p4.g))
                       - hash12(gl_FragCoord.xy + u_seed) * u_grain;
         float core = clamp(s.g * u_lcore, 0.0, 1.0);
