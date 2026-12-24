@@ -45,8 +45,9 @@ SIZE = (1440, 932)
 TIMES = [8.0, 20.0]  # the first frame starts the picture, the second is measured
 LOOKS = ("film_1999", "reloaded", "resurrections")
 STYLES = ("grid", "classic")
-# tone distance of a later look from the 1999 frame (see the module text)
-MAX_TONE_DISTANCE = 0.6
+# tone distance of a later look from the 1999 frame (see the module text), by picture style: the
+# rain-drawn picture is tuned to within 0.1, the laid-over one to within 0.5
+MAX_TONE_DISTANCE = {"grid": 0.3, "classic": 0.6}
 # legibility of a later look, as a share of the 1999 frame's
 MIN_LEGIBLE_SHARE = 0.75
 BLOCKS = (32, 18)
@@ -164,9 +165,9 @@ def style_gates(folder, style, picture, keep):
     for look in LOOKS[1:]:
         name = f"{style} {look} tone distance"
         value = tone_distance(frames[look], reference)
-        ok = gate.within(name, value, None, MAX_TONE_DISTANCE)
+        ok = gate.within(name, value, None, MAX_TONE_DISTANCE[style])
         mark = "" if ok else "  FAIL"
-        print(f"  {name:34s} {value:10.3f}  window - to {MAX_TONE_DISTANCE:.3f}{mark}")
+        print(f"  {name:34s} {value:10.3f}  window - to {MAX_TONE_DISTANCE[style]:.3f}{mark}")
         name = f"{style} {look} legibility"
         value = legible(frames[look], picture)
         low = MIN_LEGIBLE_SHARE * base

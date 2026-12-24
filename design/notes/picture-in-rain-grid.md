@@ -124,3 +124,20 @@ after). Scaling the level alone, or level and gamma, was tried first and left th
 and glow changes carry the result.
 
 `tools/checks/check_pictures.py` holds the three looks to each other from here on.
+
+### Second pass, same day
+
+Split per picture into brightness, highlights and glyph contrast, the first pass left a uniform gap:
+Resurrections 11 percent dim and 7 percent too crisp, Reloaded 4 percent bright. Two numbers per look
+close it. Resurrections: `picture_tone` level 0.8 to 0.86 and `picture_glow` up by a fifth, to
+(1.0, 0.7, 0.3, 0.2); level alone left the glyphs crisper than the 1999 ones. Reloaded: level 0.6 to
+0.57. On the check's made-up room the rain-drawn distance fell from 0.077 to 0.022 (Reloaded) and
+from 0.264 to 0.057 (Resurrections), so that style's gate in `check_pictures.py` is now 0.3. Laid
+over the rain, on ten reference pictures, sits at 0.11 to 0.13 from its own 1999 frame (trunk: about
+1.0 to 1.2).
+
+Looked at and left alone: the white heads over a picture differ by look on purpose (`cursor`,
+`lead_ratio`), and a dark picture is already stretched from its 2nd to its 98th percentile.
+
+The wallpaper set `u_pic_glow` while the scene program was bound, so WebGL refused it and a picture
+there never took the picture glow. It is now set where the final pass is drawn.
