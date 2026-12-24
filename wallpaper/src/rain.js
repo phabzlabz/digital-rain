@@ -484,7 +484,7 @@ class Rain {
       state = { mode: 0 };
     }
     this.set(scene, "u_img_on", state.mode);
-    this.set(this.programs.final, "u_pic_glow", state.mode ? 1 : 0);
+    this.picGlow = state.mode ? 1 : 0; // set on the final program when that pass is drawn
     if (!state.mode) return false;
     this.set(scene, "u_img_par", state.parity);
     this.set(scene, "u_img_rt", [state.start, state.previousStart]);
@@ -708,6 +708,7 @@ class Rain {
     this.set(final, "u_gain", 1.0 + look.flicker * (r - 0.5) * 2.0);
     this.set(final, "u_field", look.interlace ? this.frame % 2 : 0.0);
     this.set(final, "u_seed", this.frame % 997);
+    this.set(final, "u_pic_glow", this.picGlow || 0);
     this.fullscreen();
     this.frame++;
   }
