@@ -5,7 +5,6 @@
 # Jobs stay on GitHub-hosted runners: this repository is public, and a self-hosted runner would
 # run code from fork pull requests.
 merge_queue:
-  mode: serial
   max_parallel_checks: 1
   # No labels of Mergify's own: the queue label is the signal.
   queued_label: null
