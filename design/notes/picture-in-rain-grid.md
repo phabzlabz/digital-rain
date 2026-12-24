@@ -117,8 +117,8 @@ and one made-up room, the causes were, in order of weight:
    Resurrections has 135 tiles and the classic sheet 57, so more than half the picture cells were empty.
 
 What was built: four optional preset keys (`picture_cell_scale`, `picture_ink_fill`, `picture_tone`,
-`picture_glow`, explained in `looks.NEUTRAL`), neutral in `film_1999`, so its pictures are unchanged
-bit for bit. Level and glow were chosen by matching mean brightness, the 90th percentile and glyph
+`picture_glow`, explained in `looks.NEUTRAL`), neutral in `film_1999`, so its pictures keep their look (on the
+test machine 0.02 to 0.05 percent of pixels differ, by rounding in the changed shader). Level and glow were chosen by matching mean brightness, the 90th percentile and glyph
 contrast of the 1999 frame on a garage and a night city (distance 1.4 to 1.6 before, 0.06 to 0.14
 after). Scaling the level alone, or level and gamma, was tried first and left the haze: the glyph
 and glow changes carry the result.

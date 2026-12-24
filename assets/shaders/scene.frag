@@ -695,13 +695,14 @@ vec3 layer_color(int L, vec2 mp, vec2 ms, float dpi, int mi, vec2 csm, int dcl) 
     // always, whatever their cell size: a near class at 1.0 or more drew nothing otherwise)
     bool fine = csm.y < 1.0 || dcl >= 0;
     // picture cells are sized from one cell for every look (u_img_pcell), so a picture is drawn in
-    // glyphs of the same size whatever the look's own rain cell; pspd keeps the rain's pixel speed
-    float pspd = 1.0;
+    // glyphs of the same size whatever the look's own rain cell; csy (the picture cell's height
+    // as a share of the rain cell's) keeps the rain's pixel speed and trail length
+    float csy = csm.y;
     if (fine && u_img_pcell > 0.0) {
         vec2 rcell = cell;
         cell = floor(vec2(%(CELL_W)f, %(CELL_H)f) * (u_lay0[L].x * dpi * u_img_pcell) + 0.5);
         cell0 = cell;
-        pspd = rcell.y / cell.y;
+        csy = csm.y * cell.y / rcell.y;
     }
     if (fine) cell = max(vec2(3.0), floor(cell * csm + 0.5));
     // dcl -2: the perspective pass (pictures with a confident vanishing point): wall and floor
@@ -985,7 +986,7 @@ vec3 layer_color(int L, vec2 mp, vec2 ms, float dpi, int mi, vec2 csm, int dcl) 
     float speed = mix(u_speed.x, u_speed.y, h1(laneu, seed, 1u)) * u_lay0[L].z;
     if (u_slices > 0.5) speed /= pj;
     // picture passes count rows in their own (smaller) cells: same pixel speed as the rain around them
-    if (fine) speed *= pspd / csm.y;
+    if (fine) speed /= csy;
     // parallax on the flat depth passes: near parts fall faster than the wall behind them
     if (fine && dcl >= 0 && pdn >= 0.0) speed *= max(0.2, 1.0 + u_img_gpar * (pdn - 0.5));
     float col_r = 0.0, col_g = 0.0;      // film: brightness, leader flag
@@ -1038,7 +1039,7 @@ vec3 layer_color(int L, vec2 mp, vec2 ms, float dpi, int mi, vec2 csm, int dcl) 
         float base = 0.0, ldf = 1.0;
         bool leader = false;
         float T = u_saw.x * u_lay1[L].x;
-        if (fine) T *= pspd / csm.y;   // and the same trail length in pixels
+        if (fine) T /= csy;   // and the same trail length in pixels
         float o = h1(laneu, seed, 4u) * 1000.0;
         float w = 0.0, k = 0.0;
         float dfr = 0.0, dfp = 0.0;   // smooth per-lane speed drift (rain and pulse clocks)
@@ -1156,7 +1157,8 @@ vec3 layer_color(int L, vec2 mp, vec2 ms, float dpi, int mi, vec2 csm, int dcl) 
             float lv = min(1.0, plv * lanef * u_img_gboost * pgain);
             // each look's palette and glow read brightness differently: the look's own scale and gamma
             // bring the picture to the tone the 1999 look draws it at
-            lv = u_img_look.x * pow(lv, u_img_look.y);
+            if (u_img_look.y != 1.0) lv = pow(lv, u_img_look.y);
+            lv *= u_img_look.x;
             // highlights (the brightest picture cells: lit windows, eyes) glow steadily, not only under a string
             float gstr = u_img_gstr * (1.0 - u_img_gglow * smoothstep(0.55, 0.95, plv));
             col_r = max(col_r, lv * mix(1.0, pstr, gstr) * u_msg_hold);

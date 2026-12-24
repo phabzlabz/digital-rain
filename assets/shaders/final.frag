@@ -61,7 +61,7 @@ void main() {
         // a picture is dense where the rain is sparse, so a look with a wide glow would wash it into
         // a haze: where the picture is revealed (scene blue and alpha) the glow takes its own weights
         vec4 sa = texture(u_scene, uv);
-        vec4 wr = u_pic_glow != 0 ? mix(u_wr, u_wrp, clamp(sa.b + sa.a, 0.0, 1.0)) : u_wr;
+        vec4 wr = u_pic_glow != 0 ? u_wr + (u_wrp - u_wr) * clamp(sa.b + sa.a, 0.0, 1.0) : u_wr;
         float x = s.r + dot(wr, vec4(p1.r, p2.r, p3.r, p4.r))
                       + dot(u_wg, vec4(p1.g, p2.g, p3.g, p4.g))
                       - hash12(gl_FragCoord.xy + u_seed) * u_grain;
